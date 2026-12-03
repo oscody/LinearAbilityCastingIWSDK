@@ -146,7 +146,7 @@ const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'u
 const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src'], { encoding: 'utf8' }).stdout.trim() !== '';
 const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}${hide ? `/diag-no-${hide.split(',').sort().join('+')}` : ''}`;
 // Where the (unworn) headset was looking. A headset left tilted up sees less of
-// the ice on the floor and measures faster, so tilted runs aren't comparable
+// the ice on the floor and measures faster (tilted down: more, slower), so tilted runs aren't comparable
 // (2026-12-03: a run tilted 22 deg up read 11.1 ms instead of ~12).
 const [qx, qy, qz, qw] = report.samples?.[0]?.rotation ?? [0, 0, 0, 1];
 const headPitch = Math.asin(Math.max(-1, Math.min(1, 2 * (qw * qx - qy * qz)))) * 180 / Math.PI;
@@ -187,5 +187,5 @@ Overlap vs previous best:    ${delta(overlap.interval.mean, bestOverlap, 'overla
 CPU frame mean (close): ${f(close.cpuFrame.mean)} ms  |  overlap actually observed: ${report.overlapObserved}
 Wearer present: ${worn}  |  head pitch ${headPitch.toFixed(0)} deg (up +), height ${headHeight?.toFixed(2)} m  |  report: devlog/${entry.file}`);
 if (!report.overlapObserved) console.log('WARNING: two active casts were never observed; the overlap row is not valid.');
-if (tilted) console.log(`WARNING: the headset is resting tilted ${headPitch.toFixed(0)} deg (limit ${MAX_PITCH_DEG}). It sees less of the floor, so this run is NOT comparable and is excluded from best scores. Rest it level, facing forward, and rerun.`);
+if (tilted) console.log(`WARNING: the headset is resting tilted ${headPitch.toFixed(0)} deg (limit ${MAX_PITCH_DEG}). Tilted ${headPitch > 0 ? 'up it sees less' : 'down it sees more'} of the ice on the floor, so this run is NOT comparable and is excluded from best scores. Rest it level, facing forward, and rerun.`);
 finished = true;
