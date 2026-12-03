@@ -7,6 +7,8 @@
 
 import { CanvasTexture, createSystem, Mesh, MeshBasicMaterial, PlaneGeometry } from '@iwsdk/core';
 import { CastSystem } from '../abilities/CastSystem.js';
+import { AimSystem } from '../aim/AimSystem.js';
+import { CooldownRing } from '../aim/CooldownRing.js';
 import { frame } from './FrameUniforms.js';
 import { V2_ENABLED, V2_MANUAL, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
 
@@ -44,6 +46,11 @@ export class PerfSystem extends createSystem({}) {
   private liveFps = 0;
   private lastSummary = 'Collecting a 5-second sample...';
   private lastTail = 'App FPS  |  Higher is smoother';
+  /** Ice cooldown ring on the right of the badge (Phase 4). */
+  private ring?: CooldownRing;
+  private aim?: AimSystem;
+  private lastNotReady = 0;
+  private shownSeconds = -1;
 
   init(): void {
     this.samples = new Float32Array(WINDOW);
@@ -80,11 +87,17 @@ export class PerfSystem extends createSystem({}) {
     mesh.position.set(0, -0.22, -0.8);
     mesh.frustumCulled = false;
     mesh.renderOrder = 9999;
+    // Canvas px -> metres: 768 px is 0.36 m. Ring centred at canvas (690, 150).
+    this.ring = new CooldownRing(0.05);
+    this.ring.mesh.position.set((690 - 384) * 0.36 / 768, (160 - 150) * 0.36 / 768, 0.001);
+    this.ring.mesh.renderOrder = 10000;
+    mesh.add(this.ring.mesh);
     const entity = this.world.createTransformEntity(mesh);
     this.player.head.add(mesh);
     this.cleanupFuncs.push(() => {
       entity.dispose();
       this.badgeTex?.dispose();
+      this.ring?.dispose();
     });
     this.drawBadge();
   }
@@ -106,6 +119,18 @@ export class PerfSystem extends createSystem({}) {
     ctx.fillText(this.lastSummary, 384, 225);
     ctx.font = '28px sans-serif';
     ctx.fillText(this.lastTail, 384, 273);
+    if (this.ring) {
+      // Seconds inside the ring (the ring's centre is see-through), label below.
+      const aim = this.aim;
+      const left = aim?.cooldownLeft ?? 0;
+      ctx.fillStyle = left > 0 ? '#ffffff' : '#bfe8ff';
+      ctx.font = left > 0 ? 'bold 30px sans-serif' : 'bold 22px sans-serif';
+      ctx.fillText(left > 0 ? String(Math.ceil(left)) : 'GO', 690, 161);
+      ctx.fillStyle = '#d5e7ff';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillText(left > 0 ? 'ICE' : 'ICE READY', 690, 228);
+      this.shownSeconds = Math.ceil(left);
+    }
     const cast = this.cast;
     if (cast?.debugCycleEnabled) {
       ctx.fillStyle = '#b8d9ff';
@@ -135,6 +160,17 @@ export class PerfSystem extends createSystem({}) {
     this.frames++;
     if (this.sampleCount < WINDOW) {
       this.samples[this.sampleCount++] = delta * 1000;
+    }
+    if (this.ring) {
+      this.aim ??= this.world.getSystem(AimSystem);
+      const aim = this.aim;
+      if (aim) {
+        const refused = aim.notReady !== this.lastNotReady;
+        this.lastNotReady = aim.notReady;
+        this.ring.update(delta, aim.cooldownLeft, aim.cooldownTotal, refused);
+        // Keep the seconds text in step without waiting for the 2 Hz redraw.
+        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds) this.drawBadge();
+      }
     }
     if (this.badgeTex) {
       this.liveElapsed += delta;

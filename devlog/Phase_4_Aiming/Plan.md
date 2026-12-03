@@ -330,3 +330,22 @@ stopped at 43.3 s.
   5-minute run, saying which way to tip the headset.
 - Owner: the buzzes are fine for now, the arrow is fine for now; asks for a
   **visual cooldown indicator**.
+
+### Visual cooldown indicator: a ring on the FPS panel (owner's choice, 2026-12-03)
+
+- `src/aim/CooldownRing.ts`: one quad with a small shader, a child of the
+  head-locked FPS panel (right side). It fills clockwise from the top while
+  the ice recharges, turns bright when ready, flashes white at "ready" and red
+  when a press is refused. Per frame it is a few uniform writes; the panel's
+  canvas shows the whole seconds left inside the ring and "ICE" / "ICE READY"
+  below, redrawn when the second changes (about one extra upload a second
+  while cooling; otherwise the panel still redraws twice a second).
+- `AimSystem.cooldownTotal` (the last cast's full cooldown) gives the fill.
+- The ring lives on the panel, so it shows only in manual viewing
+  (`?bench=off`), like the panel. A real spell bar comes later.
+- **Quest, scripted cast 6 m out:** ring at 13 s (fill starting), 4 s (about
+  70%), and ready ("GO", "ICE READY"), at 90 FPS, worst 12.2 ms with the
+  ring on. Images: `images/cooldown-ring-13s.jpg`, `-4s.jpg`, `-ready.jpg`.
+- **Seen, not investigated:** the 5-s window that held the first cast after a
+  page reload showed a 169 ms worst frame (likely the ice compiling on first
+  use); later windows were normal.

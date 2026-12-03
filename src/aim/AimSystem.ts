@@ -88,6 +88,9 @@ export class AimSystem extends createSystem({}) {
   private readyAt = new Map<string, number>();
   /** Seconds until the current spell is ready (0 = ready). */
   public cooldownLeft = 0;
+  /** The full cooldown of the current spell's last cast (0 = not cast yet), for the ring. */
+  public cooldownTotal = 0;
+  private cooldownTotals = new Map<string, number>();
   /** Presses refused because the spell was cooling down, for tests. */
   public notReady = 0;
   private notReadyBuzzed = false;
@@ -150,6 +153,7 @@ export class AimSystem extends createSystem({}) {
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
     this.now += delta;
     this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
+    this.cooldownTotal = this.cooldownTotals.get(this.element) ?? 0;
     const ready = this.cooldownLeft <= 0;
     if (this.readyBuzzPending && ready) {
       this.readyBuzzPending = false;
@@ -263,6 +267,8 @@ export class AimSystem extends createSystem({}) {
       const lingers = spawned?.visibleDuration ?? 0;
       const cooldown = lingers + Math.max(0, this.cooldownConfig().cooldown);
       this.readyAt.set(this.element, this.now + cooldown);
+      this.cooldownTotals.set(this.element, cooldown);
+      this.cooldownTotal = cooldown;
       this.cooldownLeft = cooldown;
       this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
       this.buzz(0.6, 60); // "fired"
