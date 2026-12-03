@@ -143,7 +143,7 @@ const entry = {
 };
 
 const history = (await readFile(LOG, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(l => JSON.parse(l))
-  .filter(e => e.kind === kind);
+  .filter(e => e.kind === kind && !e.excluded); // excluded: undone for looks, etc.
 const best = key => history.reduce((b, e) => (!b || e[key].mean < b[key].mean ? e : b), null);
 const bestClose = best('close'), bestOverlap = best('overlap');
 await appendFile(LOG, JSON.stringify(entry) + '\n');

@@ -33,6 +33,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | # | What was tried | One spell mean ms | Two spells mean ms | Kept? |
 | --- | --- | ---: | ---: | --- |
 | 1 | Skip point lights that are switched off | 18.7, 18.8 | 28.1, 27.6 | Undone (within noise) |
+| 2 | Medium precision for the whole crystal shader | 15.9 | 22.5 | Undone (look broke) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -51,3 +52,32 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 - **Kept for later:** the full code is in
   `parked/crystal-exp1-lightskip.patch.txt`. It may be worth combining with
   another change, where the total gain clears the noise margin.
+
+## How look changes are checked
+
+A spell is frozen in the headset with the same crystals every time: random
+numbers are seeded, the spell is cast from a fixed point in a fixed direction,
+the game loop is paused and stepped exactly 72 frames (1 s), then a headset
+screenshot is taken. Doing this twice with no code change gave **0.64%** of
+pixels differing by more than 24 grey levels (average difference 1.74 of 255).
+That is the noise floor: a real look change has to stand well above it.
+Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
+
+### 2. Medium precision for the whole crystal shader: UNDONE (look broke)
+
+- **What:** set the V2 crystal material to `precision = 'mediump'`. The Quest's
+  GPU does 16-bit maths about twice as fast as 32-bit.
+- **Numbers:** one spell **15.9 ms** (p95 20.0), two spells **22.5 ms**
+  (p95 30.2). Scored NEW BEST by a wide margin.
+- **Look:** badly broken. The crystals turned almost white and flat, the dark
+  green-blue depth disappeared, and blocky square patterns replaced the fine
+  cracks and veins. Screenshot diff: **49.9%** of pixels changed (floor 0.64%).
+  `images/crystal-exp2-mediump.jpg` vs `images/crystal-reference-before.jpg`.
+- **Why:** the 3D noise behind the cracks, veins, rime and sparkle relies on
+  32-bit precision (its permutation maths works on numbers up to ~83,000).
+  At 16 bits it falls apart, cracks and veins fill every pixel, and the glow
+  terms push the crystals to white.
+- **Why undone:** a broken look is not acceptable, even though it was fast.
+  Its log entry is marked `excluded`, so it never counts as the best score.
+- **Learned:** precision is a big lever (about 3 ms one spell, 5 ms two). The
+  next experiment keeps the noise at full precision and lowers only the rest.
