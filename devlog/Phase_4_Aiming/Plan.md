@@ -273,3 +273,11 @@ What it does, and what it means here:
 - Two earlier attempts failed in the validation step (page reload never
   reported VR within 60 s); the same steps by hand worked, and the third try
   ran. Cause unknown; rerunning works (same as the earlier blank-output case).
+
+### Ice cooldown set to 60 s (owner's request, 2026-12-03)
+
+`settings.ice.cooldown` 0.4 -> 60, so the cooldown is easy to feel in the
+headset. A cooldown this long also triggers the "ready again" buzz (1 s or
+more). Emulator, frame-stepped: cast -> 60.0 s; press at 1 s and at 59 s ->
+refused (notReady +1 each); press at 60 s -> aims and fires. The speed tests
+call `CastSystem.cast` directly, so they are not slowed by it.
