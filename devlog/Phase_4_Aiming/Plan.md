@@ -262,3 +262,14 @@ What it does, and what it means here:
   | let go | fired (2) |
   | two taps during the next cooldown | notReady +2 |
   | wait, press, let go | fired (3) |
+
+### Step 5 speed check (2026-12-03, not settled)
+
+- Run `quest-v2-2026-12-03T19-33-46-942Z` (commit e34f40c, aiming + cooldowns,
+  auto test spell off): close view 11.5 ms mean / 13.0 p95, two spells 13.3 /
+  16.3. **Excluded:** the headset rested 13 deg tilted up (limit 8); the best
+  runs it is compared with were at about 1 deg. Numbers look no worse, but a
+  level run is still needed.
+- Two earlier attempts failed in the validation step (page reload never
+  reported VR within 60 s); the same steps by hand worked, and the third try
+  ran. Cause unknown; rerunning works (same as the earlier blank-output case).
