@@ -572,14 +572,19 @@ const PARTICLE_FRAGMENT = /* glsl */ `
       }
     #endif
 
+    // Soft particles: fade out where the quad intersects opaque geometry.
+    // V2: evaluated before the procedural mask. It is one texture read, while
+    // the mask is several noise octaves; when it is zero the final alpha is
+    // zero whatever the mask is, so the pixel can be dropped first. The output
+    // is identical to computing the mask first.
+    vec2 screenUV = gl_FragCoord.xy / uResolution;
+    float soft = softFade(uSceneDepth, screenUV, vViewZ, uCameraNear, uCameraFar, uSoftFade);
+    if (soft * fade * uOpacity < 0.004) discard;
+
     float mask = shapeMask(vUv);
     if (mask <= 0.004) discard;
 
-    float alpha = mask * fade * uOpacity;
-
-    // Soft particles: fade out where the quad intersects opaque geometry.
-    vec2 screenUV = gl_FragCoord.xy / uResolution;
-    alpha *= softFade(uSceneDepth, screenUV, vViewZ, uCameraNear, uCameraFar, uSoftFade);
+    float alpha = mask * fade * uOpacity * soft;
     if (alpha < 0.004) discard;
 
     vec3 color = gradient4(uColor0, uColor1, uColor2, uColor3, vT) * vTint;
