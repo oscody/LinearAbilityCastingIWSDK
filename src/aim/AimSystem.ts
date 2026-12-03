@@ -254,8 +254,11 @@ export class AimSystem extends createSystem({}) {
   private release(): void {
     if (this.shownLegal) {
       this.casts++;
-      this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
-      const cooldown = Math.max(0, this.cooldownConfig().cooldown);
+      const spawned = this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
+      // A spell that reports how long it stays on screen (ice) cools down from
+      // when it has gone; the others count from the cast, as in the source.
+      const lingers = spawned?.visibleDuration ?? 0;
+      const cooldown = lingers + Math.max(0, this.cooldownConfig().cooldown);
       this.readyAt.set(this.element, this.now + cooldown);
       this.cooldownLeft = cooldown;
       this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;

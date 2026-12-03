@@ -281,3 +281,21 @@ headset. A cooldown this long also triggers the "ready again" buzz (1 s or
 more). Emulator, frame-stepped: cast -> 60.0 s; press at 1 s and at 59 s ->
 refused (notReady +1 each); press at 60 s -> aims and fires. The speed tests
 call `CastSystem.cast` directly, so they are not slowed by it.
+
+### Ice cooldown = time until the ice is gone + 5 s (owner's request, 2026-12-03)
+
+- Replaces the 60 s test value. `settings.ice.cooldown` is now 5 and means
+  "seconds after the ice has fully disappeared". `IceAbility.visibleDuration`
+  works the on-screen time out from the ice settings: travel
+  (distance / speed + 0.04 s ease-in), then the later of the crystals
+  (lifetime 3.6 + shatterDelay 0.6 + sinkTime 1.0 = 5.2 s) and the broad frost
+  patch laid at impact (`frostLife * 1.3` = 9.1 s). The frost is the last
+  thing to go, so a cast lasts about 9.2 s (close) to 9.7 s (15 m), and the
+  cooldown is about 14.2-14.7 s. Other spells (none aimable yet) keep the
+  source's rule: cooldown counted from the cast.
+- `CastSystem.cast` now returns the spawned ability so `AimSystem` can read it.
+- Emulator, frame-stepped, 6.22 m cast: cooldown 14.38 s (formula: 0.279 +
+  9.1 + 5). Runtime screenshots at 3 s (crystals and frost up), 9 s and 9.6 s
+  (cast area empty; the crystals on the right are CrystalBench's, not the
+  cast). The frost fades out before its 9.1 s removal, so the visible end is
+  a little earlier than the formula; the cooldown errs long, never short.
