@@ -7,6 +7,11 @@ Deeper material is path-scoped in `.claude/rules/` and loads automatically when
 you touch the matching files. `AGENTS.md` is the vendor-neutral copy for other
 agents; this file is the one Claude Code reads.
 
+**VR lessons from earlier projects:** read
+`/Users/bogle/Dev/VR/Learning/VR_BEST_PRACTICES.md` (the "15 rules" first, then the
+sections the task touches) before planning a feature or a performance change, and
+follow it unless this project has measured otherwise.
+
 ## What is not standard Vite
 
 **`iwsdk.config.json` is the project authority, not `vite.config.ts`.** It selects
