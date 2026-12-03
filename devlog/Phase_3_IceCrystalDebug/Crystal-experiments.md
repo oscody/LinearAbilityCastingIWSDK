@@ -36,6 +36,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | 2 | Medium precision for the whole crystal shader | 15.9 | 22.5 | Undone (look broke) |
 | 3 | Medium precision except the noise | 18.8 | 27.7 | Undone (no gain, look broke) |
 | 4 | Noise from a 3D texture | **15.6** | **20.4** | **Kept** (look: softer cracks) |
+| 5 | Exp 4 + skip switched-off lights | 14.5, 14.3 | 19.4, 18.5 | Undone (within noise) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -126,3 +127,18 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
 - **Watch:** one 66 ms frame in the close-view window (p95 was 19.4). Building
   the texture takes 262,144 noise samples on the headset's CPU at the first
   compile, which may cause a one-time stutter. If so, build it at load time.
+
+### 5. Texture noise + skip switched-off lights: UNDONE (within noise)
+
+- **What:** experiment 1's light skip, added on top of experiment 4. It cannot
+  change the look (a light at zero adds exactly nothing). A quick 2D view
+  confirmed the shader compiled and the crystals drew.
+- **Numbers (two runs):** one spell 14.5 and 14.3 ms (0.4–0.6 ms from the
+  target), two spells 19.4 and 18.5 ms. Against experiment 4 (15.6 / 20.4)
+  that's about 1.2 ms and 1.5 ms better: within the 2.5 ms noise margin.
+- **Why undone:** "keep only on NEW BEST". Its log entries are marked
+  `excluded` so code that's no longer there doesn't set the bar.
+- **Worth noting for the owner:** across four runs (experiments 1 and 5) the
+  light skip has helped every time, by 1.2–1.7 ms, and it can't change the
+  look. It is very likely a real gain that this noise margin can't confirm.
+  Patch: `parked/crystal-exp5-lightskip-on-texture-noise.patch`.
