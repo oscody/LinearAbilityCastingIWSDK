@@ -35,6 +35,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | 1 | Skip point lights that are switched off | 18.7, 18.8 | 28.1, 27.6 | Undone (within noise) |
 | 2 | Medium precision for the whole crystal shader | 15.9 | 22.5 | Undone (look broke) |
 | 3 | Medium precision except the noise | 18.8 | 27.7 | Undone (no gain, look broke) |
+| 4 | Noise from a 3D texture | **15.6** | **20.4** | **Kept** (look: softer cracks) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -101,3 +102,27 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
 - **Tool note:** the first measuring attempt for this experiment (and one for
   experiment 2) printed nothing and saved nothing. Cause unknown. The tool
   now always prints a final line if it ends without a result.
+
+### 4. Noise from a 3D texture: KEPT (look changed a little)
+
+- **What:** `src/v2/IceCrystalsV2.js` (hooked in `CastSystem.cast()` on the V2
+  path) builds one tileable 3D noise field once, when the crystal shader is
+  first compiled: 64x64x64 half-float, gradient (Perlin) noise repeating every
+  16 noise units. The four noise calls in the ice shading (cracks: ridged x4,
+  veins: fbm x3, rime: fbm x3, sparkle: x1) now read that texture, one read per
+  octave, with the same octave counts, frequency steps and weights as before.
+  The original simplex noise was recomputed from scratch for every octave.
+  Tests check that the texture tiles seamlessly, stays in range, and that each
+  replaced call exists exactly once in the original shader.
+- **Numbers:** one spell **15.6 ms** (p95 19.4), two spells **20.4 ms**
+  (p95 25.9). NEW BEST by 3.1 ms and 7.2 ms.
+- **Look:** same crystals, colours, depth, rim glow and birth glow. The
+  **cracks are softer and more marbled**, with fewer crisp web-like crack
+  lines, because Perlin noise filtered from a texture has gentler ridges than
+  computed simplex noise. Screenshot diff **14.8%** of pixels (floor 0.64%;
+  the broken experiments were 40–50%).
+  `images/crystal-exp4-texture-noise.jpg` vs `images/crystal-reference-before.jpg`.
+  **A wearer should judge whether the cracks still read as ice.**
+- **Watch:** one 66 ms frame in the close-view window (p95 was 19.4). Building
+  the texture takes 262,144 noise samples on the headset's CPU at the first
+  compile, which may cause a one-time stutter. If so, build it at load time.
