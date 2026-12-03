@@ -153,7 +153,10 @@ export class AimSystem extends createSystem({}) {
     const ready = this.cooldownLeft <= 0;
     if (this.readyBuzzPending && ready) {
       this.readyBuzzPending = false;
-      this.buzz(0.4, 40); // "ready again"
+      // "Ready again": the strongest buzz, twice, so it is felt even mid-
+      // motion (the owner missed the first, 0.4 x 40 ms, version).
+      this.buzz(0.9, 90);
+      setTimeout(() => this.buzz(0.9, 90), 160);
     }
 
     if (this.heldByScript) {

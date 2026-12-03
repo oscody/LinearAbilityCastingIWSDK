@@ -299,3 +299,20 @@ call `CastSystem.cast` directly, so they are not slowed by it.
   (cast area empty; the crystals on the right are CrystalBench's, not the
   cast). The frost fades out before its 9.1 s removal, so the visible end is
   a little earlier than the formula; the cooldown errs long, never short.
+
+### "I didn't feel the ready buzz" (owner, headset, 2026-12-03)
+
+Read from the Quest page afterwards (CDP): 2 casts, 6 "not ready" presses,
+ice cooldown still 4.2 s from ready, page out of VR and hidden, game clock
+stopped at 43.3 s.
+- **After cast 2:** VR was left 4.2 s before the spell was ready. The game
+  clock (and the cooldown) only runs while the app is in VR, so the buzz never
+  came. Expected, not a bug.
+- **After cast 1:** the ready buzz must have been sent (cast 2 was only
+  possible after it), but at 0.4 strength for 40 ms, likely while the trigger
+  was held (the aim starts at the same moment), it wasn't felt.
+- **Change:** the ready buzz is now the strongest one, 0.9 for 90 ms, twice
+  (target-practice lesson: VR feedback needs to be exaggerated).
+- **Not checked:** whether the Quest controller buzzes at all. A probe that
+  re-entered VR from the script timed out (page hidden), so the owner's report
+  on the fire buzz is the test.
