@@ -1,0 +1,53 @@
+# Crystal experiments (started 2026-12-03)
+
+**Summary:** _(written when the experiments finish)_
+
+Goal: make the V2 ice crystals cheaper to draw on Quest 3 until one spell
+(close view) averages 13.9 ms or less. Never change the number, size, shape,
+placement or timing of the crystals, never change `settings.js`, keep the fog
+off. Changes live under `src/v2/` and only the `vfx=v2` path uses them; the
+original `IceMaterial.js` and `IceAbility.js` stay untouched.
+
+Why the crystals: with everything hidden the Quest holds 11.1 ms; crystals
+alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
+(`Part-hunt-2026-12-03.md`).
+
+## Facts found before experimenting
+
+- **Shadows are off** in the renderer (`shadowMap.enabled = false`), so the
+  crystals' `castShadow` costs nothing.
+- **"Back faces and front faces in two passes" already happens.** three draws
+  any transparent `DoubleSide` material as a back-face pass and then a
+  front-face pass (`forceSinglePass` is false). Nothing to gain there.
+- **Per crystal pixel**, the ice patch computes about 11 octaves of 3D simplex
+  noise (cracks: ridged ×4, veins: fbm ×3, rime: fbm ×3, sparkle: ×1), then
+  full PBR lighting: the environment map plus a loop over all 6 pooled point
+  lights, most of which sit at intensity 0. All of this runs twice (back and
+  front faces).
+- Scores to beat: same-code runs measured 19.3 / 20.1 / 21.2 / 21.4 ms for one
+  spell (best 19.3) and 29.7 / 29.7 / 30.0 / 31.2 ms for two spells.
+  "NEW BEST" needs more than 2.5 ms below the best.
+
+## Experiments
+
+| # | What was tried | One spell mean ms | Two spells mean ms | Kept? |
+| --- | --- | ---: | ---: | --- |
+| 1 | Skip point lights that are switched off | 18.7, 18.8 | 28.1, 27.6 | Undone (within noise) |
+
+### 1. Skip point lights that are switched off: UNDONE
+
+- **What:** a V2 wrapper (`src/v2/IceCrystalsV2.js`, hooked in
+  `CastSystem.cast()` on the V2 path) changed the crystal shader's light loop
+  to skip any point light whose colour × intensity is zero. Such a light adds
+  exactly nothing, so the picture cannot change; no screenshots were needed.
+  A test checked that only the point-light loop changed. Confirmed on the Quest
+  that both crystal sets used the new shader.
+- **Numbers (two runs):** one spell 18.7 and 18.8 ms; two spells 28.1 and
+  27.6 ms. Against the average of the unchanged runs (20.5 / 30.2 ms), that is
+  about 1.7 ms and 2.3 ms faster, which is probably a real but small gain. It
+  does not beat the best run (19.3 ms) by the 2.5 ms noise margin, so it never
+  scored NEW BEST.
+- **Why undone:** the rule is "keep only on NEW BEST".
+- **Kept for later:** the full code is in
+  `parked/crystal-exp1-lightskip.patch.txt`. It may be worth combining with
+  another change, where the total gain clears the noise margin.
