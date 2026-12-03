@@ -349,3 +349,20 @@ stopped at 43.3 s.
 - **Seen, not investigated:** the 5-s window that held the first cast after a
   page reload showed a 169 ms worst frame (likely the ice compiling on first
   use); later windows were normal.
+
+### Step 5 speed check: done (2026-12-03)
+
+Headset level (-2.4 deg; the best runs were at +1.4 deg), same pose for both:
+
+| Code | Close mean / p95 | Two spells mean / p95 |
+| --- | --- | --- |
+| Phase 4 (dee47c7: aiming, cooldowns, ring) | 13.1 / 15.4 | 16.2 / 19.7 |
+| Before Phase 4 (5772063 `src`, A/B) | 12.8 / 15.2 | 16.2 / 19.6 |
+
+- **Phase 4 costs nothing measurable:** 0.3 ms on one spell, 0 on two,
+  inside the run-to-run noise (the exp7 run and its rerun differed by 0.5).
+- The +1.1 ms against the 11.9 best is the pose: 4 deg more downward sees
+  more ice. Comparisons only hold at the same pose; for the next change, A/B
+  it against this pose rather than the old best.
+- One spell passes (13.1 < 13.9). Two spells is the multiplayer case (see
+  the owner's design note) and stays over budget, as before.
