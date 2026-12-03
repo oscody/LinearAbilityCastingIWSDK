@@ -34,6 +34,7 @@ try {
   url.searchParams.set('bench', 'off');
   url.searchParams.set('vfx', 'v2');
   url.searchParams.set('work', 'cache');
+  url.searchParams.set('debug', 'cycle'); // the automatic test spell is off without it (Phase 4)
   await page.call('Page.navigate', { url: url.href });
   await page.waitFor('!!globalThis.FRAMEWORK_MCP_RUNTIME?.world?.getSystems().find(s => s.constructor.name === "CastSystem")');
   await page.evaluate('globalThis.FRAMEWORK_MCP_RUNTIME.world.launchXR()', true);
