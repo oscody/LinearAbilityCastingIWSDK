@@ -1,6 +1,26 @@
 # Mist experiments (started 2026-12-03)
 
-**Summary:** _(written when the experiments finish)_
+## Summary (plain language)
+
+- **Best result:** one spell went from **25.7 ms to 21.2 ms** per frame, two
+  overlapping spells from **46.8 ms to 30.0 ms**. The picture is unchanged.
+  The target (13.9 ms for one spell) was **not** reached.
+- **Why the experiments stopped after 2 of 12:** the mist turned out to be
+  invisible (see below). After experiment 2 it costs nothing to draw, so no
+  further mist change can save more time. The remaining ~21 ms comes from the
+  other effects (frost decals, crystals, shards, glitter, bursts), which are
+  outside this mist goal.
+- **What worked:** (1) checking the cheap soft-edge value before the costly
+  noise, and (2) skipping the mist draw entirely while it cannot be seen.
+- **What didn't:** nothing was tried and undone. The first attempt at (2)
+  broke a test that guards the copied simulation code, so it was moved to
+  `ParticleEngineV2` instead.
+- **Decision needed from the owner:** should the mist be visible? Today it
+  never is, because the depth texture it needs was never built. Fixing that
+  brings the look back **and the cost back**, and then real mist optimisation
+  would be needed.
+- **Next:** find what makes up the remaining ~21 ms (frost is the main
+  suspect from V16-B), then the overlapping-spells goal.
 
 Goal: make the V2 mist cheaper to draw on Quest 3 until one spell (close view)
 averages 13.9 ms per frame (72 FPS) or less, without cutting the mist's particle
@@ -37,6 +57,7 @@ experiments keep today's look exactly.
 | --- | --- | ---: | ---: | --- |
 | base | baseline, two runs | 25.7 / 25.9 | 48.0 / 46.8 | — |
 | 1 | Check the soft edge before the noise | **23.3** (−2.4) | **40.0** (−6.8) | Kept |
+| 2 | Skip the mist draw while it cannot be seen | **21.2** (−2.1) | **30.0** (−10.0) | Kept |
 
 ### 1. Check the soft edge before the noise: KEPT
 
@@ -52,3 +73,23 @@ experiments keep today's look exactly.
   Report: `devlog/measurements/quest-v2-2026-12-03T13-28-00-633Z.json`.
 - **What's left:** the mist is still drawn and depth-tested, and each pixel
   still runs the shader up to the texture read, so mist still costs something.
+
+### 2. Skip the mist draw while it cannot be seen: KEPT
+
+- **What:** `src/v2/ParticleEngineV2.js` now turns the mist material off
+  (`material.visible = false`) whenever the scene depth texture is missing.
+  Particles are still emitted and simulated with the same count, size and
+  lifetime; they just are not sent to the graphics chip.
+- **Why it's safe:** with no depth texture, the soft edge is 0 for every mist
+  pixel (shown before experiment 1), so the mist cannot appear. The moment
+  someone builds the depth texture, the mist is drawn again automatically.
+- **First try failed a test:** putting the check inside the copied
+  `ParticleSystemV2.flush()` broke the test that proves the copy simulates
+  exactly like the original. Moved to the engine wrapper; all 21 tests pass.
+  It uses `material.visible`, not `mesh.visible`, so CrystalBench's own
+  mist on/off switch still works.
+- **Numbers:** one spell 23.3 → 21.2 ms (p95 34.9 → 28.7), two spells
+  40.0 → 30.0 ms. Both NEW BEST.
+  Report: `devlog/measurements/quest-v2-2026-12-03T13-30-32-129Z.json`.
+- **Meaning:** mist drawing now costs nothing. The ~21 ms left is everything
+  else, so further mist experiments cannot reach 13.9 ms.
