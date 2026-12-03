@@ -56,7 +56,8 @@ if (!label) fail('missing --label.', 'pass --label "<what changed since the last
 const worn = flag('--worn');
 const baseline = flag('--baseline');
 // Diagnostics are logged as their own kind, so they never count as a "best".
-const hideFrost = flag('--hide-frost');
+// --hide frost,lights,... (parts: frost shockwaves crystals lights shards glitter bursts emit-mist emit-shards emit-glitter)
+const hide = option('--hide') ?? (flag('--hide-frost') ? 'frost' : null);
 // Every run so far used cached frost; pin it so the tab's URL can't change it.
 const PARAMS = ['work=cache'];
 
@@ -124,7 +125,7 @@ await mkdir(DIR, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const output = new URL(`quest-${baseline ? 'original' : 'v2'}-${stamp}.json`, DIR).pathname;
 const run = spawnSync(process.execPath, [new URL('quest-v2-validation.mjs', import.meta.url).pathname, output,
-  worn ? '--worn' : '--stationary', ...(baseline ? ['--baseline'] : []), ...(hideFrost ? ['--hide-frost'] : []),
+  worn ? '--worn' : '--stationary', ...(baseline ? ['--baseline'] : []), ...(hide ? ['--hide', hide] : []),
   ...PARAMS.flatMap(p => ['--param', p])], { stdio: 'inherit' });
 if (run.status !== 0) fail('the validation run failed (see output above).', 'fix the reported error and rerun; no numbers were recorded.');
 
@@ -134,7 +135,7 @@ const pick = name => report.frames.windows.find(w => w.name === name);
 const close = pick('CLOSE_VIEW'), turn = pick('TURNING'), overlap = pick('TWO_OVERLAPPING_CASTS');
 const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src'], { encoding: 'utf8' }).stdout.trim() !== '';
-const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}${hideFrost ? '/diag-no-frost' : ''}`;
+const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}${hide ? `/diag-no-${hide.split(',').sort().join('+')}` : ''}`;
 const entry = {
   at: report.capturedAt, label, kind, commit: commit + (dirty ? '+dirty' : ''), file: output.split('/devlog/')[1],
   close: close.interval, turning: turn.interval, overlap: overlap.interval,

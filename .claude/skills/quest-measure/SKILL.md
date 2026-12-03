@@ -53,8 +53,14 @@ port forwards removed).
   19.3 / 21.2 / 21.4 ms in another, so a change needs to beat the best by more
   than 2.5 ms to count. Smaller changes are tagged `(within noise)`: rerun at
   least once before keeping or reverting. Only `NEW BEST` counts as a win.
-- `--hide-frost` is a diagnostic: frost patches are spawned but not drawn. It is
-  logged as its own kind (`.../diag-no-frost`) and never counts as a best.
+- `--hide <parts>` is a diagnostic: the listed parts still spawn and move but
+  are not drawn, which measures their draw cost. Parts: `frost`, `shockwaves`,
+  `crystals`, `lights`, `shards`, `glitter`, `bursts`, and `emit-mist`,
+  `emit-shards`, `emit-glitter` (no particles created at all). Comma-separated.
+  Hiding one part at a time misleads when the cost is spread out; to find a
+  part's own cost, hide everything **except** that part.
+  Logged as their own kind (`.../diag-no-<parts>`); never counts as a best.
+  `--hide-frost` still works as an alias for `--hide frost`.
   Every run pins `work=cache` (cached frost), as all logged runs used.
 - The headset currently renders at 90 Hz (preflight saw ~91 XR frames/s), so
   13.9 ms is the 72 FPS floor, not the display's 11.1 ms frame.

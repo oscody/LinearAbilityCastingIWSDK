@@ -63,18 +63,51 @@ try {
     cast.clearAll();
     cast.abilities.select('ice');
   });
-  if (process.argv.includes('--hide-frost')) {
-    // Diagnostic only: frost patches are spawned but never drawn, to measure
-    // what everything except the frost costs. The page is reloaded next run.
-    await page.evaluate(() => {
-      const decals = globalThis.__wornTest.cast.ctx.decals;
-      const spawn = decals.spawn.bind(decals);
-      decals.spawn = (type, position, options) => {
-        const decal = spawn(type, position, options);
-        decal.material.visible = type !== 6; // DecalType.FROST
-        return decal;
+  // Diagnostic only: --hide frost,lights,... keeps each part's simulation but
+  // skips drawing it, to measure its draw cost. The page reloads next run.
+  const hideAt = process.argv.indexOf('--hide');
+  const hide = hideAt >= 0 ? process.argv[hideAt + 1].split(',') : [];
+  const PARTS = ['frost', 'shockwaves', 'crystals', 'lights', 'shards', 'glitter', 'bursts',
+    'emit-mist', 'emit-shards', 'emit-glitter'];
+  for (const part of hide) if (!PARTS.includes(part)) throw new Error(`Unknown --hide part "${part}"; use ${PARTS.join(',')}`);
+  if (hide.length) {
+    await page.evaluate((hide) => {
+      const t = globalThis.__wornTest, w = globalThis.FRAMEWORK_MCP_RUNTIME.world, ctx = t.cast.ctx;
+      t.hide = hide;
+      const hiddenDecals = [];
+      if (hide.includes('frost')) hiddenDecals.push(6);      // DecalType.FROST
+      if (hide.includes('shockwaves')) hiddenDecals.push(3); // DecalType.SHOCKWAVE
+      if (hiddenDecals.length) {
+        const spawn = ctx.decals.spawn.bind(ctx.decals);
+        ctx.decals.spawn = (type, position, options) => {
+          const decal = spawn(type, position, options);
+          decal.material.visible = !hiddenDecals.includes(type);
+          return decal;
+        };
+      }
+      // Everything below is re-applied after each cast and on every sample tick:
+      // ability instances and particle systems are created lazily on first use.
+      t.applyHides = () => {
+        // Lights are a fixed pool; hiding them recompiles the lit materials once.
+        if (hide.includes('lights')) for (const entry of ctx.lights.lights) entry.light.visible = false;
+        for (const name of ['shards', 'glitter']) {
+          const mesh = w.scene.getObjectByName(`Particles:ice.${name}`);
+          if (hide.includes(name) && mesh) mesh.material.visible = false;
+        }
+        const bursts = w.scene.getObjectByName('Bursts');
+        if (hide.includes('bursts') && bursts) bursts.visible = false;
+        // emit-<system>: no particles are created at all, so no buffer uploads
+        // either (unlike hiding, which only skips the draw).
+        for (const name of ['mist', 'shards', 'glitter']) {
+          const system = ctx.particles.systems.get(`ice.${name}`);
+          if (hide.includes(`emit-${name}`) && system) system.emit = () => {};
+        }
+        if (hide.includes('crystals')) {
+          for (const a of t.cast.abilities.active) for (const m of a.meshes ?? []) m.visible = false;
+        }
       };
-    });
+      t.applyHides();
+    }, hide);
   }
   const fire = () => page.evaluate(() => {
     const t = globalThis.__wornTest, w = globalThis.FRAMEWORK_MCP_RUNTIME.world;
@@ -84,6 +117,7 @@ try {
     t.direction.y = 0;
     t.direction.normalize();
     t.cast.cast(t.origin, t.direction, 6);
+    t.applyHides?.();
     t.casts.push({ window: t.window, seconds: (performance.now()-t.start)/1000, active: t.cast.abilities.active.length });
   });
   console.log('Warmup: put the Quest on; look down the ice field.');
@@ -107,6 +141,7 @@ try {
         if (!w.renderer.xr.isPresenting || w.renderer.xr.getSession().visibilityState !== 'visible') {
           throw new Error('Visible XR lost; validation invalid.');
         }
+        t.applyHides?.();
         w.camera.getWorldPosition(t.head);
         w.camera.getWorldQuaternion(t.rotation);
         t.samples.push({ window: t.window, seconds: (performance.now()-t.start)/1000,
@@ -127,7 +162,7 @@ try {
     }
     return { capturedAt: new Date().toISOString(), userAgent: navigator.userAgent,
       url: location.href, frames: t.probe.report(), samples: t.samples, casts: t.casts,
-      maximumTurnDegrees: maxAngle, turningObserved: maxAngle >= 25,
+      hidden: t.hide ?? [], maximumTurnDegrees: maxAngle, turningObserved: maxAngle >= 25,
       overlapObserved: t.samples.some(s => s.window === 2 && s.active === 2),
       note: 'Head motion and overlap are measured; wearing and visual approval require human confirmation.' };
   });
