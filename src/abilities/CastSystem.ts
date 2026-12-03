@@ -19,7 +19,7 @@ import { frame } from '../core/FrameUniforms.js';
 import { ParticleEngineV2 } from '../v2/ParticleEngineV2.js';
 import { DecalSystemV2 } from '../v2/GroundDecalsV2.js';
 import { V2_ENABLED, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
-import { upgradeIceMaterialV2 } from '../v2/IceCrystalsV2.js';
+import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js';
 import { FrostGridV2 } from '../v2/FrostGridV2.js';
 import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
 
@@ -163,7 +163,7 @@ export class CastSystem extends createSystem({}) {
     // and applied before the crystals' first render, so no extra compile.
     if (V2_ENABLED) {
       for (const ability of this.abilities.active as Array<{ element?: string; material?: unknown }>) {
-        if (ability.element === 'ice') upgradeIceMaterialV2(ability.material);
+        if (ability.element === 'ice') { upgradeIceMaterialV2(ability.material); upgradeIceMeshesV2(ability); }
       }
     }
   }

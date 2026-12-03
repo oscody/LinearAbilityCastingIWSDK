@@ -1,5 +1,6 @@
 import {
-  Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping,
+  Data3DTexture, DataUtils, DoubleSide, HalfFloatType, InstancedMesh, LinearFilter,
+  MeshBasicMaterial, RedFormat, RepeatWrapping,
 } from '@iwsdk/core';
 import { noiseGLSL } from '../shaders/lib/noise.glsl.js';
 
@@ -122,4 +123,34 @@ export function upgradeIceMaterialV2(material) {
   const key = material.customProgramCacheKey.bind(material);
   material.customProgramCacheKey = () => `${key()}|crystalsV2-texnoise`;
   material.needsUpdate = true;
+}
+
+/**
+ * Experiment 6: depth prepass. Before the crystals draw, an invisible copy of
+ * each crystal mesh (same geometry, same instance matrices, no colour) writes
+ * only depth. The expensive ice shader then runs only for the nearest crystal
+ * surface at each pixel, instead of for every back face and every crystal
+ * behind it. Look change: crystals no longer show through each other.
+ * The ice vertex shader does not move vertices, so the depths match exactly.
+ */
+let depthOnly = null;
+export function upgradeIceMeshesV2(ability) {
+  if (!ability?.meshes || ability.userData?.crystalsPrepassV2) return;
+  (ability.userData ??= {}).crystalsPrepassV2 = true;
+  depthOnly ??= new MeshBasicMaterial({
+    colorWrite: false, depthWrite: true, side: DoubleSide, transparent: true,
+  });
+  for (const mesh of ability.meshes) {
+    const pre = new InstancedMesh(mesh.geometry, depthOnly, mesh.instanceMatrix.count);
+    pre.instanceMatrix = mesh.instanceMatrix; // shared: one upload per frame
+    pre.frustumCulled = false;
+    pre.layers.mask = mesh.layers.mask;
+    pre.renderOrder = mesh.renderOrder - 1; // before the crystals
+    pre.onBeforeRender = () => {
+      pre.count = mesh.count;
+      pre.geometry = mesh.geometry; // shape regeneration swaps geometry
+    };
+    pre.visible = true;
+    mesh.add(pre); // identity transform: same space as the crystals
+  }
 }

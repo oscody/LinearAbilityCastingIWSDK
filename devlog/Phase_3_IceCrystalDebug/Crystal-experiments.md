@@ -1,6 +1,32 @@
 # Crystal experiments (started 2026-12-03)
 
-**Summary:** _(written when the experiments finish)_
+**Summary (2026-12-03, goal reached after 6 experiments):**
+
+- **Best result:** one spell, close view, **13.1 ms and 13.5 ms** in two runs.
+  The target was 13.9 ms (72 FPS) and the start was about 20 ms. Two
+  overlapping spells: **15.9 / 16.2 ms**, down from about 30 ms. That is still
+  2 ms over the target.
+- **What worked (both kept, V2 only, in `src/v2/IceCrystalsV2.js`):**
+  1. *Noise from a 3D texture* (exp 4): the crystal patterns are read from a
+     ready-made noise texture instead of being recalculated for every pixel.
+     About 3 ms. Look: cracks are a bit softer and more marbled.
+  2. *Depth prepass* (exp 6): an invisible copy of the crystals draws first,
+     so the expensive ice shading runs only on the nearest crystal surface at
+     each pixel. About 2.5 ms for one spell and 4.5 ms for two. Look: the
+     crystals look more solid and a little darker, and you no longer see
+     crystals through each other.
+- **What didn't work:**
+  * Lower precision (exp 2 and 3) was fast but turned the crystals white and
+    blocky.
+  * Skipping switched-off lights (exp 1 and 5) helped by 1.2–1.7 ms every
+    time and cannot change the look. It was still undone each time because
+    the gain is smaller than the 2.5 ms noise margin. It is parked as a patch.
+- **What to try next:**
+  * A wearer should check that both look changes are acceptable.
+  * Add the parked light skip (safe, about 1.5 ms). It would likely bring two
+    spells close to the target.
+  * Foveated rendering, or running the headset at 72 Hz. Both are outside this
+    crystal-only goal.
 
 Goal: make the V2 ice crystals cheaper to draw on Quest 3 until one spell
 (close view) averages 13.9 ms or less. Never change the number, size, shape,
@@ -37,6 +63,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | 3 | Medium precision except the noise | 18.8 | 27.7 | Undone (no gain, look broke) |
 | 4 | Noise from a 3D texture | **15.6** | **20.4** | **Kept** (look: softer cracks) |
 | 5 | Exp 4 + skip switched-off lights | 14.5, 14.3 | 19.4, 18.5 | Undone (within noise) |
+| 6 | Exp 4 + depth prepass | **13.1, 13.5** | **15.9, 16.2** | **Kept** (look: more solid) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -142,3 +169,26 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
   light skip has helped every time, by 1.2–1.7 ms, and it can't change the
   look. It is very likely a real gain that this noise margin can't confirm.
   Patch: `parked/crystal-exp5-lightskip-on-texture-noise.patch`.
+
+### 6. Depth prepass: KEPT (target reached; look changed)
+
+- **What:** `upgradeIceMeshesV2()` in `src/v2/IceCrystalsV2.js` (called in
+  `CastSystem.cast()` on the V2 path) adds an invisible copy of each crystal
+  mesh as a child. It has the same geometry and shares the same instance
+  matrices, but a material that writes only depth, no colour, and it draws just
+  before the crystals. The real ice shader then runs only where its surface
+  is the nearest one. Before, it ran for every back face and every crystal
+  hidden behind another, often several times per pixel. The ice vertex shader
+  doesn't move vertices, so the depths line up exactly.
+- **Numbers:** run 1: one spell **13.1 ms** (p95 15.6), two spells
+  **15.9 ms** (p95 19.3). The scorecard tagged two spells NEW BEST (−4.5 ms).
+  One spell came in at −2.5 ms, exactly on the noise edge. Run 2 confirmed it:
+  13.5 / 16.2 ms. **Both runs pass the 13.9 ms target for one spell.**
+- **Look:** same crystals, shapes and layout. They now look **more solid and
+  a little darker green**. The pale glow from crystals behind showing through
+  the front ones is gone, and so are the back walls seen through a crystal.
+  Screenshot diff vs experiment 4: **18.9%** of pixels (floor 0.64%).
+  `images/crystal-exp6-depth-prepass.jpg` vs `images/crystal-exp4-texture-noise.jpg`.
+  **A wearer should judge it.** If the see-through look matters more, undo
+  only this change.
+- **Why kept:** NEW BEST on two spells, the target met twice, and no breakage.
