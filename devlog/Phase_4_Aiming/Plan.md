@@ -218,3 +218,21 @@ level, facing forward.**
 - **Checked:** a new test, and in the emulator with the trigger held: raised
   above the horizon ahead, to the left, and behind-right all gave 15 m, legal,
   with the heading following the hand.
+
+## Guide: `vr_examples/target-practice` (owner's pointer, 2026-12-03)
+
+Felix's IWSDK gun game (`/Users/bogle/Dev/VR/Learning/felixtrz/vr_examples/target-practice`,
+`src/weapon.ts`, `how_the_gun_and_projectile_work.md`, `.claude/journal/lessons.md`).
+What it does, and what it means here:
+
+| target-practice | This project | Action |
+| --- | --- | --- |
+| Trigger read from the holding hand's gamepad each frame (`getButtonDown` for semi-auto, `getButtonPressed` + time for full-auto) | Right gamepad trigger value with hysteresis (hold to aim, let go to fire) | Keep ours: hold-and-release needs the analog value to avoid flicker (owner's bug) |
+| Cooldown as a time stamp: fire only if `now >= nextFireTime`, then push it forward (`weapon.ts:117-128`) | Step 4, not built yet | **Adopt** this pattern for step 4 |
+| Shooting refused while the game isn't `PLAYING`, read from a shared signal | No game state yet | Later (levels / rounds); keep the hook point in mind |
+| Hitscan from the gun muzzle with a manual `Raycaster`, with a comment naming why the framework primitive doesn't fit (lessons.md:67) | Floor plane maths instead of `RayInteractable`, reason written in `AimSystem.ts` | Same principle; already done |
+| Pooled visual effects (16 rings, 16 traces), no allocation per shot | The spell is the effect; arrow made once at startup | Already fine |
+| Effects tick after the system that triggers them | `AimSystem` runs after `CastSystem` | **Check** the cast's first frame isn't a frame late (it fires the next frame; invisible at 72-90 Hz, note only) |
+| "VR feedback must be exaggerated; first recoil values were invisible" (lessons.md:191) | Buzzes 0.6 / 60 ms (fire) and 2 x 0.3 / 25 ms (refuse) | **Owner to judge in step 6**; expect to raise them |
+| Sound on every shot (`AudioSource` + `AudioUtils.play`) | No sound yet | Later (audio pass) |
+| Testing: `ecs_pause` -> set trigger -> `ecs_step(1)` -> screenshot, for anything sub-second; hard reload + re-enter XR after every edit | We used real-time waits | **Adopt** for step 4 and later visual checks |
