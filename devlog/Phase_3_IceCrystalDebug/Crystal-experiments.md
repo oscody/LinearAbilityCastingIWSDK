@@ -22,7 +22,8 @@
     time and cannot change the look. It was still undone each time because
     the gain is smaller than the 2.5 ms noise margin. It is parked as a patch.
 - **What to try next:**
-  * A wearer should check that both look changes are acceptable.
+  * ~~A wearer should check that both look changes are acceptable.~~ **Done
+    2026-12-03: the owner tested in the headset and approved the look.**
   * Add the parked light skip (safe, about 1.5 ms). It would likely bring two
     spells close to the target.
   * Foveated rendering, or running the headset at 72 Hz. Both are outside this
@@ -150,7 +151,7 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
   computed simplex noise. Screenshot diff **14.8%** of pixels (floor 0.64%;
   the broken experiments were 40–50%).
   `images/crystal-exp4-texture-noise.jpg` vs `images/crystal-reference-before.jpg`.
-  **A wearer should judge whether the cracks still read as ice.**
+  **Approved by the owner in the headset (2026-12-03).**
 - **Watch:** one 66 ms frame in the close-view window (p95 was 19.4). Building
   the texture takes 262,144 noise samples on the headset's CPU at the first
   compile, which may cause a one-time stutter. If so, build it at load time.
@@ -189,6 +190,5 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
   the front ones is gone, and so are the back walls seen through a crystal.
   Screenshot diff vs experiment 4: **18.9%** of pixels (floor 0.64%).
   `images/crystal-exp6-depth-prepass.jpg` vs `images/crystal-exp4-texture-noise.jpg`.
-  **A wearer should judge it.** If the see-through look matters more, undo
-  only this change.
+  **Approved by the owner in the headset (2026-12-03).**
 - **Why kept:** NEW BEST on two spells, the target met twice, and no breakage.
