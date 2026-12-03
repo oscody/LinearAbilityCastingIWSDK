@@ -16,7 +16,7 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { connectQuestPage, listQuestTargets } from './quest-page-cdp.mjs';
 
 const TARGET_MS = 1000 / 72; // 13.89 ms: the 72 FPS budget.
-const NOISE_MS = 1.5; // smaller mean changes are run-to-run noise
+const NOISE_MS = 2.5; // identical code measured 19.3 / 21.2 / 21.4 ms on 2026-12-03
 const APP_URL = 'https://localhost:8081/?bench=off&vfx=v2';
 const DIR = new URL('../devlog/measurements/', import.meta.url);
 const LOG = new URL('log.jsonl', DIR);
@@ -55,6 +55,10 @@ const label = option('--label');
 if (!label) fail('missing --label.', 'pass --label "<what changed since the last run>" so the log stays readable.');
 const worn = flag('--worn');
 const baseline = flag('--baseline');
+// Diagnostics are logged as their own kind, so they never count as a "best".
+const hideFrost = flag('--hide-frost');
+// Every run so far used cached frost; pin it so the tab's URL can't change it.
+const PARAMS = ['work=cache'];
 
 // ---- Preflight -------------------------------------------------------------
 const serial = pickDevice();
@@ -120,7 +124,8 @@ await mkdir(DIR, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const output = new URL(`quest-${baseline ? 'original' : 'v2'}-${stamp}.json`, DIR).pathname;
 const run = spawnSync(process.execPath, [new URL('quest-v2-validation.mjs', import.meta.url).pathname, output,
-  worn ? '--worn' : '--stationary', ...(baseline ? ['--baseline'] : [])], { stdio: 'inherit' });
+  worn ? '--worn' : '--stationary', ...(baseline ? ['--baseline'] : []), ...(hideFrost ? ['--hide-frost'] : []),
+  ...PARAMS.flatMap(p => ['--param', p])], { stdio: 'inherit' });
 if (run.status !== 0) fail('the validation run failed (see output above).', 'fix the reported error and rerun; no numbers were recorded.');
 
 // ---- Report ----------------------------------------------------------------
@@ -129,7 +134,7 @@ const pick = name => report.frames.windows.find(w => w.name === name);
 const close = pick('CLOSE_VIEW'), turn = pick('TURNING'), overlap = pick('TWO_OVERLAPPING_CASTS');
 const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src'], { encoding: 'utf8' }).stdout.trim() !== '';
-const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}`;
+const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}${hideFrost ? '/diag-no-frost' : ''}`;
 const entry = {
   at: report.capturedAt, label, kind, commit: commit + (dirty ? '+dirty' : ''), file: output.split('/devlog/')[1],
   close: close.interval, turning: turn.interval, overlap: overlap.interval,
@@ -147,7 +152,6 @@ const verdict = m => (m <= TARGET_MS ? 'PASS' : `FAIL (+${(m - TARGET_MS).toFixe
 const delta = (now, prev, key) => {
   if (!prev) return 'first run of this kind';
   const d = now - prev[key].mean;
-  // Two same-code runs on 2026-12-03 differed by 0.2 ms (close) and 1.2 ms (overlap).
   const tag = Math.abs(d) < NOISE_MS ? '  (within noise)' : d < 0 ? '  NEW BEST' : '  WORSE';
   return `${d > 0 ? '+' : ''}${d.toFixed(1)} ms vs best ${f(prev[key].mean)} ("${prev.label}")${tag}`;
 };

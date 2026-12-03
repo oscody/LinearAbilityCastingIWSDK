@@ -49,9 +49,13 @@ port forwards removed).
 - The target is **13.9 ms mean** frame interval (72 FPS). `PASS`/`FAIL` is on the mean.
 - Compare a change only against runs of the same kind (`v2/stationary` vs
   `v2/stationary`); the script already does this.
-- Noise: two runs of identical code differed by 0.2 ms (close view) and 1.2 ms
-  (overlap). The script marks changes under 1.5 ms `(within noise)`; for those,
-  rerun once before keeping or reverting. Only `NEW BEST` counts as a win.
+- Noise: identical code measured 25.7 / 25.9 ms in one pair of runs but
+  19.3 / 21.2 / 21.4 ms in another, so a change needs to beat the best by more
+  than 2.5 ms to count. Smaller changes are tagged `(within noise)`: rerun at
+  least once before keeping or reverting. Only `NEW BEST` counts as a win.
+- `--hide-frost` is a diagnostic: frost patches are spawned but not drawn. It is
+  logged as its own kind (`.../diag-no-frost`) and never counts as a best.
+  Every run pins `work=cache` (cached frost), as all logged runs used.
 - The headset currently renders at 90 Hz (preflight saw ~91 XR frames/s), so
   13.9 ms is the 72 FPS floor, not the display's 11.1 ms frame.
 - `overlap actually observed: false` means the overlap row is invalid.

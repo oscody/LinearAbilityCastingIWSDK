@@ -27,6 +27,13 @@ try {
   page ??= candidates[0];
   if (!page) throw new Error('Project page not found.');
   const url = new URL(page.url());
+  // --param key=value pins extra URL options (e.g. work=cache) so a run never
+  // silently inherits whatever the tab last had.
+  for (let i = 0; i < process.argv.length; i++) {
+    if (process.argv[i] !== '--param') continue;
+    const [key, value] = process.argv[i + 1].split('=');
+    url.searchParams.set(key, value);
+  }
   url.searchParams.set('bench', 'off');
   if (baseline) url.searchParams.delete('vfx');
   else url.searchParams.set('vfx', 'v2');
@@ -56,6 +63,19 @@ try {
     cast.clearAll();
     cast.abilities.select('ice');
   });
+  if (process.argv.includes('--hide-frost')) {
+    // Diagnostic only: frost patches are spawned but never drawn, to measure
+    // what everything except the frost costs. The page is reloaded next run.
+    await page.evaluate(() => {
+      const decals = globalThis.__wornTest.cast.ctx.decals;
+      const spawn = decals.spawn.bind(decals);
+      decals.spawn = (type, position, options) => {
+        const decal = spawn(type, position, options);
+        decal.material.visible = type !== 6; // DecalType.FROST
+        return decal;
+      };
+    });
+  }
   const fire = () => page.evaluate(() => {
     const t = globalThis.__wornTest, w = globalThis.FRAMEWORK_MCP_RUNTIME.world;
     w.camera.getWorldPosition(t.origin);

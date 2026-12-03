@@ -10,6 +10,10 @@
   further mist change can save more time. The remaining ~21 ms comes from the
   other effects (frost decals, crystals, shards, glitter, bursts), which are
   outside this mist goal.
+- **Noise caveat (added later the same day):** identical code later measured
+  19.3 / 21.2 / 21.4 ms for one spell, so run-to-run noise is about ±2 ms, not
+  1.5. The **two-spell** gains (−6.8 and −10.0 ms) are clearly real; the
+  **one-spell** gains (−2.4 and −2.1 ms) are near the noise and less certain.
 - **What worked:** (1) checking the cheap soft-edge value before the costly
   noise, and (2) skipping the mist draw entirely while it cannot be seen.
 - **What didn't:** nothing was tried and undone. The first attempt at (2)
