@@ -19,7 +19,9 @@
 - **What didn't:** nothing was tried and undone. The first attempt at (2)
   broke a test that guards the copied simulation code, so it was moved to
   `ParticleEngineV2` instead.
-- **Decision needed from the owner:** should the mist be visible? Today it
+- **Decision (owner, 2026-12-03): keep the mist off for now.** Making it
+  visible is parked as later work (see the plan's later-work list).
+- **Original question:** should the mist be visible? Today it
   never is, because the depth texture it needs was never built. Fixing that
   brings the look back **and the cost back**, and then real mist optimisation
   would be needed.
