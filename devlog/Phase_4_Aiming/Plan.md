@@ -236,3 +236,29 @@ What it does, and what it means here:
 | "VR feedback must be exaggerated; first recoil values were invisible" (lessons.md:191) | Buzzes 0.6 / 60 ms (fire) and 2 x 0.3 / 25 ms (refuse) | **Owner to judge in step 6**; expect to raise them |
 | Sound on every shot (`AudioSource` + `AudioUtils.play`) | No sound yet | Later (audio pass) |
 | Testing: `ecs_pause` -> set trigger -> `ecs_step(1)` -> screenshot, for anything sub-second; hard reload + re-enter XR after every edit | We used real-time waits | **Adopt** for step 4 and later visual checks |
+
+### Step 4: cooldowns (done 2026-12-03)
+
+- **Rule, as in the source's `App.armAbility()`:** after a cast, that spell
+  can't be aimed until `settings[element].cooldown` seconds of real time have
+  passed (ice 0.4 s, a placeholder until spell levels exist). Each spell has
+  its own cooldown, stored as a "ready at" time (target-practice's
+  `nextFireTime` pattern).
+- **VR feel:** pressing too early gives one short "not ready" buzz (the
+  source showed a "Not ready" toast) and no arrow. Holding on starts the aim
+  the moment the spell is ready, with no second press. Cooldowns of 1 s or
+  more buzz once when they end; shorter ones don't, or every cast would buzz.
+- **State for tests:** `AimState.cooldown` (seconds left) and `notReady`
+  (refused presses). A future cooldown display (Phase 6) can read `cooldown`.
+- **Emulator, frame-stepped** (`ecs pause`, set the trigger, `ecs step`, the
+  target-practice method):
+
+  | Action | Result |
+  | --- | --- |
+  | press, let go | fired, cooldown 0.4 s |
+  | press again at once | no aim, notReady 1, cooldown 0.386 |
+  | hold 10 more frames | still no aim, still notReady 1 (one buzz per press) |
+  | hold 20 more frames | aim starts by itself, cooldown 0 |
+  | let go | fired (2) |
+  | two taps during the next cooldown | notReady +2 |
+  | wait, press, let go | fired (3) |

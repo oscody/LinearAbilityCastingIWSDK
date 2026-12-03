@@ -21,7 +21,14 @@
  * Step 3: letting go fires. A legal aim calls `CastSystem.cast(origin,
  * direction, distance)`, the source's exact contract; an illegal one (inside
  * minRange, or not on the floor) is refused with a short buzz instead of a
- * popup (VR_BEST_PRACTICES 6.7). See devlog/Phase_4_Aiming/Plan.md.
+ * popup (VR_BEST_PRACTICES 6.7).
+ *
+ * Step 4: cooldowns, as in the source's App (`settings[element].cooldown`,
+ * per spell, counted in real seconds): after a cast the spell can't be aimed
+ * until it is ready. Pressing early gives one "not ready" buzz (the source
+ * showed a "Not ready" toast); holding on starts the aim the moment it's
+ * ready. Stored as "ready at" times, the target-practice pattern. See
+ * devlog/Phase_4_Aiming/Plan.md.
  */
 import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimIndicator } from '../effects/AimIndicator.js';
@@ -37,6 +44,8 @@ const PRESS_ABOVE = 0.5;
 const RELEASE_BELOW = 0.25;
 /** How long a returning controller must be present before its trigger is trusted. */
 const PAD_SETTLE_S = 0.25;
+/** Cooldowns at least this long buzz when they end; shorter ones would buzz after every cast. */
+const READY_BUZZ_MIN_S = 1;
 
 export class AimSystem extends createSystem({}) {
   /** The ability being aimed. Only ice exists until Phase 5. */
@@ -73,6 +82,16 @@ export class AimSystem extends createSystem({}) {
   private heldByScript = false;
   private needRelease = false;
   private padSeconds = 0;
+  /** Real seconds since start (sum of update deltas), the clock for cooldowns. */
+  private now = 0;
+  /** Per spell: the time it can be aimed again. */
+  private readyAt = new Map<string, number>();
+  /** Seconds until the current spell is ready (0 = ready). */
+  public cooldownLeft = 0;
+  /** Presses refused because the spell was cooling down, for tests. */
+  public notReady = 0;
+  private notReadyBuzzed = false;
+  private readyBuzzPending = false;
   /** The aim the arrow last showed while armed: what a release fires. */
   private shownOrigin!: Vector3;
   private shownDirection!: Vector3;
@@ -129,6 +148,14 @@ export class AimSystem extends createSystem({}) {
     // "release" and fire. A lost controller cancels instead of firing.
     const pad = inXR ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
+    this.now += delta;
+    this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
+    const ready = this.cooldownLeft <= 0;
+    if (this.readyBuzzPending && ready) {
+      this.readyBuzzPending = false;
+      this.buzz(0.4, 40); // "ready again"
+    }
+
     if (this.heldByScript) {
       // A scripted hold ends like a real release, whatever the controllers do.
       this.armed = false;
@@ -142,10 +169,21 @@ export class AimSystem extends createSystem({}) {
       if (this.needRelease && this.padSeconds > PAD_SETTLE_S && trigger <= RELEASE_BELOW) {
         this.needRelease = false;
       }
-      this.armed = !!pad && !this.needRelease
+      if (trigger <= RELEASE_BELOW) this.notReadyBuzzed = false;
+      const pressing = !!pad && !this.needRelease
         && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
+      // Cooling down: a new aim can't start. One "not ready" per press; keep
+      // holding and the aim starts as soon as the spell is ready.
+      if (pressing && !this.armed && !ready && !this.notReadyBuzzed) {
+        this.notReadyBuzzed = true;
+        this.notReady++;
+        this.buzz(0.25, 20);
+      }
+      this.armed = pressing && (this.armed || ready);
     }
-    if (this.debugHold) {
+    // A scripted hold waits out the cooldown too (a cooldown only starts on a
+    // release, so it can't begin in the middle of a hold).
+    if (this.debugHold && ready) {
       this.armed = true;
       this.heldByScript = true;
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
@@ -189,6 +227,8 @@ export class AimSystem extends createSystem({}) {
     const e = this.stateEntity;
     e.setValue(AimState, 'armed', this.armed);
     e.setValue(AimState, 'casts', this.casts);
+    e.setValue(AimState, 'cooldown', this.cooldownLeft);
+    e.setValue(AimState, 'notReady', this.notReady);
     e.setValue(AimState, 'rejects', this.rejects);
     e.setValue(AimState, 'reveal', this.reveal);
     e.setValue(AimState, 'hasHit', this.hasHit);
@@ -197,6 +237,11 @@ export class AimSystem extends createSystem({}) {
     e.setValue(AimState, 'yaw', this.aim.yaw);
     this.stateHit[0] = this.hit.x; this.stateHit[1] = this.hit.y; this.stateHit[2] = this.hit.z;
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
+  }
+
+  /** The live settings block of the aimed spell (read each time, so edits apply). */
+  private cooldownConfig(): { cooldown: number } {
+    return (settings as unknown as Record<string, { cooldown: number }>)[this.element];
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
@@ -210,6 +255,10 @@ export class AimSystem extends createSystem({}) {
     if (this.shownLegal) {
       this.casts++;
       this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
+      const cooldown = Math.max(0, this.cooldownConfig().cooldown);
+      this.readyAt.set(this.element, this.now + cooldown);
+      this.cooldownLeft = cooldown;
+      this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
       this.buzz(0.6, 60); // "fired"
     } else {
       this.rejects++;

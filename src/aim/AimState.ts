@@ -10,6 +10,8 @@ export const AimState = createComponent('AimState', {
   reveal: { type: Types.Float32, default: 0, help: 'Arrow sweep-out, 0..1' },
   casts: { type: Types.Int32, default: 0, help: 'Spells fired by letting go of the trigger' },
   rejects: { type: Types.Int32, default: 0, help: 'Releases refused (too close, or not pointing at the floor)' },
+  cooldown: { type: Types.Float32, default: 0, help: 'Seconds until the aimed spell can be aimed again' },
+  notReady: { type: Types.Int32, default: 0, help: 'Presses refused because the spell was cooling down' },
   hasHit: { type: Types.Boolean, default: false, help: 'Right controller is pointing at the floor' },
   valid: { type: Types.Boolean, default: false, help: 'Aim is legal (outside minRange)' },
   distance: { type: Types.Float32, default: 0, help: 'Clamped cast distance, metres' },
