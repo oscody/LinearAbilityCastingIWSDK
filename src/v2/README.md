@@ -38,6 +38,14 @@ headset remains required, especially for close views and moving heads.
 - `CastSystem.setVfxV2(mist, frost)` switches shader uniforms without recompiling
   or changing simulation settings. It requires one of the v2 opt-in URLs.
 
+Manual `bench=off` URLs run isolated casts. The first cast waits for a five-second
+baseline. After a cast, the next one waits for the ability plus every decal,
+particle, burst, fissure, light, flash and shake to retire naturally, then waits
+another five seconds for FPS to settle. The HUD shows `EFFECT ACTIVE`,
+`WAITING FOR FULL CLEANUP`, or the countdown to the next run. Automated benchmark
+suites keep their explicitly controlled cast schedules, including intentional
+overlap conditions.
+
 Benchmark CURRENT uses the copied implementations' original shader branches;
 the normal original URL still uses the entirely untouched original modules.
 Tests check the copies' unchanged simulation, vertex shaders, and frost coverage.
@@ -99,6 +107,7 @@ node scripts/quest-v2-optimize.mjs <unused-cache-result.json> --cache
 node scripts/quest-v2-optimize.mjs <unused-residual-result.json> --cache-residual
 node scripts/quest-frost-cache-visual.mjs <unused-image-stem> <quest-serial>
 node scripts/quest-frost-cache-visual.mjs <unused-solo-stem> <quest-serial> --solo
+node scripts/quest-isolated-cycle.mjs <unused-cycle-report.json>
 ```
 
 The cache comparison runs approved procedural frost / cached frost / cached /

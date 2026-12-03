@@ -48,8 +48,11 @@ export class CastSystem extends createSystem({}) {
   private origin!: Vector3;
   private direction!: Vector3;
 
-  /** TEMP (Phase 3): auto-fire so the ability can be verified without aiming. */
-  private debugCastTimer = 0;
+  /** TEMP (Phase 3): isolated auto-cast state for headset visual checks. */
+  public debugRunState: 'running' | 'cleanup' | 'stabilizing' = 'stabilizing';
+  public debugRunSeconds = 5;
+  public debugRunNumber = 0;
+  private debugPollTimer = 0;
 
   /** Set by CrystalBench, which owns casting while a benchmark runs. */
   public benchControlled = false;
@@ -171,8 +174,6 @@ export class CastSystem extends createSystem({}) {
     // Scaled simulation time, written by FrameUniformSystem at priority -10.
     const dt = frame.uDelta.value;
 
-    this.debugCast(delta);
-
     // Same order as the source's `App.frame()`.
     this.abilities.update(dt);
     this.particles.flush();
@@ -182,21 +183,72 @@ export class CastSystem extends createSystem({}) {
     this.lights.update(dt);
     this.shake.update(delta);
     this.flash.update(delta);
+
+    // Decide whether to start another manual-view run only after every service
+    // has advanced and had a chance to retire its final effect this frame.
+    this.debugCast(delta);
   }
 
   /**
-   * TEMP (Phase 3 only): cast down +Z from the player every few seconds, so the
-   * ported ability can be verified before targeting exists. Deleted in Phase 4.
+   * TEMP (Phase 3 only): run one cast at a time for headset inspection. A new
+   * cast cannot begin until the previous ability, decals, particles, bursts,
+   * lights, flash and shake have naturally drained, followed by five seconds
+   * of clean baseline FPS. Deleted when Phase 4 targeting owns casting.
    */
   private debugCast(delta: number): void {
     if (this.benchControlled) return;
-    this.debugCastTimer -= delta;
-    if (this.debugCastTimer > 0) return;
-    this.debugCastTimer = 6;
+
+    if (this.debugRunState === 'running') {
+      if (this.abilities.active.length > 0) return;
+      this.debugRunState = 'cleanup';
+      this.debugPollTimer = 0;
+    }
+
+    if (this.debugRunState === 'cleanup') {
+      // Particle pool scans are intentionally not per-frame.
+      this.debugPollTimer -= delta;
+      if (this.debugPollTimer > 0) return;
+      this.debugPollTimer = 0.25;
+      if (!this.effectsIdle()) return;
+      this.debugRunState = 'stabilizing';
+      this.debugRunSeconds = 5;
+      return;
+    }
+
+    // An external/manual cast during the quiet window restarts the cycle.
+    if (this.abilities.active.length > 0) {
+      this.debugRunState = 'running';
+      return;
+    }
+    this.debugRunSeconds = Math.max(0, this.debugRunSeconds - delta);
+    if (this.debugRunSeconds > 1e-6) return;
+    this.debugRunSeconds = 0;
+    if (!this.effectsIdle()) {
+      this.debugRunState = 'cleanup';
+      this.debugPollTimer = 0;
+      return;
+    }
+
+    this.debugRunNumber++;
+    this.debugRunState = 'running';
 
     this.player.getWorldPosition(this.origin);
     this.origin.y = 0;
     this.direction.set(1, 0, 0);
     this.cast(this.origin, this.direction, 6);
+  }
+
+  /** No allocations; called at 4 Hz while waiting, plus once before a cast. */
+  private effectsIdle(): boolean {
+    if (this.abilities.active.length > 0
+      || this.decals.active.length > 0
+      || this.fissures.active.length > 0
+      || this.bursts.active.length > 0
+      || this.flash.strength > 0
+      || this.shake.trauma > 0.0001) return false;
+    for (const entry of this.lights.lights) {
+      if (entry.inUse || entry.light.intensity > 0.001) return false;
+    }
+    return this.particles.countLive(frame.uTime.value) === 0;
   }
 }
