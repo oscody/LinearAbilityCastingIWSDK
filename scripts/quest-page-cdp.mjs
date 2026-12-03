@@ -1,9 +1,12 @@
 /** Connect only to this project's Quest tab; unrelated browser targets stay alone. */
-export async function connectQuestPage(port = 9223) {
-  const pages = await (await fetch(`http://localhost:${port}/json/list`)).json();
-  const page = pages.find(p => p.type === 'page' && /:808[123]\//.test(p.url));
-  if (!page) throw new Error('Open the project in Quest Browser first.');
-  const socket = new WebSocket(page.webSocketDebuggerUrl);
+
+// Other IWSDK apps can also be served on :8081 (or an old LAN IP), so URL alone is
+// not enough. Prefer a tab whose runtime actually has CastSystem, then localhost.
+const PROJECT_URL = /:808[123]\//;
+const HAS_CAST = '!!globalThis.FRAMEWORK_MCP_RUNTIME?.world?.getSystems().some(s => s.constructor.name === "CastSystem")';
+
+async function openSocket(target) {
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { socket.close(); reject(new Error('CDP connection timed out')); }, 10000);
     socket.onopen = () => { clearTimeout(timer); resolve(); };
@@ -38,5 +41,26 @@ export async function connectQuestPage(port = 9223) {
     }
     throw new Error('Timed out waiting for ' + expression);
   };
-  return { call, evaluate, waitFor, url: page.url, close: () => socket.close() };
+  return { id: target.id, call, evaluate, waitFor, url: target.url, close: () => socket.close() };
+}
+
+/** Project tabs on the Quest, best guess first (localhost before LAN IPs). */
+export async function listQuestTargets(port = 9223) {
+  const targets = await (await fetch(`http://localhost:${port}/json/list`)).json();
+  return targets
+    .filter(t => t.type === 'page' && t.webSocketDebuggerUrl && PROJECT_URL.test(t.url))
+    .sort((a, b) => Number(b.url.includes('localhost')) - Number(a.url.includes('localhost')));
+}
+
+export async function connectQuestPage(port = 9223) {
+  const targets = await listQuestTargets(port);
+  if (!targets.length) throw new Error('Open the project in Quest Browser first.');
+  for (const target of targets) {
+    const page = await openSocket(target).catch(() => null);
+    if (!page) continue;
+    if (await page.evaluate(HAS_CAST).catch(() => false)) return page;
+    page.close();
+  }
+  // Nothing running yet (e.g. still loading): fall back to the best URL match.
+  return openSocket(targets[0]);
 }

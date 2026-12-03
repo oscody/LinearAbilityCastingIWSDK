@@ -15,7 +15,16 @@ if (!worn && !process.argv.includes('--stationary')) {
 const browser = await chromium.connectOverCDP('http://localhost:9223');
 let page;
 try {
-  page = browser.contexts().flatMap(c => c.pages()).find(p => /:808[123]\//.test(p.url()));
+  // Other apps can share :8081 or an old LAN IP; prefer the tab running CastSystem.
+  const candidates = browser.contexts().flatMap(c => c.pages())
+    .filter(p => /:808[123]\//.test(p.url()))
+    .sort((a, b) => Number(b.url().includes('localhost')) - Number(a.url().includes('localhost')));
+  for (const candidate of candidates) {
+    const running = await candidate.evaluate(() => !!globalThis.FRAMEWORK_MCP_RUNTIME?.world
+      ?.getSystems().some(s => s.constructor.name === 'CastSystem')).catch(() => false);
+    if (running) { page = candidate; break; }
+  }
+  page ??= candidates[0];
   if (!page) throw new Error('Project page not found.');
   const url = new URL(page.url());
   url.searchParams.set('bench', 'off');
