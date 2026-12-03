@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { ShaderChunk } from 'three';
 
 // Load only the pure parts of IceCrystalsV2.js (no @iwsdk/core in Node).
 const src = readFileSync(new URL('../src/v2/IceCrystalsV2.js', import.meta.url), 'utf8');
@@ -30,4 +31,19 @@ test('each replaced noise call appears exactly once in the original ice shader',
   for (const [from] of NOISE_CALLS) {
     assert.equal(ice.split(from).length - 1, 1, from);
   }
+});
+
+test('light skip wraps only the point-light loop, once', () => {
+  const fn = src.slice(src.indexOf('export function pointLightsSkipOff'), src.indexOf('let lightsV2'));
+  const pointLightsSkipOff = new Function(fn.replace('export ', '') + '\nreturn pointLightsSkipOff;')();
+  const original = ShaderChunk.lights_fragment_begin;
+  const out = pointLightsSkipOff(original);
+  assert.equal(out.match(/pointLight\.color\.r \+ pointLight\.color\.g/g).length, 1);
+  const start = original.indexOf('#if ( NUM_POINT_LIGHTS > 0 )');
+  const endTag = '#pragma unroll_loop_end';
+  assert.equal(out.slice(0, start), original.slice(0, start));
+  assert.equal(out.slice(out.indexOf(endTag, start)), original.slice(original.indexOf(endTag, start)));
+  const section = out.slice(start, out.indexOf(endTag, start));
+  assert.equal((section.match(/{/g) || []).length, (section.match(/}/g) || []).length);
+  assert.throws(() => pointLightsSkipOff('no lights here'), /changed/);
 });

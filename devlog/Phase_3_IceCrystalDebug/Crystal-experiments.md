@@ -24,8 +24,8 @@
 - **What to try next:**
   * ~~A wearer should check that both look changes are acceptable.~~ **Done
     2026-12-03: the owner tested in the headset and approved the look.**
-  * Add the parked light skip (safe, about 1.5 ms). It would likely bring two
-    spells close to the target.
+  * ~~Add the parked light skip.~~ Done as experiment 7 (kept): one spell
+    11.9 / 12.4 ms, two spells 14.8 / 15.6 ms, about 1 ms short of the target.
   * Foveated rendering, or running the headset at 72 Hz. Both are outside this
     crystal-only goal.
 
@@ -65,6 +65,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | 4 | Noise from a 3D texture | **15.6** | **20.4** | **Kept** (look: softer cracks) |
 | 5 | Exp 4 + skip switched-off lights | 14.5, 14.3 | 19.4, 18.5 | Undone (within noise) |
 | 6 | Exp 4 + depth prepass | **13.1, 13.5** | **15.9, 16.2** | **Kept** (look: more solid) |
+| 7 | Exp 6 + skip switched-off lights | **11.9, 12.4** | **14.8, 15.6** | **Kept** (owner's call, look unchanged) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -192,3 +193,18 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
   `images/crystal-exp6-depth-prepass.jpg` vs `images/crystal-exp4-texture-noise.jpg`.
   **Approved by the owner in the headset (2026-12-03).**
 - **Why kept:** NEW BEST on two spells, the target met twice, and no breakage.
+
+### 7. Skip switched-off lights, on top of experiments 4 and 6: KEPT
+
+- **Context:** after the goal finished, the owner tested the look and said go
+  on with the two-spell case, starting with the parked light skip.
+- **What:** the parked patch from experiment 5, re-applied as it was. It cannot
+  change the look, because a light at zero adds exactly nothing.
+- **Numbers (two runs):** one spell **11.9 / 12.4 ms**, two spells
+  **14.8 / 15.6 ms**. Against experiment 6 (13.1 / 13.5 and 15.9 / 16.2), that
+  is about 1.1 ms and 0.9 ms faster. The scorecard calls it within noise.
+- **Why kept anyway:** across six runs over three experiments (1, 5 and 7),
+  the light skip has been faster every time, by 1–1.7 ms, and it has zero
+  look risk. That's a real gain that the 2.5 ms single-run noise margin is too
+  coarse to confirm. Kept as the owner's next step, not as a NEW BEST.
+- **Two spells:** now 14.8–15.6 ms, still about 1–1.7 ms over 13.9.

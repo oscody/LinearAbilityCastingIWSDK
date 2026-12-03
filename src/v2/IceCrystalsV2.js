@@ -1,6 +1,6 @@
 import {
   Data3DTexture, DataUtils, DoubleSide, HalfFloatType, InstancedMesh, LinearFilter,
-  MeshBasicMaterial, RedFormat, RepeatWrapping,
+  MeshBasicMaterial, RedFormat, RepeatWrapping, ShaderChunk,
 } from '@iwsdk/core';
 import { noiseGLSL } from '../shaders/lib/noise.glsl.js';
 
@@ -110,6 +110,32 @@ export function useTextureNoise(fragmentShader) {
   return fs;
 }
 
+/**
+ * Experiment 5: skip point lights that are switched off.
+ * The ability light pool keeps all 6 PointLights in the scene permanently
+ * (adding/removing lights would recompile every material) and parks unused ones
+ * at intensity 0, yet three still runs the full lighting maths for each, per
+ * pixel. A light whose colour * intensity is zero adds exactly zero, so skipping
+ * it cannot change the image. The test is on a uniform: every pixel branches
+ * the same way.
+ */
+export function pointLightsSkipOff(chunk) {
+  const start = chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )');
+  const end = chunk.indexOf('#pragma unroll_loop_end', start);
+  const fetch = 'pointLight = pointLights[ i ];';
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  let section = chunk.slice(start, end);
+  if (start < 0 || end < 0 || !section.includes(fetch) || !section.includes(direct)) {
+    throw new Error('three lights_fragment_begin changed; update IceCrystalsV2');
+  }
+  section = section
+    .replace(fetch, `${fetch}\n\t\tif ( pointLight.color.r + pointLight.color.g + pointLight.color.b > 0.0 ) {`)
+    .replace(direct, `${direct}\n\t\t}`);
+  return chunk.slice(0, start) + section + chunk.slice(end);
+}
+
+let lightsV2 = null;
+
 /** Idempotent: safe to call on every cast. */
 export function upgradeIceMaterialV2(material) {
   if (!material || material.userData.crystalsV2) return;
@@ -119,9 +145,11 @@ export function upgradeIceMaterialV2(material) {
     original.call(material, shader, renderer);
     shader.uniforms.uIceNoise = { value: noiseTexture() };
     shader.fragmentShader = useTextureNoise(shader.fragmentShader);
+    lightsV2 ??= pointLightsSkipOff(ShaderChunk.lights_fragment_begin);
+    shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <lights_fragment_begin>', lightsV2);
   };
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}|crystalsV2-texnoise`;
+  material.customProgramCacheKey = () => `${key()}|crystalsV2-texnoise-lightskip`;
   material.needsUpdate = true;
 }
 
