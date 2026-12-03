@@ -8,6 +8,8 @@ import { createComponent, Types } from '@iwsdk/core';
 export const AimState = createComponent('AimState', {
   armed: { type: Types.Boolean, default: false, help: 'Right trigger held: aiming, arrow shown' },
   reveal: { type: Types.Float32, default: 0, help: 'Arrow sweep-out, 0..1' },
+  casts: { type: Types.Int32, default: 0, help: 'Spells fired by letting go of the trigger' },
+  rejects: { type: Types.Int32, default: 0, help: 'Releases refused (too close, or not pointing at the floor)' },
   hasHit: { type: Types.Boolean, default: false, help: 'Right controller is pointing at the floor' },
   valid: { type: Types.Boolean, default: false, help: 'Aim is legal (outside minRange)' },
   distance: { type: Types.Float32, default: 0, help: 'Clamped cast distance, metres' },

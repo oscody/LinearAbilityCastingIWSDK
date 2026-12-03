@@ -146,3 +146,24 @@ Every step: `tsc`, tests, and nothing allocated per frame.
   showed (no spell active).
 - **Owner to judge:** brightness, size (shaft 0.84 m wide, head 2.7 m wide, as
   in the original desktop version), and whether it reads well.
+
+### Step 3: letting go fires (done 2026-12-03)
+
+- **Code:** `AimSystem.release()`. While the trigger is held, the system keeps a
+  copy of what the arrow shows (start, direction, distance, legal or not).
+  Letting go fires **exactly that** through `CastSystem.cast()`, the source's
+  contract. A refused release (too close, or not pointing at the floor) gives
+  two short soft buzzes on the right controller; a fired one gives one firmer
+  buzz (best practices 6.7: a yes and a no, never a popup). Counters `casts` and
+  `rejects` are in `AimState` for tests.
+- **Why "what the arrow showed":** the first version fired the aim of the
+  release frame. On the Quest test that frame had already lost the aim, so a
+  legal shot was refused. A real player has the same risk (the hand wobbles,
+  or the ray leaves the floor as the finger lifts).
+- **Emulator:** hold at 6 m then let go: `casts` 1. Hold at 1.7 m then let go:
+  `rejects` 1, nothing fired.
+- **Quest (unworn, scripted aim):** aim 6 m ahead and let go: one ice spell,
+  starting at the player's feet (-4, 0, -6), direction (0.69, 0.72) exactly
+  matching the aim. Aim 1.5 m ahead and let go: refused, nothing fired.
+- **Not checked yet:** the buzzes. Nobody was holding the controller; that
+  needs the owner (step 6).

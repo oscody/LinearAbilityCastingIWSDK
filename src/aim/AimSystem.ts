@@ -16,10 +16,16 @@
  *
  * Step 2: while the right trigger is held, the source's ground arrow
  * (`AimIndicator`, ported unchanged) sweeps out from the feet along the aim and
- * sweeps back in on release. Firing is step 3 of devlog/Phase_4_Aiming/Plan.md.
+ * sweeps back in on release.
+ *
+ * Step 3: letting go fires. A legal aim calls `CastSystem.cast(origin,
+ * direction, distance)`, the source's exact contract; an illegal one (inside
+ * minRange, or not on the floor) is refused with a short buzz instead of a
+ * popup (VR_BEST_PRACTICES 6.7). See devlog/Phase_4_Aiming/Plan.md.
  */
 import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimIndicator } from '../effects/AimIndicator.js';
+import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
 import { floorHit, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
@@ -53,6 +59,17 @@ export class AimSystem extends createSystem({}) {
    */
   public debugHold: { x: number; z: number } | null = null;
 
+  /** Spells fired / releases refused, for tests (mirrored in AimState). */
+  public casts = 0;
+  public rejects = 0;
+
+  private wasArmed = false;
+  /** The aim the arrow last showed while armed: what a release fires. */
+  private shownOrigin!: Vector3;
+  private shownDirection!: Vector3;
+  private shownDistance = 0;
+  private shownLegal = false;
+  private castSystem!: CastSystem;
   private indicator!: AimIndicator;
   private rayOrigin!: Vector3;
   private rayDir!: Vector3;
@@ -66,6 +83,8 @@ export class AimSystem extends createSystem({}) {
     this.direction = new Vector3(0, 0, 1);
     this.rayOrigin = new Vector3();
     this.rayDir = new Vector3();
+    this.shownOrigin = new Vector3();
+    this.shownDirection = new Vector3(0, 0, 1);
 
     const entity = this.world.createTransformEntity();
     entity.object3D!.name = 'Aim state';
@@ -84,6 +103,8 @@ export class AimSystem extends createSystem({}) {
     this.indicator.setVisible(true);
     this.renderer.compile(this.indicator.object3D, this.camera, this.scene);
     this.indicator.setVisible(false);
+
+    this.castSystem = this.world.getSystem(CastSystem)!;
 
     this.cleanupFuncs.push(() => this.indicator.dispose());
   }
@@ -111,6 +132,18 @@ export class AimSystem extends createSystem({}) {
     resolveAim(this.origin, this.hasHit ? this.hit : null, config, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
 
+    // While held, remember what the arrow shows. Letting go fires exactly that,
+    // so a wobble (or the ray leaving the floor) as the finger lifts can't move
+    // or cancel the shot. Then fire if legal, otherwise refuse (source's confirm()).
+    if (this.armed) {
+      this.shownOrigin.copy(this.origin);
+      this.shownDirection.copy(this.direction);
+      this.shownDistance = this.aim.distance;
+      this.shownLegal = this.hasHit && this.aim.valid;
+    }
+    if (this.wasArmed && !this.armed) this.release();
+    this.wasArmed = this.armed;
+
     // Same sweep as the source's AimController.update(): ease toward 1 while
     // armed, back to 0 when released, at a fixed rate in real seconds.
     const revealTime = Math.max(0.01, settings.aim.reveal);
@@ -125,6 +158,8 @@ export class AimSystem extends createSystem({}) {
 
     const e = this.stateEntity;
     e.setValue(AimState, 'armed', this.armed);
+    e.setValue(AimState, 'casts', this.casts);
+    e.setValue(AimState, 'rejects', this.rejects);
     e.setValue(AimState, 'reveal', this.reveal);
     e.setValue(AimState, 'hasHit', this.hasHit);
     e.setValue(AimState, 'valid', this.aim.valid);
@@ -132,5 +167,24 @@ export class AimSystem extends createSystem({}) {
     e.setValue(AimState, 'yaw', this.aim.yaw);
     this.stateHit[0] = this.hit.x; this.stateHit[1] = this.hit.y; this.stateHit[2] = this.hit.z;
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
+  }
+
+  private release(): void {
+    if (this.shownLegal) {
+      this.casts++;
+      this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
+      this.buzz(0.6, 60); // "fired"
+    } else {
+      this.rejects++;
+      this.buzz(0.3, 25); // "no": short and soft, twice
+      setTimeout(() => this.buzz(0.3, 25), 90);
+    }
+  }
+
+  /** Right-controller vibration, if the hardware has it. */
+  private buzz(strength: number, ms: number): void {
+    const actuator = this.input.xr.gamepads.right?.gamepad?.hapticActuators?.[0] as
+      { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
+    actuator?.pulse?.(strength, ms).catch(() => {});
   }
 }
