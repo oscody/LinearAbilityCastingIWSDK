@@ -316,3 +316,6 @@ stopped at 43.3 s.
 - **Not checked:** whether the Quest controller buzzes at all. A probe that
   re-entered VR from the script timed out (page hidden), so the owner's report
   on the fire buzz is the test.
+- **Confirmed on the Quest (owner, after reloading):** the strong double
+  "ready" buzz is felt. The old one (0.4 x 40 ms) was sent 5 times in an
+  earlier session and never felt, so weak haptics are effectively invisible.
