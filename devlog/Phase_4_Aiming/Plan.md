@@ -202,3 +202,19 @@ headset had been put back **tilted 22 deg upward** (head 0.98 m instead of
 run tilted more than 8 deg, with a warning to rest the headset level.
 **Step 5's "same numbers" check is waiting for the headset to be set down
 level, facing forward.**
+
+### Bug: "at max length the arrow turns red and freezes" (owner, in the headset, 2026-12-03)
+
+- **Cause:** aiming farther means raising the hand. Once the pointing ray is
+  level or points up, it never meets the floor, so the code said "not
+  pointing at the floor": the aim became illegal (red) and kept the last
+  floor point (frozen). The source never had this case: a mouse cursor is
+  always over the ground.
+- **Fix:** `aimTarget()` in `aimMath.js`. A ray that misses the floor now aims
+  1 km out in the hand's compass direction, which `resolveAim` clamps to the
+  ability's range, so the arrow stays legal at maximum range and follows the
+  hand. Only a ray within ~3 deg of straight up or down (no compass direction)
+  still has no target.
+- **Checked:** a new test, and in the emulator with the trigger held: raised
+  above the horizon ahead, to the left, and behind-right all gave 15 m, legal,
+  with the heading following the hand.

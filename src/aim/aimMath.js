@@ -54,3 +54,25 @@ export function floorHit(o, d, out) {
   out.z = o.z + d.z * t;
   return true;
 }
+
+/** Farther than any cast range: a "point at the horizon" target, clamped by resolveAim. */
+export const HORIZON_DISTANCE = 1000;
+
+/**
+ * The floor target for a pointing ray. On the floor where the ray meets it;
+ * if the ray is level or points up (aiming far, past the horizon), a point far
+ * out in the ray's compass direction, so the aim follows the hand at maximum
+ * range instead of freezing. Fails only for a ray pointing almost straight up
+ * or down, which has no compass direction.
+ *
+ * @returns {boolean} whether `out` holds a target
+ */
+export function aimTarget(o, d, out) {
+  if (floorHit(o, d, out)) return true;
+  const flat = Math.hypot(d.x, d.z);
+  if (flat < 0.05) return false;
+  out.x = o.x + (d.x / flat) * HORIZON_DISTANCE;
+  out.y = 0;
+  out.z = o.z + (d.z / flat) * HORIZON_DISTANCE;
+  return true;
+}

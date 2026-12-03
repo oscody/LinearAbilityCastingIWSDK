@@ -27,7 +27,7 @@ import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilitySta
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
-import { floorHit, resolveAim } from './aimMath.js';
+import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
 
 type RangeConfig = { minRange: number; range: number };
@@ -46,7 +46,7 @@ export class AimSystem extends createSystem({}) {
   public origin!: Vector3;
   /** Latest floor point the right controller points at. */
   public hit!: Vector3;
-  /** True while the right controller points at the floor. */
+  /** True while the right controller gives a target (the floor, or toward the horizon). */
   public hasHit = false;
   /** Resolved aim, updated every frame. */
   public aim = { dirX: 0, dirZ: 1, yaw: 0, distance: 0, valid: false };
@@ -155,7 +155,7 @@ export class AimSystem extends createSystem({}) {
       space.getWorldPosition(this.rayOrigin);
       // An XR ray space points down its local -Z; getWorldDirection gives +Z.
       space.getWorldDirection(this.rayDir).negate();
-      this.hasHit = floorHit(this.rayOrigin, this.rayDir, this.hit);
+      this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
     }
 
     const config = (settings as unknown as Record<string, RangeConfig>)[this.element];

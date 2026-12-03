@@ -46,3 +46,21 @@ test('floorHit meets y = 0 along the ray, and misses level or upward rays', asyn
   assert.equal(floorHit({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0.5, z: -0.866 }, out), false);
   assert.equal(floorHit({ x: 0, y: -0.1, z: 0 }, d, out), false);
 });
+
+test('aimTarget: level or upward rays aim at max range in the hand direction', async () => {
+  const { aimTarget } = await import('../src/aim/aimMath.js');
+  const ice = { minRange: 2.5, range: 15 };
+  const out = { x: 0, y: 0, z: 0 };
+  const aim = { dirX: 0, dirZ: 1, yaw: 0, distance: 0, valid: false };
+  const up = { x: 0.6, y: 0.2, z: -0.775 }; // raised above the horizon, forward-right
+  assert.equal(aimTarget({ x: 0, y: 1.5, z: 0 }, up, out), true);
+  resolveAim({ x: 0, z: 0 }, out, ice, aim);
+  assert.equal(aim.valid, true);
+  assert.equal(aim.distance, 15);
+  assert.ok(Math.abs(aim.dirX - 0.6 / Math.hypot(0.6, 0.775)) < 1e-9);
+  // Straight up has no compass direction: no target.
+  assert.equal(aimTarget({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 1, z: 0 }, out), false);
+  // Downward rays still land on the floor exactly.
+  assert.equal(aimTarget({ x: 0, y: 1.5, z: 0 }, { x: 0, y: -0.6, z: -0.8 }, out), true);
+  assert.ok(Math.abs(out.z + 2) < 1e-12);
+});
