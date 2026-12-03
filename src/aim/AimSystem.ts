@@ -14,9 +14,12 @@
  * source's aim maths (`aimMath.js`), and is mirrored into the `AimState`
  * component so tools can read it with `ecs query`.
  *
- * No visuals and no firing yet: steps 2 and 3 of devlog/Phase_4_Aiming/Plan.md.
+ * Step 2: while the right trigger is held, the source's ground arrow
+ * (`AimIndicator`, ported unchanged) sweeps out from the feet along the aim and
+ * sweeps back in on release. Firing is step 3 of devlog/Phase_4_Aiming/Plan.md.
  */
-import { createSystem, Entity, Vector3, VisibilityState } from '@iwsdk/core';
+import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilityState } from '@iwsdk/core';
+import { AimIndicator } from '../effects/AimIndicator.js';
 import { settings } from '../config/settings.js';
 import { floorHit, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
@@ -38,6 +41,19 @@ export class AimSystem extends createSystem({}) {
   /** Unit heading on the floor, for `CastSystem.cast()`. */
   public direction!: Vector3;
 
+  /** Right trigger held (and in VR). */
+  public armed = false;
+  /** 0..1 sweep-out of the arrow, driven by real time like the source. */
+  public reveal = 0;
+
+  /**
+   * Test hook for scripts on an unworn headset (no hands, no trigger): when
+   * set, the aim is held at this floor point and the trigger counts as held.
+   * Set it from a CDP script via the system instance; null in normal play.
+   */
+  public debugHold: { x: number; z: number } | null = null;
+
+  private indicator!: AimIndicator;
   private rayOrigin!: Vector3;
   private rayDir!: Vector3;
   private stateEntity!: Entity;
@@ -57,14 +73,33 @@ export class AimSystem extends createSystem({}) {
     this.stateEntity = entity;
     this.stateHit = entity.getVectorView(AimState, 'hit') as Float32Array;
     this.stateOrigin = entity.getVectorView(AimState, 'origin') as Float32Array;
+
+    // The arrow is a plain mesh under one entity, like the VFX in CastSystem.
+    // Created now, and its shader compiled now, so the first aim can't hitch
+    // (VR_BEST_PRACTICES 1.11, 1.12).
+    this.indicator = new AimIndicator();
+    const root = this.world.createTransformEntity();
+    root.object3D!.name = 'Aim indicators';
+    root.object3D!.add(this.indicator.object3D);
+    this.indicator.setVisible(true);
+    this.renderer.compile(this.indicator.object3D, this.camera, this.scene);
+    this.indicator.setVisible(false);
+
+    this.cleanupFuncs.push(() => this.indicator.dispose());
   }
 
-  update(): void {
+  update(delta: number): void {
     this.camera.getWorldPosition(this.origin);
     this.origin.y = 0;
 
     this.hasHit = false;
-    if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) {
+    const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    this.armed = inXR && !!this.input.xr.gamepads.right?.getButtonPressed(InputComponent.Trigger);
+    if (this.debugHold) {
+      this.armed = true;
+      this.hit.set(this.debugHold.x, 0, this.debugHold.z);
+      this.hasHit = true;
+    } else if (inXR) {
       const space = this.player.raySpaces.right;
       space.getWorldPosition(this.rayOrigin);
       // An XR ray space points down its local -Z; getWorldDirection gives +Z.
@@ -76,7 +111,21 @@ export class AimSystem extends createSystem({}) {
     resolveAim(this.origin, this.hasHit ? this.hit : null, config, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
 
+    // Same sweep as the source's AimController.update(): ease toward 1 while
+    // armed, back to 0 when released, at a fixed rate in real seconds.
+    const revealTime = Math.max(0.01, settings.aim.reveal);
+    const step = delta / revealTime;
+    const target = this.armed ? 1 : 0;
+    this.reveal = MathUtils.clamp(this.reveal + MathUtils.clamp(target - this.reveal, -step, step), 0, 1);
+    const visible = this.reveal > 0.001;
+    this.indicator.setVisible(visible);
+    if (visible) {
+      this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
+    }
+
     const e = this.stateEntity;
+    e.setValue(AimState, 'armed', this.armed);
+    e.setValue(AimState, 'reveal', this.reveal);
     e.setValue(AimState, 'hasHit', this.hasHit);
     e.setValue(AimState, 'valid', this.aim.valid);
     e.setValue(AimState, 'distance', this.aim.distance);

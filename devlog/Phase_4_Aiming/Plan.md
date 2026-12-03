@@ -125,3 +125,24 @@ Every step: `tsc`, tests, and nothing allocated per frame.
 - **Seen in passing:** the app's perf log reports `foveation: 1` in the
   emulator. IWSDK may already turn foveated rendering on. Check on the Quest
   before the foveation to-do (`Session-2026-12-03.md`, Later work).
+
+### Step 2: the arrow (done 2026-12-03, waiting for the owner's look check)
+
+- **Code:** `src/effects/AimIndicator.js` is the source's arrow copied
+  unchanged except the `three` import and one line: `forceSinglePass = true`
+  (best practices 1.10: a flat additive quad looks the same drawn once, and it
+  stops three drawing it twice and redoing setup every frame). `AimSystem`
+  holds the right trigger state (`armed`), sweeps the arrow out and back with
+  the source's `reveal` timing (0.055 s), and creates and compiles the arrow's
+  shader at startup so the first aim can't hitch (1.11, 1.12).
+- **Test hook:** `AimSystem.debugHold = {x, z}` holds a pretend aim with the
+  trigger "held", for scripts on an unworn headset. Null in normal play.
+- **Emulator:** trigger held: `armed` true, `reveal` 1, arrow drawn from the
+  feet to the aim point. Too close (1.7 m): arrow turns red. Trigger released:
+  `reveal` 0, arrow hidden.
+- **Quest (unworn, scripted aim 5 m ahead):** `images/step2-arrow-quest.jpg`.
+  The arrow draws as in the original: a glowing white-blue outline, a small
+  rosette at the tip, a dark faint wash inside. 89 FPS on the panel while it
+  showed (no spell active).
+- **Owner to judge:** brightness, size (shaft 0.84 m wide, head 2.7 m wide, as
+  in the original desktop version), and whether it reads well.
