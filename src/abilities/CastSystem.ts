@@ -22,6 +22,7 @@ import { V2_ENABLED, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
 import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js';
 import { FrostGridV2 } from '../v2/FrostGridV2.js';
 import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
+import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
 
 /**
  * Casting: the shared VFX services, the ability pool, and the per-frame order
@@ -31,8 +32,9 @@ import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
  * services" block plus the simulation half of `App.frame()`, in the same order.
  * Ability *content* is untouched from the source; only the wiring moved.
  *
- * Targeting is Phase 4. Until then `cast()` is driven by the debug trigger at
- * the bottom of this file.
+ * Casting is driven by `AimSystem` (Phase 4: aim with the right controller,
+ * let go of the trigger to fire). The Phase 3 automatic test spell at the
+ * bottom of this file only runs with `?debug=cycle`.
  */
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
@@ -49,6 +51,8 @@ export class CastSystem extends createSystem({}) {
   private origin!: Vector3;
   private direction!: Vector3;
 
+  /** Phase 3 automatic test spell: on only with `?debug=cycle`. */
+  public debugCycleEnabled = DEBUG_CYCLE;
   /** TEMP (Phase 3): isolated auto-cast state for headset visual checks. */
   public debugRunState: 'running' | 'cleanup' | 'stabilizing' = 'stabilizing';
   public debugRunSeconds = 5;
@@ -194,14 +198,15 @@ export class CastSystem extends createSystem({}) {
 
     // Decide whether to start another manual-view run only after every service
     // has advanced and had a chance to retire its final effect this frame.
-    this.debugCast(delta);
+    if (this.debugCycleEnabled) this.debugCast(delta);
   }
 
   /**
    * TEMP (Phase 3 only): run one cast at a time for headset inspection. A new
    * cast cannot begin until the previous ability, decals, particles, bursts,
    * lights, flash and shake have naturally drained, followed by five seconds
-   * of clean baseline FPS. Deleted when Phase 4 targeting owns casting.
+   * of clean baseline FPS. Since Phase 4 it runs only with `?debug=cycle`
+   * (it fired spells while the player was aiming).
    */
   private debugCast(delta: number): void {
     if (this.benchControlled) return;

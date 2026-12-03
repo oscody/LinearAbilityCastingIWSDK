@@ -85,3 +85,13 @@ browser need a person. Report the FIX line to the user and stop.
 - `npx tsc --noEmit` and `command node --test tests/*.test.mjs` must pass before measuring.
 - Keep a change only if it beats the previous best beyond noise; otherwise
   revert it and say so with the numbers.
+
+## Headset tilt (unworn runs)
+
+The result line prints `head pitch` and height. An unworn headset resting
+tilted sees less of the floor and measures faster. Runs tilted more than 8 deg
+are excluded from best scores automatically, with a warning. Rest the headset
+level, facing forward, before measuring.
+
+The Phase 3 automatic test spell is off by default since Phase 4. Open the
+page with `?debug=cycle` only for scripts that drive that cycle.

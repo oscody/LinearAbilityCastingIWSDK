@@ -16,6 +16,7 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { connectQuestPage, listQuestTargets } from './quest-page-cdp.mjs';
 
 const TARGET_MS = 1000 / 72; // 13.89 ms: the 72 FPS budget.
+const MAX_PITCH_DEG = 8;
 const NOISE_MS = 2.5; // identical code measured 19.3 / 21.2 / 21.4 ms on 2026-12-03
 const APP_URL = 'https://localhost:8081/?bench=off&vfx=v2';
 const DIR = new URL('../devlog/measurements/', import.meta.url);
@@ -144,10 +145,19 @@ const close = pick('CLOSE_VIEW'), turn = pick('TURNING'), overlap = pick('TWO_OV
 const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 const dirty = spawnSync('git', ['status', '--porcelain', '--', 'src'], { encoding: 'utf8' }).stdout.trim() !== '';
 const kind = `${baseline ? 'original' : 'v2'}/${worn ? 'worn' : 'stationary'}${hide ? `/diag-no-${hide.split(',').sort().join('+')}` : ''}`;
+// Where the (unworn) headset was looking. A headset left tilted up sees less of
+// the ice on the floor and measures faster, so tilted runs aren't comparable
+// (2026-12-03: a run tilted 22 deg up read 11.1 ms instead of ~12).
+const [qx, qy, qz, qw] = report.samples?.[0]?.rotation ?? [0, 0, 0, 1];
+const headPitch = Math.asin(Math.max(-1, Math.min(1, 2 * (qw * qx - qy * qz)))) * 180 / Math.PI;
+const headHeight = report.samples?.[0]?.head?.[1] ?? null;
+const tilted = !worn && Math.abs(headPitch) > MAX_PITCH_DEG;
 const entry = {
   at: report.capturedAt, label, kind, commit: commit + (dirty ? '+dirty' : ''), file: output.split('/devlog/')[1],
   close: close.interval, turning: turn.interval, overlap: overlap.interval,
   cpuCloseMean: close.cpuFrame.mean, overlapObserved: report.overlapObserved,
+  headPitch: +headPitch.toFixed(1), headHeight,
+  ...(tilted ? { excluded: `headset resting tilted ${headPitch.toFixed(0)} deg; not comparable` } : {}),
 };
 
 const history = (await readFile(LOG, 'utf8').catch(() => '')).split('\n').filter(Boolean).map(l => JSON.parse(l))
@@ -175,6 +185,7 @@ QUEST MEASURE RESULT: "${label}"  [${kind}, ${entry.commit}]
 Close view vs previous best: ${delta(close.interval.mean, bestClose, 'close')}
 Overlap vs previous best:    ${delta(overlap.interval.mean, bestOverlap, 'overlap')}
 CPU frame mean (close): ${f(close.cpuFrame.mean)} ms  |  overlap actually observed: ${report.overlapObserved}
-Wearer present: ${worn}  |  report: devlog/${entry.file}`);
+Wearer present: ${worn}  |  head pitch ${headPitch.toFixed(0)} deg (up +), height ${headHeight?.toFixed(2)} m  |  report: devlog/${entry.file}`);
 if (!report.overlapObserved) console.log('WARNING: two active casts were never observed; the overlap row is not valid.');
+if (tilted) console.log(`WARNING: the headset is resting tilted ${headPitch.toFixed(0)} deg (limit ${MAX_PITCH_DEG}). It sees less of the floor, so this run is NOT comparable and is excluded from best scores. Rest it level, facing forward, and rerun.`);
 finished = true;

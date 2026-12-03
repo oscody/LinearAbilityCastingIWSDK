@@ -107,7 +107,7 @@ export class PerfSystem extends createSystem({}) {
     ctx.font = '28px sans-serif';
     ctx.fillText(this.lastTail, 384, 273);
     const cast = this.cast;
-    if (cast) {
+    if (cast?.debugCycleEnabled) {
       ctx.fillStyle = '#b8d9ff';
       ctx.font = 'bold 20px sans-serif';
       const run = cast.debugRunNumber;

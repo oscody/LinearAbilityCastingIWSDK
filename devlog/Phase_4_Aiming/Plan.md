@@ -167,3 +167,38 @@ Every step: `tsc`, tests, and nothing allocated per frame.
   matching the aim. Aim 1.5 m ahead and let go: refused, nothing fired.
 - **Not checked yet:** the buzzes. Nobody was holding the controller; that
   needs the owner (step 6).
+
+### Bug: "the spell sometimes fires without letting go" (owner, in the headset, 2026-12-03)
+
+Three possible causes, all fixed:
+
+1. **The automatic test spell (Phase 3) was still on.** It fires a spell by
+   itself, sideways, every few seconds after the last one fades. This was the
+   likely cause. It now runs only with `?debug=cycle` (`src/debug/DebugFlags.ts`;
+   the HUD line about it shows only then). This is step 5 of the plan, done
+   early. Quest check: 0 spells fired by themselves in 25 s; aiming still fires.
+   Scripts that drive that cycle (`scripts/quest-isolated-cycle.mjs`) need the
+   page opened with `?debug=cycle`. The measuring tools fire their own spells
+   and don't need it.
+2. **Trigger flicker.** A finger resting near the click point could flicker
+   pressed / not pressed, and "not pressed" counts as letting go. Now the
+   trigger must pass **halfway** to start aiming and drop **below a quarter**
+   to fire. Emulator: 0.4 from rest doesn't aim; 0.8 then 0.4 doesn't fire;
+   0.8 then 0.1 fires.
+3. **Controller tracking lost while aiming.** Losing the controller used to
+   count as letting go. Now it **cancels** without firing, and you must lift
+   your finger and press again before a new aim starts (a returning controller
+   is trusted only after 0.25 s, because it can report "trigger at zero" for
+   its first instant). Emulator: press, disconnect, reconnect still holding,
+   let go: nothing fires; a fresh press and release fires.
+
+### Measuring tool: headset tilt
+
+The first measurement after these changes read 11.1 ms (one spell) and
+12.3 ms (two spells), suspiciously fast. The spells were there; the resting
+headset had been put back **tilted 22 deg upward** (head 0.98 m instead of
+0.89 m), so it saw less of the ice on the floor. That run is marked excluded.
+`quest-measure` now prints the head tilt and height, and excludes any unworn
+run tilted more than 8 deg, with a warning to rest the headset level.
+**Step 5's "same numbers" check is waiting for the headset to be set down
+level, facing forward.**

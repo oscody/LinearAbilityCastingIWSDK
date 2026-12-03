@@ -32,6 +32,12 @@ import { AimState } from './AimState.js';
 
 type RangeConfig = { minRange: number; range: number };
 
+/** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
+const PRESS_ABOVE = 0.5;
+const RELEASE_BELOW = 0.25;
+/** How long a returning controller must be present before its trigger is trusted. */
+const PAD_SETTLE_S = 0.25;
+
 export class AimSystem extends createSystem({}) {
   /** The ability being aimed. Only ice exists until Phase 5. */
   public element = 'ice';
@@ -64,6 +70,9 @@ export class AimSystem extends createSystem({}) {
   public rejects = 0;
 
   private wasArmed = false;
+  private heldByScript = false;
+  private needRelease = false;
+  private padSeconds = 0;
   /** The aim the arrow last showed while armed: what a release fires. */
   private shownOrigin!: Vector3;
   private shownDirection!: Vector3;
@@ -115,9 +124,30 @@ export class AimSystem extends createSystem({}) {
 
     this.hasHit = false;
     const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
-    this.armed = inXR && !!this.input.xr.gamepads.right?.getButtonPressed(InputComponent.Trigger);
+    // Trigger with hysteresis: start aiming past halfway, let go below a
+    // quarter, so a finger resting near the click point can't flicker
+    // "release" and fire. A lost controller cancels instead of firing.
+    const pad = inXR ? this.input.xr.gamepads.right : undefined;
+    const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
+    if (this.heldByScript) {
+      // A scripted hold ends like a real release, whatever the controllers do.
+      this.armed = false;
+      this.heldByScript = false;
+    } else {
+      if (!pad && this.armed) this.cancel();
+      // After a cancel the finger must come off before a new aim can start.
+      // A controller that just came back can report 0 for a moment, so only
+      // trust a "finger off" reading once it has been back for a while.
+      this.padSeconds = pad ? this.padSeconds + delta : 0;
+      if (this.needRelease && this.padSeconds > PAD_SETTLE_S && trigger <= RELEASE_BELOW) {
+        this.needRelease = false;
+      }
+      this.armed = !!pad && !this.needRelease
+        && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
+    }
     if (this.debugHold) {
       this.armed = true;
+      this.heldByScript = true;
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
       this.hasHit = true;
     } else if (inXR) {
@@ -167,6 +197,13 @@ export class AimSystem extends createSystem({}) {
     e.setValue(AimState, 'yaw', this.aim.yaw);
     this.stateHit[0] = this.hit.x; this.stateHit[1] = this.hit.y; this.stateHit[2] = this.hit.z;
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
+  }
+
+  /** Drop the aim without firing (controller lost). The arrow sweeps away. */
+  private cancel(): void {
+    this.armed = false;
+    this.wasArmed = false;
+    this.needRelease = true;
   }
 
   private release(): void {
