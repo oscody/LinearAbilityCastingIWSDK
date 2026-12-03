@@ -21,6 +21,13 @@ const APP_URL = 'https://localhost:8081/?bench=off&vfx=v2';
 const DIR = new URL('../devlog/measurements/', import.meta.url);
 const LOG = new URL('log.jsonl', DIR);
 
+// Two runs on 2026-12-03 ended with no output at all; never let that be silent.
+let finished = false;
+process.on('exit', (code) => {
+  if (!finished && code !== 2) console.error(`\nQUEST MEASURE ENDED WITHOUT A RESULT (exit code ${code}). Rerun it.`);
+});
+process.on('unhandledRejection', (error) => { console.error('QUEST MEASURE CRASHED:', error); process.exit(1); });
+
 const args = process.argv.slice(2);
 const flag = name => args.includes(name);
 const option = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
@@ -48,6 +55,7 @@ if (flag('--restore')) {
   spawnSync('adb', ['forward', '--remove', 'tcp:9223']);
   spawnSync('adb', ['reverse', '--remove', 'tcp:8081']);
   console.log('Proximity sensor restored; 8081/9223 forwards removed.');
+  finished = true;
   process.exit(0);
 }
 
@@ -169,3 +177,4 @@ Overlap vs previous best:    ${delta(overlap.interval.mean, bestOverlap, 'overla
 CPU frame mean (close): ${f(close.cpuFrame.mean)} ms  |  overlap actually observed: ${report.overlapObserved}
 Wearer present: ${worn}  |  report: devlog/${entry.file}`);
 if (!report.overlapObserved) console.log('WARNING: two active casts were never observed; the overlap row is not valid.');
+finished = true;

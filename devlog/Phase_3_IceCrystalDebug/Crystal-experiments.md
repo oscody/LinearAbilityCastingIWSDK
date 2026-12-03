@@ -34,6 +34,7 @@ alone 16.1 / 21.7 ms; crystals + lights 18.5 / 26.4 ms
 | --- | --- | ---: | ---: | --- |
 | 1 | Skip point lights that are switched off | 18.7, 18.8 | 28.1, 27.6 | Undone (within noise) |
 | 2 | Medium precision for the whole crystal shader | 15.9 | 22.5 | Undone (look broke) |
+| 3 | Medium precision except the noise | 18.8 | 27.7 | Undone (no gain, look broke) |
 
 ### 1. Skip point lights that are switched off: UNDONE
 
@@ -81,3 +82,22 @@ Reference: `images/crystal-reference-before.jpg` and `…-repeat.jpg`.
   Its log entry is marked `excluded`, so it never counts as the best score.
 - **Learned:** precision is a big lever (about 3 ms one spell, 5 ms two). The
   next experiment keeps the noise at full precision and lowers only the rest.
+
+### 3. Medium precision except the noise: UNDONE (no gain, look broke)
+
+- **What:** medium precision for the crystal shader, but the noise functions,
+  the positions fed into them, and the vertex shader kept at full precision.
+- **Look (checked before measuring):** the blocky pattern from experiment 2 was
+  gone, but the crystals were still washed out nearly white. Screenshot diff
+  **40.2%** of pixels (floor 0.64%). `images/crystal-exp3-mediump-except-noise.jpg`.
+  So something besides the noise also needs full precision. The most likely
+  part is the sky lighting (environment-map lookup), which over-brightens.
+- **Numbers:** one spell 18.8 ms, two spells 27.7 ms: no better than the best
+  (18.7 / 27.6), within noise.
+- **What this proves:** experiment 2's ~3 ms gain came from running **the noise
+  itself** at medium precision, and that is exactly the part that breaks the
+  look. So the noise maths is the expensive part (about 3 ms), and lower
+  precision is not a safe way to cut it. Next: make the noise itself cheaper.
+- **Tool note:** the first measuring attempt for this experiment (and one for
+  experiment 2) printed nothing and saved nothing. Cause unknown. The tool
+  now always prints a final line if it ends without a result.
