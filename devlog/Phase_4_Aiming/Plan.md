@@ -319,3 +319,14 @@ stopped at 43.3 s.
 - **Confirmed on the Quest (owner, after reloading):** the strong double
   "ready" buzz is felt. The old one (0.4 x 40 ms) was sent 5 times in an
   earlier session and never felt, so weak haptics are effectively invisible.
+
+### Step 5 speed check, second try (2026-12-03, still not settled)
+
+- Run `quest-v2-2026-12-03T21-20-01-066Z`: close 11.4 / 13.1 p95, two spells
+  13.6 / 16.5. Excluded again: tilted 12.5 deg up at 0.9 m. A check just
+  before it said -4 deg, but it read the page out of VR, where the camera is
+  the desktop default, not the headset. Both runs were at the same real pose.
+- `quest-measure` preflight now reads the tilt in VR and refuses before the
+  5-minute run, saying which way to tip the headset.
+- Owner: the buzzes are fine for now, the arrow is fine for now; asks for a
+  **visual cooldown indicator**.

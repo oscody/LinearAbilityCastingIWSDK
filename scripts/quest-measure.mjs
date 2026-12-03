@@ -117,7 +117,12 @@ const xr = JSON.parse(await page.evaluate(`(async () => {
   if (s) await new Promise(r => { const t0 = performance.now();
     const f = () => { frames++; if (performance.now() - t0 < 1000) s.requestAnimationFrame(f); else r(); };
     s.requestAnimationFrame(f); setTimeout(r, 2500); });
-  return JSON.stringify({ error, visible: s?.visibilityState === 'visible', frames });
+  // Where the headset looks, read in VR: out of VR the camera is the page's
+  // default desktop camera, not the headset (2026-12-03: it read -4 deg / 1.5 m
+  // while the headset was really 13 deg up / 0.9 m).
+  const q = w.camera.getWorldQuaternion(w.camera.quaternion.clone());
+  const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (q.w * q.x - q.y * q.z)))) * 180 / Math.PI;
+  return JSON.stringify({ error, visible: s?.visibilityState === 'visible', frames, pitch });
 })()`, true));
 page.close();
 if (!xr.visible || xr.frames < 30) {
@@ -127,7 +132,13 @@ if (!xr.visible || xr.frames < 30) {
   fail(`VR is not rendering (visible: ${xr.visible}, ${xr.frames} XR frames/s${xr.error ? ', ' + xr.error : ''}; top activity: ${top.split(' ').at(-2) ?? 'unknown'}).`,
     'put the headset on or bring Quest Browser to the front, then rerun.');
 }
-console.log(`Preflight OK: VR visible, ${xr.frames} XR frames/s`);
+// Stop before the 5-minute run if an unworn headset is tilted: the run would be excluded anyway.
+if (!worn && Math.abs(xr.pitch) > MAX_PITCH_DEG) {
+  fail(`the headset is resting tilted ${xr.pitch.toFixed(0)} deg ${xr.pitch > 0 ? 'up' : 'down'} (limit ${MAX_PITCH_DEG}); the run would not be comparable.`,
+    xr.pitch > 0 ? 'tip the front of the headset down (raise the back strap end) so it looks straight ahead, then rerun.'
+      : 'tip the front of the headset up so it looks straight ahead, then rerun.');
+}
+console.log(`Preflight OK: VR visible, ${xr.frames} XR frames/s, head pitch ${xr.pitch.toFixed(0)} deg`);
 
 // ---- Measure ---------------------------------------------------------------
 await mkdir(DIR, { recursive: true });

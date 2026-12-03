@@ -92,6 +92,9 @@ The result line prints `head pitch` and height. An unworn headset resting
 tilted sees less of the floor and measures faster. Runs tilted more than 8 deg
 are excluded from best scores automatically, with a warning. Rest the headset
 level, facing forward, before measuring.
+The preflight now reads the tilt in VR and stops before the run if it is over
+the limit, saying which way to tip it. Don't check tilt yourself out of VR:
+the page's camera is then the desktop default, not the headset.
 
 The Phase 3 automatic test spell is off by default since Phase 4. Open the
 page with `?debug=cycle` only for scripts that drive that cycle.
