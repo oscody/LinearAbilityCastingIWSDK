@@ -1,6 +1,7 @@
 # Phase 4 plan: aiming (2026-12-03)
 
-Status: **draft, waiting for the owner's answers** to the three questions at the end.
+Status: **approved 2026-12-03.** Owner's choices: hold the trigger to aim,
+let go to fire; right hand; the spell starts at the player's feet.
 
 ## What Phase 4 is
 
@@ -29,13 +30,13 @@ to Phase 5, where it can actually be tested.
 
 ## How it will work
 
-- **Where you point:** the floor board gets one large invisible collider with
-  `RayInteractable` (project rule: no hand-made `Raycaster`; best practices 1.3:
-  one big collider, not many). IWSDK's pointer events give the exact floor point
-  (`event.point`). The collider reaches past the 8 m board to the 15 m range.
+- **Where you point:** the floor is the flat plane y = 0, so the aim point is
+  worked out directly from the right controller's pointing ray (see step 1
+  below for why this replaced an invisible `RayInteractable` floor collider).
 - **Where the spell starts:** the player's feet (the head position dropped to
   the floor), as in the original, where it started at the character's feet.
-- **Fire:** the trigger. Pointing closer than 2.5 m turns the arrow red and a
+- **Fire:** right controller. Hold the trigger to aim (arrow shows), let go to
+  fire. Pointing closer than 2.5 m turns the arrow red and a
   fire attempt gives a short "no" buzz instead of a popup (best practices 6.7).
 - **Cooldown:** after a cast, the arrow can't show again until the cooldown
   ends. A small buzz when it's ready again. (Visual cooldown display comes with
@@ -85,3 +86,42 @@ Every step: `tsc`, tests, and nothing allocated per frame.
    or either hand.
 3. **Where does the spell start?** At your feet (recommended, like the
    original) or at your hand.
+
+## Build log
+
+### Step 1: where the right controller points (done 2026-12-03)
+
+- **Code:** `src/aim/aimMath.js` (pure maths: `floorHit`, `resolveAim`, ported
+  from the source's `_resolve()`), `src/aim/AimSystem.ts` (reads the right
+  controller each frame), `src/aim/AimState.ts` (the live aim as an ECS
+  component, so tools can read it with `ecs query`; best practices 4.9).
+  Registered in `src/index.ts`; `AimState` is in `src/components.ts`.
+- **Tests:** 5 new maths tests (`tests/aim-math.test.mjs`); typecheck and all
+  29 tests pass.
+- **Emulator check** (right controller held at 0.25, 1.5, -0.4):
+
+  | Pointing at | hasHit | valid | distance | Notes |
+  | --- | --- | --- | ---: | --- |
+  | floor 5 m away (3, 0, -4) | yes | yes | 5.02 | heading 2.498 rad, as calculated |
+  | floor 30 m away | yes | yes | 15.00 | clamped to ice range |
+  | floor 60 m away | yes | yes | 15.00 | clamped |
+  | floor 12 m ahead | yes | yes | 12.06 | |
+  | floor 1.5 m away | yes | **no** | 2.50 | inside the 2.5 m minimum: refused |
+  | the sky | **no** | no | - | keeps the last heading, like the original |
+  | right at sky, left at floor | **no** | no | - | the left hand is ignored |
+
+- **Changed approach:** the first version used one large invisible floor
+  collider with `RayInteractable` and IWSDK pointer events. Its reported floor
+  point seemed to stick after big moves. The real cause (found later) was the
+  emulator, not the collider, see below. The plain plane maths was kept anyway:
+  it can't go stale, works at any distance (the collider stopped at its edge),
+  isn't blocked by UI panels (the welcome panel caught far shots), and costs a
+  few multiplies. It tests nothing in the scene, so it's not a Raycaster.
+- **Emulator trap:** `xr look-at` turns a controller **only the first time**
+  after entering VR. Later calls report a new orientation but the controller
+  doesn't move. `xr set-transform` with an explicit rotation always works.
+  Also, the emulator's page reloads on every code save (Vite), which exits VR;
+  enter VR again before testing.
+- **Seen in passing:** the app's perf log reports `foveation: 1` in the
+  emulator. IWSDK may already turn foveated rendering on. Check on the Quest
+  before the foveation to-do (`Session-2026-12-03.md`, Later work).

@@ -11,6 +11,7 @@ import { FrameUniformSystem } from './core/FrameUniformSystem.js';
 import { PanelSystem } from './panel.js';
 import { StageSystem } from './world/StageSystem.js';
 import { CastSystem } from './abilities/CastSystem.js';
+import { AimSystem } from './aim/AimSystem.js';
 import { PerfSystem } from './core/PerfSystem.js';
 import { CrystalBench } from './debug/CrystalBench.js';
 
@@ -23,6 +24,8 @@ World.create(
   world.registerSystem(FrameUniformSystem, { priority: -10 });
   world.registerSystem(StageSystem);
   world.registerSystem(CastSystem);
+  // Phase 4 targeting: right controller (or mouse) -> floor aim.
+  world.registerSystem(AimSystem);
   // DEBUG BRANCH ONLY (Phase_3_IceCrystalDebug).
   world.registerSystem(CrystalBench, { priority: 50 });
 
