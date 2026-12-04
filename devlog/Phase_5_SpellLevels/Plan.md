@@ -177,3 +177,47 @@ the ice pillars".
   change (old code 12.9). Checked in the page over 4 casts (5, 5, 0, 5): no
   new shader programs (52 before and after) and no frame over 25 ms; a repeat
   of the panel test read 14.6 ms. So no hitch from the change (lesson 8.16).
+
+## Idea parked: walkable frost and climbable pillars (2026-12-04, review only)
+
+Owner: "can we make the frost path something we can walk on and even the ice
+pillars to jump on them". Reviewed, no code changed; parked for later.
+
+**Frost path.** It is already walked over: the frost is a decal just above the
+floor. To matter it needs an effect:
+- A. **Slippery ice** (recommended): keep some sliding after the stick is
+  released while on frost. IWSDK locomotion has no friction setting, so we add
+  the slide ourselves; frost patch positions are already known. Cheap, low
+  risk, and a duel effect later (slow / slide the other player).
+- B. **Raised ice road**: a low ice ramp you walk up onto. Needs an invisible
+  collider, as for the pillars.
+
+**Pillars.**
+- Jumping already exists and is on: right **A** button, `jumpHeight` 1.5 m by
+  default (`LocomotionSystem` config, `@iwsdk/core/dist/locomotion/locomotion.d.ts`).
+  Moving platforms are supported (`LocomotionEnvironment` type `kinematic`).
+- The visible pillars can't be made walkable directly:
+  - they are `InstancedMesh`es, and the locomotor ignores instance matrices
+    (`@iwsdk/locomotor/dist/core/locomotor.js` `processEnvironment` merges
+    child geometry with `matrixWorld` only; VR_BEST_PRACTICES 5.4);
+  - their tops are pointed and bent, nowhere flat to stand;
+  - registering a walkable shape clones, merges and builds a BVH, so doing it
+    per cast would hitch.
+- The way (VR_BEST_PRACTICES 5.5, walk on a simple invisible collider): about
+  10 invisible flat-topped blocks made once at start-up as kinematic
+  environments, moved into the tallest pillars of a cast (level 10 has up to
+  288 crystals, so only the big ones). A rising pillar then lifts the player;
+  the same blocks serve as walls in duels.
+
+**Owner decisions needed:**
+- Height: pillars 2-3.1 m, jump reaches 1.5 m. Small front pillars as steps,
+  or a higher jump?
+- Lifetime: ~3 s today, too short to climb; climbable pillars might last
+  8-10 s, with a longer cooldown.
+- Comfort: being lifted, or dropped when a pillar sinks, risks sickness. Sink
+  only after the player steps off, or lower slowly.
+- Which levels: maybe 5-10 only; the shard spikes (0-3) stay decoration.
+
+**Suggested order:** 1. slippery frost; 2. pillars as solid walls; 3. standing
+and jumping on them, after trying 2 in the headset and settling height and
+lifetime.
