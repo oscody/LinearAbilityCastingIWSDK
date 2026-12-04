@@ -1,0 +1,97 @@
+diff --git a/devlog/measurements/log.jsonl b/devlog/measurements/log.jsonl
+index 7962545..768c655 100644
+--- a/devlog/measurements/log.jsonl
++++ b/devlog/measurements/log.jsonl
+@@ -29,3 +29,5 @@
+ {"at": "2026-12-03T14:56:18.308Z", "label": "crystal exp2: mediump precision", "kind": "v2/stationary", "commit": "0db6e27+dirty", "file": "measurements/quest-v2-2026-12-03T14-54-58-911Z.json", "close": {"count": 1317, "mean": 15.876, "p95": 20, "worst": 24.8}, "turning": {"count": 1313, "mean": 15.973, "p95": 20.1, "worst": 25.2}, "overlap": {"count": 935, "mean": 22.528, "p95": 30.2, "worst": 35.8}, "cpuCloseMean": 3.665, "overlapObserved": true, "excluded": "undone: mediump broke the crystal look (50% of pixels changed); not a valid best"}
+ {"at":"2026-12-03T15:01:45.821Z","label":"crystal exp3: mediump except noise","kind":"v2/stationary","commit":"61e7701+dirty","file":"measurements/quest-v2-2026-12-03T15-00-27-356Z.json","close":{"count":1107,"mean":18.798,"p95":24.7,"worst":29.8},"turning":{"count":1089,"mean":19.073,"p95":25.3,"worst":33.4},"overlap":{"count":749,"mean":27.691,"p95":36.6,"worst":43.8},"cpuCloseMean":3.776,"overlapObserved":true}
+ {"at":"2026-12-03T15:06:09.827Z","label":"crystal exp4: noise from a 3D texture","kind":"v2/stationary","commit":"bc07843+dirty","file":"measurements/quest-v2-2026-12-03T15-04-50-729Z.json","close":{"count":1324,"mean":15.614,"p95":19.4,"worst":66.1},"turning":{"count":1375,"mean":15.044,"p95":18.8,"worst":23.2},"overlap":{"count":1013,"mean":20.391,"p95":25.9,"worst":29.9},"cpuCloseMean":3.669,"overlapObserved":true}
++{"at":"2026-12-03T15:10:13.654Z","label":"crystal exp5: texture noise + skip point lights at zero","kind":"v2/stationary","commit":"12ff1ac+dirty","file":"measurements/quest-v2-2026-12-03T15-08-55-650Z.json","close":{"count":1435,"mean":14.462,"p95":17.8,"worst":32.7},"turning":{"count":1406,"mean":14.76,"p95":18.1,"worst":23.7},"overlap":{"count":1071,"mean":19.361,"p95":24.4,"worst":31},"cpuCloseMean":3.852,"overlapObserved":true}
++{"at":"2026-12-03T15:11:36.329Z","label":"crystal exp5: texture noise + skip point lights at zero (rerun)","kind":"v2/stationary","commit":"12ff1ac+dirty","file":"measurements/quest-v2-2026-12-03T15-10-17-515Z.json","close":{"count":1471,"mean":14.275,"p95":17.4,"worst":21.7},"turning":{"count":1503,"mean":13.908,"p95":17.1,"worst":29.8},"overlap":{"count":1131,"mean":18.494,"p95":24.1,"worst":31.3},"cpuCloseMean":3.797,"overlapObserved":true}
+diff --git a/src/v2/IceCrystalsV2.js b/src/v2/IceCrystalsV2.js
+index 4d519db..784d128 100644
+--- a/src/v2/IceCrystalsV2.js
++++ b/src/v2/IceCrystalsV2.js
+@@ -1,5 +1,5 @@
+ import {
+-  Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping,
++  Data3DTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, RepeatWrapping, ShaderChunk,
+ } from '@iwsdk/core';
+ import { noiseGLSL } from '../shaders/lib/noise.glsl.js';
+ 
+@@ -109,6 +109,32 @@ export function useTextureNoise(fragmentShader) {
+   return fs;
+ }
+ 
++/**
++ * Experiment 5: skip point lights that are switched off.
++ * The ability light pool keeps all 6 PointLights in the scene permanently
++ * (adding/removing lights would recompile every material) and parks unused ones
++ * at intensity 0, yet three still runs the full lighting maths for each, per
++ * pixel. A light whose colour * intensity is zero adds exactly zero, so skipping
++ * it cannot change the image. The test is on a uniform: every pixel branches
++ * the same way.
++ */
++export function pointLightsSkipOff(chunk) {
++  const start = chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )');
++  const end = chunk.indexOf('#pragma unroll_loop_end', start);
++  const fetch = 'pointLight = pointLights[ i ];';
++  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
++  let section = chunk.slice(start, end);
++  if (start < 0 || end < 0 || !section.includes(fetch) || !section.includes(direct)) {
++    throw new Error('three lights_fragment_begin changed; update IceCrystalsV2');
++  }
++  section = section
++    .replace(fetch, `${fetch}\n\t\tif ( pointLight.color.r + pointLight.color.g + pointLight.color.b > 0.0 ) {`)
++    .replace(direct, `${direct}\n\t\t}`);
++  return chunk.slice(0, start) + section + chunk.slice(end);
++}
++
++let lightsV2 = null;
++
+ /** Idempotent: safe to call on every cast. */
+ export function upgradeIceMaterialV2(material) {
+   if (!material || material.userData.crystalsV2) return;
+@@ -118,8 +144,10 @@ export function upgradeIceMaterialV2(material) {
+     original.call(material, shader, renderer);
+     shader.uniforms.uIceNoise = { value: noiseTexture() };
+     shader.fragmentShader = useTextureNoise(shader.fragmentShader);
++    lightsV2 ??= pointLightsSkipOff(ShaderChunk.lights_fragment_begin);
++    shader.fragmentShader = replaceOnce(shader.fragmentShader, '#include <lights_fragment_begin>', lightsV2);
+   };
+   const key = material.customProgramCacheKey.bind(material);
+-  material.customProgramCacheKey = () => `${key()}|crystalsV2-texnoise`;
++  material.customProgramCacheKey = () => `${key()}|crystalsV2-texnoise-lightskip`;
+   material.needsUpdate = true;
+ }
+diff --git a/tests/crystals-v2.test.mjs b/tests/crystals-v2.test.mjs
+index fae5a65..fec3ba2 100644
+--- a/tests/crystals-v2.test.mjs
++++ b/tests/crystals-v2.test.mjs
+@@ -1,6 +1,7 @@
+ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import test from 'node:test';
++import { ShaderChunk } from 'three';
+ 
+ // Load only the pure parts of IceCrystalsV2.js (no @iwsdk/core in Node).
+ const src = readFileSync(new URL('../src/v2/IceCrystalsV2.js', import.meta.url), 'utf8');
+@@ -31,3 +32,18 @@ test('each replaced noise call appears exactly once in the original ice shader',
+     assert.equal(ice.split(from).length - 1, 1, from);
+   }
+ });
++
++test('light skip wraps only the point-light loop, once', () => {
++  const fn = src.slice(src.indexOf('export function pointLightsSkipOff'), src.indexOf('let lightsV2'));
++  const pointLightsSkipOff = new Function(fn.replace('export ', '') + '\nreturn pointLightsSkipOff;')();
++  const original = ShaderChunk.lights_fragment_begin;
++  const out = pointLightsSkipOff(original);
++  assert.equal(out.match(/pointLight\.color\.r \+ pointLight\.color\.g/g).length, 1);
++  const start = original.indexOf('#if ( NUM_POINT_LIGHTS > 0 )');
++  const endTag = '#pragma unroll_loop_end';
++  assert.equal(out.slice(0, start), original.slice(0, start));
++  assert.equal(out.slice(out.indexOf(endTag, start)), original.slice(original.indexOf(endTag, start)));
++  const section = out.slice(start, out.indexOf(endTag, start));
++  assert.equal((section.match(/{/g) || []).length, (section.match(/}/g) || []).length);
++  assert.throws(() => pointLightsSkipOff('no lights here'), /changed/);
++});

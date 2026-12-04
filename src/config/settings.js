@@ -242,7 +242,7 @@ export const settings = {
     minRange: 2.5, // closer than this and the cast is refused
     speed: 26.0, // how fast the fracture front travels, metres/second
     lifetime: 3.6, // seconds the field stands before it withdraws
-    cooldown: 0.4, // seconds before the ability can be armed again
+    cooldown: 5, // seconds after the ice has fully disappeared (crystals and frost) before it can be armed again; owner 2026-12-03
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- the footprint the spikes fill --- */

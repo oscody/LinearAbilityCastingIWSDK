@@ -1,0 +1,103 @@
+diff --git a/src/abilities/CastSystem.ts b/src/abilities/CastSystem.ts
+index 5e618ff..70f4b87 100644
+--- a/src/abilities/CastSystem.ts
++++ b/src/abilities/CastSystem.ts
+@@ -19,6 +19,7 @@ import { frame } from '../core/FrameUniforms.js';
+ import { ParticleEngineV2 } from '../v2/ParticleEngineV2.js';
+ import { DecalSystemV2 } from '../v2/GroundDecalsV2.js';
+ import { V2_ENABLED, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
++import { upgradeIceMaterialV2 } from '../v2/IceCrystalsV2.js';
+ import { FrostGridV2 } from '../v2/FrostGridV2.js';
+ import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
+ 
+@@ -158,6 +159,13 @@ export class CastSystem extends createSystem({}) {
+    */
+   cast(origin: Vector3, direction: Vector3, distance: number): void {
+     this.abilities.cast(origin, direction, distance);
++    // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
++    // and applied before the crystals' first render, so no extra compile.
++    if (V2_ENABLED) {
++      for (const ability of this.abilities.active as Array<{ element?: string; material?: unknown }>) {
++        if (ability.element === 'ice') upgradeIceMaterialV2(ability.material);
++      }
++    }
+   }
+ 
+   /** Shader-only switches. Emission, size, life, colours and coverage stay fixed. */
+
+--- new file: src/v2/IceCrystalsV2.js
+import { ShaderChunk } from '@iwsdk/core';
+
+/**
+ * V2 crystal-material changes, applied on top of the untouched original
+ * `createIceMaterial()` (src/materials/IceMaterial.js). Only the vfx=v2 path
+ * calls this; the original material and IceAbility are unchanged.
+ *
+ * Experiment 1: skip point lights that are switched off.
+ * The ability light pool keeps all 6 PointLights in the scene permanently
+ * (adding/removing lights would recompile every material) and parks unused ones
+ * at intensity 0. three still runs the full BRDF for each of them, per pixel,
+ * on both faces of every crystal. A light whose colour * intensity is zero adds
+ * exactly zero, so skipping it cannot change the image. The test is on a
+ * uniform, so every pixel takes the same branch.
+ */
+function pointLightsSkipOff(chunk) {
+  const start = chunk.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )');
+  const end = chunk.indexOf('#pragma unroll_loop_end', start);
+  const fetch = 'pointLight = pointLights[ i ];';
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  let section = chunk.slice(start, end);
+  if (start < 0 || end < 0 || !section.includes(fetch) || !section.includes(direct)) {
+    throw new Error('three lights_fragment_begin changed; update IceCrystalsV2');
+  }
+  section = section
+    .replace(fetch, `${fetch}\n\t\tif ( pointLight.color.r + pointLight.color.g + pointLight.color.b > 0.0 ) {`)
+    .replace(direct, `${direct}\n\t\t}`);
+  return chunk.slice(0, start) + section + chunk.slice(end);
+}
+
+const LIGHTS_V2 = pointLightsSkipOff(ShaderChunk.lights_fragment_begin);
+
+/** Idempotent: safe to call on every cast. */
+export function upgradeIceMaterialV2(material) {
+  if (!material || material.userData.crystalsV2) return;
+  material.userData.crystalsV2 = true;
+  const original = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    original.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS_V2);
+  };
+  // Separate program from the original material's, even if three's
+  // onBeforeCompile.toString() key ever collided.
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => `${key()}|crystalsV2-lightskip`;
+  material.needsUpdate = true;
+}
+
+--- new file: tests/crystals-v2.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { ShaderChunk } from 'three';
+
+// Evaluate IceCrystalsV2.js with three's real ShaderChunk (no @iwsdk/core in Node).
+const source = readFileSync(new URL('../src/v2/IceCrystalsV2.js', import.meta.url), 'utf8')
+  .replace(/^import .*$/m, '')
+  .replace(/export function/g, 'function')
+  + '\nreturn { pointLightsSkipOff, LIGHTS_V2 };';
+const { pointLightsSkipOff, LIGHTS_V2 } = new Function('ShaderChunk', source)(ShaderChunk);
+
+test('crystal V2 light skip wraps only the point-light loop, once', () => {
+  const original = ShaderChunk.lights_fragment_begin;
+  assert.equal(LIGHTS_V2.match(/pointLight\.color\.r \+ pointLight\.color\.g/g).length, 1);
+  // Everything outside the point-light section is byte-identical.
+  const start = original.indexOf('#if ( NUM_POINT_LIGHTS > 0 )');
+  const endTag = '#pragma unroll_loop_end';
+  const end = original.indexOf(endTag, start);
+  assert.equal(LIGHTS_V2.slice(0, start), original.slice(0, start));
+  assert.equal(LIGHTS_V2.slice(LIGHTS_V2.indexOf(endTag, start)), original.slice(end));
+  // Balanced braces inside the loop body.
+  const section = LIGHTS_V2.slice(start, LIGHTS_V2.indexOf(endTag, start));
+  assert.equal((section.match(/{/g) || []).length, (section.match(/}/g) || []).length);
+  assert.throws(() => pointLightsSkipOff('no lights here'), /changed/);
+});

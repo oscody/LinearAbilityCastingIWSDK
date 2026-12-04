@@ -1,0 +1,1655 @@
+{
+  "capturedAt": "2026-12-03T13:06:17.538Z",
+  "url": "https://localhost:8081/?bench=off&vfx=v2&work=cache",
+  "fixedDelta": 0.013888888888888888,
+  "firstCastFrame": 363,
+  "cleanupFrame": 1083,
+  "quietFramesBeforeCast": 355,
+  "triggerSteps": 1,
+  "before": {
+    "label": "isolated-before",
+    "entityCount": 16,
+    "componentCount": 44,
+    "storedSnapshots": [
+      "isolated-before"
+    ]
+  },
+  "checkpoints": [
+    {
+      "label": "reset",
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 5,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "first-3-frames",
+      "result": {
+        "framesAdvanced": 3,
+        "totalFrame": 344
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 4.958333333333332,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 365
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 4.6805555555555465,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 386
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 4.402777777777761,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 407
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 4.124999999999975,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 427
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 3.847222222222195,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 447
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 3.569444444444418,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 467
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 3.291666666666641,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 488
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 3.0138888888888644,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 509
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 2.7361111111110876,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 531
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 2.458333333333311,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 551
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 2.180555555555534,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 572
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 1.9027777777777573,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 593
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 1.6249999999999805,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 614
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 1.3472222222222037,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 635
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 1.0694444444444269,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 656
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 0.7916666666666501,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 677
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 0.5138888888888733,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 697
+      },
+      "state": {
+        "run": 0,
+        "phase": "stabilizing",
+        "wait": 0.2361111111110954,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "waiting-first-run",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 718
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 10,
+        "decals": 2,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 740
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1004,
+        "decals": 24,
+        "fissures": 0,
+        "bursts": 1,
+        "lights": 1,
+        "flash": 0.0696968563558217,
+        "shake": 0.6253395061728396,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 762
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1162,
+        "decals": 24,
+        "fissures": 0,
+        "bursts": 1,
+        "lights": 1,
+        "flash": 0.007931237687878491,
+        "shake": 0.31669753086419783,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 783
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1176,
+        "decals": 24,
+        "fissures": 0,
+        "bursts": 1,
+        "lights": 1,
+        "flash": 0.0009025447423407329,
+        "shake": 0.008055555555555705,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 805
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1175,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 1,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 825
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1098,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 845
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 1000,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 865
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 889,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 885
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 784,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 905
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 648,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 925
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 553,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 945
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 508,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 965
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 456,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 985
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 415,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1005
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 378,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1025
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 348,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1045
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 340,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1065
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 327,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1085
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 307,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1105
+      },
+      "state": {
+        "run": 1,
+        "phase": "running",
+        "wait": 0,
+        "abilities": 1,
+        "particles": 269,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1125
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 240,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1146
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 212,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 1,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1166
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 184,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1186
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 159,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1206
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 133,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1226
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 113,
+        "decals": 23,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1247
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 93,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1267
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 81,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1287
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 65,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1307
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 48,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1327
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 37,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1348
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 27,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1368
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 11,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1389
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 5,
+        "decals": 1,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1410
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 1,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1431
+      },
+      "state": {
+        "run": 1,
+        "phase": "cleanup",
+        "wait": 0,
+        "abilities": 0,
+        "particles": 1,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    },
+    {
+      "label": "natural-cleanup",
+      "result": {
+        "framesAdvanced": 20,
+        "totalFrame": 1452
+      },
+      "state": {
+        "run": 1,
+        "phase": "stabilizing",
+        "wait": 4.944444444444443,
+        "abilities": 0,
+        "particles": 0,
+        "decals": 0,
+        "fissures": 0,
+        "bursts": 0,
+        "lights": 0,
+        "flash": 0,
+        "shake": 0,
+        "session": "visible"
+      }
+    }
+  ],
+  "clean": {
+    "run": 1,
+    "phase": "stabilizing",
+    "wait": 4.944444444444443,
+    "abilities": 0,
+    "particles": 0,
+    "decals": 0,
+    "fissures": 0,
+    "bursts": 0,
+    "lights": 0,
+    "flash": 0,
+    "shake": 0,
+    "session": "visible"
+  },
+  "afterCleanup": {
+    "label": "isolated-after-cleanup",
+    "entityCount": 16,
+    "componentCount": 44,
+    "storedSnapshots": [
+      "isolated-before",
+      "isolated-after-cleanup"
+    ]
+  },
+  "diff": {
+    "from": "isolated-before",
+    "to": "isolated-after-cleanup",
+    "frameDelta": 1113,
+    "timeDelta": 20101.19999999553,
+    "entities": [
+      {
+        "entityIndex": 1,
+        "name": "DustMotes",
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  -0.4996090829372406,
+                  0,
+                  1.0825517177581787
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 2,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0.008768363855779171,
+                  0
+                ],
+                "to": [
+                  -0.4996090829372406,
+                  0.010031295008957386,
+                  1.0825517177581787
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 3,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0.010479407384991646,
+                  1.10417902469635,
+                  0.027909675613045692
+                ],
+                "to": [
+                  0.07403112202882767,
+                  1.071833848953247,
+                  0.011817998252809048
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0.2231772094964981,
+                  -0.05583793669939041,
+                  -0.048073962330818176,
+                  0.9719891548156738
+                ],
+                "to": [
+                  0.08021025359630585,
+                  -0.36482498049736023,
+                  -0.019226156175136566,
+                  0.9274154305458069
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 4,
+        "name": "xr-origin-head",
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0.013449013233184814,
+                  1.1139663457870483,
+                  0.007485747337341309
+                ],
+                "to": [
+                  0.08955837786197662,
+                  1.0749117136001587,
+                  -0.004649460315704346
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0.2231772094964981,
+                  -0.05583793669939041,
+                  -0.048073962330818176,
+                  0.9719891548156738
+                ],
+                "to": [
+                  0.08021025359630585,
+                  -0.36482498049736023,
+                  -0.019226156175136566,
+                  0.9274154305458069
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 5,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.061349984258413315,
+                  0.5026308298110962,
+                  -0.22811660170555115
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  -0.16995678842067719,
+                  -0.14580927789211273,
+                  -0.17174676060676575,
+                  0.9593526124954224
+                ]
+              },
+              {
+                "field": "scale",
+                "from": [
+                  1,
+                  1,
+                  1
+                ],
+                "to": [
+                  1,
+                  1.0000001192092896,
+                  1.0000001192092896
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 6,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.11357766389846802,
+                  0.4791221022605896,
+                  -0.20265638828277588
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  -0.13463886082172394,
+                  0.07972486317157745,
+                  0.2220994383096695,
+                  0.9623867273330688
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 7,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.044383928179740906,
+                  0.49788814783096313,
+                  -0.20863497257232666
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  0.2192639708518982,
+                  -0.16442006826400757,
+                  -0.12563961744308472,
+                  0.953469455242157
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 8,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.12909837067127228,
+                  0.4740018844604492,
+                  -0.18209505081176758
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  0.253948450088501,
+                  0.12196313589811325,
+                  0.1960078477859497,
+                  0.9392635822296143
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 9,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.061349984258413315,
+                  0.5026308298110962,
+                  -0.22811660170555115
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  -0.16995678842067719,
+                  -0.14580927789211273,
+                  -0.17174676060676575,
+                  0.9593526124954224
+                ]
+              },
+              {
+                "field": "scale",
+                "from": [
+                  1,
+                  1,
+                  1
+                ],
+                "to": [
+                  1,
+                  1.0000001192092896,
+                  1.0000001192092896
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "entityIndex": 10,
+        "status": "changed",
+        "components": [
+          {
+            "componentId": "Transform",
+            "status": "changed",
+            "fields": [
+              {
+                "field": "position",
+                "from": [
+                  0,
+                  0,
+                  0
+                ],
+                "to": [
+                  0.11357766389846802,
+                  0.4791221022605896,
+                  -0.20265638828277588
+                ]
+              },
+              {
+                "field": "orientation",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "to": [
+                  -0.13463886082172394,
+                  0.07972486317157745,
+                  0.2220994383096695,
+                  0.9623867273330688
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "added": 0,
+      "removed": 0,
+      "changed": 10
+    }
+  },
+  "beforeSecond": {
+    "run": 1,
+    "phase": "stabilizing",
+    "wait": 0.013888888888873102,
+    "abilities": 0,
+    "particles": 0,
+    "decals": 0,
+    "fissures": 0,
+    "bursts": 0,
+    "lights": 0,
+    "flash": 0,
+    "shake": 0,
+    "session": "visible"
+  },
+  "second": {
+    "run": 2,
+    "phase": "running",
+    "wait": 0,
+    "abilities": 1,
+    "particles": 0,
+    "decals": 0,
+    "fissures": 0,
+    "bursts": 0,
+    "lights": 1,
+    "flash": 0,
+    "shake": 0,
+    "session": "visible"
+  },
+  "passed": true,
+  "note": "Paused before the cycle, stepped in 3/20-frame batches, allowed natural cleanup, then proved a five-second quiet interval before run 2."
+}

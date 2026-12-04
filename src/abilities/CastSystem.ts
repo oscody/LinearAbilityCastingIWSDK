@@ -16,6 +16,13 @@ import { CameraShake } from '../effects/CameraShake.js';
 import { ScreenFlash } from '../effects/ScreenFlash.js';
 import { patchOnBeforeCompile } from '../utils/shaderPatch.js';
 import { frame } from '../core/FrameUniforms.js';
+import { ParticleEngineV2 } from '../v2/ParticleEngineV2.js';
+import { DecalSystemV2 } from '../v2/GroundDecalsV2.js';
+import { V2_ENABLED, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
+import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js';
+import { FrostGridV2 } from '../v2/FrostGridV2.js';
+import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
+import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
 
 /**
  * Casting: the shared VFX services, the ability pool, and the per-frame order
@@ -25,8 +32,9 @@ import { frame } from '../core/FrameUniforms.js';
  * services" block plus the simulation half of `App.frame()`, in the same order.
  * Ability *content* is untouched from the source; only the wiring moved.
  *
- * Targeting is Phase 4. Until then `cast()` is driven by the debug trigger at
- * the bottom of this file.
+ * Casting is driven by `AimSystem` (Phase 4: aim with the right controller,
+ * let go of the trigger to fire). The Phase 3 automatic test spell at the
+ * bottom of this file only runs with `?debug=cycle`.
  */
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
@@ -43,8 +51,28 @@ export class CastSystem extends createSystem({}) {
   private origin!: Vector3;
   private direction!: Vector3;
 
-  /** TEMP (Phase 3): auto-fire so the ability can be verified without aiming. */
-  private debugCastTimer = 0;
+  /** Phase 3 automatic test spell: on only with `?debug=cycle`. */
+  public debugCycleEnabled = DEBUG_CYCLE;
+  /** TEMP (Phase 3): isolated auto-cast state for headset visual checks. */
+  public debugRunState: 'running' | 'cleanup' | 'stabilizing' = 'stabilizing';
+  public debugRunSeconds = 5;
+  public debugRunNumber = 0;
+  private debugPollTimer = 0;
+
+  /** Set by CrystalBench, which owns casting while a benchmark runs. */
+  public benchControlled = false;
+
+  /**
+   * The shared-service context handed to every ability.
+   *
+   * Exposed so the benchmark can swap individual services for no-op stubs.
+   * Abilities read `this.ctx.decals` / `.bursts` / `.shake` / `.flash` at call
+   * time, so replacing a property here suppresses that effect without touching
+   * ported files. (`particles` is the exception -- abilities cache their system
+   * references in `createParticles()`, so it must be suppressed via
+   * `settings.global.particleCount` instead.)
+   */
+  public ctx!: Record<string, unknown>;
 
   init(): void {
     this.origin = new Vector3();
@@ -57,9 +85,11 @@ export class CastSystem extends createSystem({}) {
     const vfxScene = vfxRoot.object3D!;
     vfxScene.name = 'VFX';
 
-    this.particles = new ParticleEngine(vfxScene);
+    this.particles = V2_ENABLED ? new ParticleEngineV2(vfxScene) : new ParticleEngine(vfxScene);
     this.lights = new LightPool(vfxScene);
-    this.decals = new DecalSystem(vfxScene);
+    this.decals = V2_FROST_CACHE ? new FrostCacheV2(vfxScene, this.world.renderer)
+      : V2_FROST_GRID ? new FrostGridV2(vfxScene)
+      : V2_ENABLED ? new DecalSystemV2(vfxScene) : new DecalSystem(vfxScene);
     this.fissures = new FissureSystem(vfxScene);
     this.bursts = new BurstSystem(vfxScene);
     this.flash = new ScreenFlash();
@@ -70,7 +100,7 @@ export class CastSystem extends createSystem({}) {
     // haptics, which is the honest VR translation of the same intent.
     this.shake = new CameraShake({ shakeOffset: new Vector3(), shakeRoll: 0 });
 
-    this.abilities = new AbilityManager({
+    this.ctx = {
       scene: vfxScene,
       camera: this.camera,
       // `Environment.registerShadowCasterWithPatch` is a 3-line wrapper around
@@ -86,7 +116,13 @@ export class CastSystem extends createSystem({}) {
       bursts: this.bursts,
       shake: this.shake,
       flash: this.flash,
-    });
+    };
+
+    this.abilities = new AbilityManager(this.ctx);
+
+    if (V2_ENABLED) this.setVfxV2(true, true);
+    if (V2_FROST_GRID) (this.decals as FrostGridV2).setFrostGrid(true);
+    if (V2_FROST_CACHE) (this.decals as FrostCacheV2).setFrostCache(true);
 
     this.cleanupFuncs.push(() => {
       this.abilities.dispose();
@@ -99,18 +135,58 @@ export class CastSystem extends createSystem({}) {
   }
 
   /**
+   * Retire everything in flight and drop every effect the casts left behind.
+   *
+   * This is the source's `App.clearEffects()`. Without it a benchmark mode
+   * inherits the previous mode's decals, fissures, bursts and still-living
+   * particles, and measures "test A plus leftovers" instead of test B.
+   */
+  clearAll(): void {
+    this.abilities.clear();
+    this.particles.reset();
+    this.decals.clear();
+    this.fissures.clear();
+    this.bursts.clear();
+    this.lights.reset();
+    this.shake.reset();
+    this.flash.reset();
+  }
+
+  /** Live particle count, for drain checks. */
+  liveParticles(): number {
+    return this.particles.countLive(frame.uTime.value);
+  }
+
+  /**
    * Fire the selected ability along a line. This is the signature
    * `AimController` emits in Phase 4, unchanged.
    */
-  cast(origin: Vector3, direction: Vector3, distance: number): void {
-    this.abilities.cast(origin, direction, distance);
+  /** Returns the spawned ability (or null), so callers can read its timing. */
+  cast(origin: Vector3, direction: Vector3, distance: number): { visibleDuration?: number } | null {
+    const spawned = this.abilities.cast(origin, direction, distance);
+    // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
+    // and applied before the crystals' first render, so no extra compile.
+    if (V2_ENABLED) {
+      for (const ability of this.abilities.active as Array<{ element?: string; material?: unknown }>) {
+        if (ability.element === 'ice') { upgradeIceMaterialV2(ability.material); upgradeIceMeshesV2(ability); }
+      }
+    }
+    return spawned as { visibleDuration?: number } | null;
+  }
+
+  /** Shader-only switches. Emission, size, life, colours and coverage stay fixed. */
+  setVfxV2(mist: boolean, frost: boolean): void {
+    if (!V2_ENABLED) {
+      if (mist || frost) throw new Error('Open ?vfx=v2 to enable the separate V2 implementations.');
+      return;
+    }
+    (this.particles as ParticleEngineV2).setMistV2(mist);
+    (this.decals as DecalSystemV2).setFrostV2(frost);
   }
 
   update(delta: number): void {
     // Scaled simulation time, written by FrameUniformSystem at priority -10.
     const dt = frame.uDelta.value;
-
-    this.debugCast(delta);
 
     // Same order as the source's `App.frame()`.
     this.abilities.update(dt);
@@ -121,20 +197,73 @@ export class CastSystem extends createSystem({}) {
     this.lights.update(dt);
     this.shake.update(delta);
     this.flash.update(delta);
+
+    // Decide whether to start another manual-view run only after every service
+    // has advanced and had a chance to retire its final effect this frame.
+    if (this.debugCycleEnabled) this.debugCast(delta);
   }
 
   /**
-   * TEMP (Phase 3 only): cast down +Z from the player every few seconds, so the
-   * ported ability can be verified before targeting exists. Deleted in Phase 4.
+   * TEMP (Phase 3 only): run one cast at a time for headset inspection. A new
+   * cast cannot begin until the previous ability, decals, particles, bursts,
+   * lights, flash and shake have naturally drained, followed by five seconds
+   * of clean baseline FPS. Since Phase 4 it runs only with `?debug=cycle`
+   * (it fired spells while the player was aiming).
    */
   private debugCast(delta: number): void {
-    this.debugCastTimer -= delta;
-    if (this.debugCastTimer > 0) return;
-    this.debugCastTimer = 6;
+    if (this.benchControlled) return;
+
+    if (this.debugRunState === 'running') {
+      if (this.abilities.active.length > 0) return;
+      this.debugRunState = 'cleanup';
+      this.debugPollTimer = 0;
+    }
+
+    if (this.debugRunState === 'cleanup') {
+      // Particle pool scans are intentionally not per-frame.
+      this.debugPollTimer -= delta;
+      if (this.debugPollTimer > 0) return;
+      this.debugPollTimer = 0.25;
+      if (!this.effectsIdle()) return;
+      this.debugRunState = 'stabilizing';
+      this.debugRunSeconds = 5;
+      return;
+    }
+
+    // An external/manual cast during the quiet window restarts the cycle.
+    if (this.abilities.active.length > 0) {
+      this.debugRunState = 'running';
+      return;
+    }
+    this.debugRunSeconds = Math.max(0, this.debugRunSeconds - delta);
+    if (this.debugRunSeconds > 1e-6) return;
+    this.debugRunSeconds = 0;
+    if (!this.effectsIdle()) {
+      this.debugRunState = 'cleanup';
+      this.debugPollTimer = 0;
+      return;
+    }
+
+    this.debugRunNumber++;
+    this.debugRunState = 'running';
 
     this.player.getWorldPosition(this.origin);
     this.origin.y = 0;
     this.direction.set(1, 0, 0);
     this.cast(this.origin, this.direction, 6);
+  }
+
+  /** No allocations; called at 4 Hz while waiting, plus once before a cast. */
+  private effectsIdle(): boolean {
+    if (this.abilities.active.length > 0
+      || this.decals.active.length > 0
+      || this.fissures.active.length > 0
+      || this.bursts.active.length > 0
+      || this.flash.strength > 0
+      || this.shake.trauma > 0.0001) return false;
+    for (const entry of this.lights.lights) {
+      if (entry.inUse || entry.light.intensity > 0.001) return false;
+    }
+    return this.particles.countLive(frame.uTime.value) === 0;
   }
 }

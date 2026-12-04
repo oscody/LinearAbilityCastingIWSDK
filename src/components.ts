@@ -6,5 +6,6 @@
  */
 
 import { defineComponents } from '@iwsdk/core';
+import { AimState } from './aim/AimState.js';
 
-export default defineComponents([]);
+export default defineComponents([AimState]);

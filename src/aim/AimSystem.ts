@@ -1,0 +1,288 @@
+/**
+ * Phase 4 targeting, step 1: where is the right controller pointing on the floor?
+ *
+ * The floor is the plane y = 0, so the aim point is found directly from the
+ * right controller's pointing ray (owner's choice: right hand aims). An earlier
+ * version used an invisible `RayInteractable` floor collider and IWSDK pointer
+ * events; in the emulator its hit point stuck at an old spot after a big
+ * controller move until the ray left the floor (devlog/Phase_4_Aiming). The
+ * plane maths can't go stale, works at any distance, isn't blocked by UI
+ * panels, and costs a few multiplies. It is not a Raycaster: nothing in the
+ * scene is tested.
+ *
+ * Each frame the hit becomes a heading, distance and validity through the
+ * source's aim maths (`aimMath.js`), and is mirrored into the `AimState`
+ * component so tools can read it with `ecs query`.
+ *
+ * Step 2: while the right trigger is held, the source's ground arrow
+ * (`AimIndicator`, ported unchanged) sweeps out from the feet along the aim and
+ * sweeps back in on release.
+ *
+ * Step 3: letting go fires. A legal aim calls `CastSystem.cast(origin,
+ * direction, distance)`, the source's exact contract; an illegal one (inside
+ * minRange, or not on the floor) is refused with a short buzz instead of a
+ * popup (VR_BEST_PRACTICES 6.7).
+ *
+ * Step 4: cooldowns, as in the source's App (`settings[element].cooldown`,
+ * per spell, counted in real seconds): after a cast the spell can't be aimed
+ * until it is ready. Pressing early gives one "not ready" buzz (the source
+ * showed a "Not ready" toast); holding on starts the aim the moment it's
+ * ready. Stored as "ready at" times, the target-practice pattern. See
+ * devlog/Phase_4_Aiming/Plan.md.
+ */
+import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilityState } from '@iwsdk/core';
+import { AimIndicator } from '../effects/AimIndicator.js';
+import { CastSystem } from '../abilities/CastSystem.js';
+import { settings } from '../config/settings.js';
+import { aimTarget, resolveAim } from './aimMath.js';
+import { AimState } from './AimState.js';
+
+type RangeConfig = { minRange: number; range: number };
+
+/** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
+const PRESS_ABOVE = 0.5;
+const RELEASE_BELOW = 0.25;
+/** How long a returning controller must be present before its trigger is trusted. */
+const PAD_SETTLE_S = 0.25;
+/** Cooldowns at least this long buzz when they end; shorter ones would buzz after every cast. */
+const READY_BUZZ_MIN_S = 1;
+
+export class AimSystem extends createSystem({}) {
+  /** The ability being aimed. Only ice exists until Phase 5. */
+  public element = 'ice';
+
+  /** Cast start: the player's feet (head position dropped to the floor). */
+  public origin!: Vector3;
+  /** Latest floor point the right controller points at. */
+  public hit!: Vector3;
+  /** True while the right controller gives a target (the floor, or toward the horizon). */
+  public hasHit = false;
+  /** Resolved aim, updated every frame. */
+  public aim = { dirX: 0, dirZ: 1, yaw: 0, distance: 0, valid: false };
+  /** Unit heading on the floor, for `CastSystem.cast()`. */
+  public direction!: Vector3;
+
+  /** Right trigger held (and in VR). */
+  public armed = false;
+  /** 0..1 sweep-out of the arrow, driven by real time like the source. */
+  public reveal = 0;
+
+  /**
+   * Test hook for scripts on an unworn headset (no hands, no trigger): when
+   * set, the aim is held at this floor point and the trigger counts as held.
+   * Set it from a CDP script via the system instance; null in normal play.
+   */
+  public debugHold: { x: number; z: number } | null = null;
+
+  /** Spells fired / releases refused, for tests (mirrored in AimState). */
+  public casts = 0;
+  public rejects = 0;
+
+  private wasArmed = false;
+  private heldByScript = false;
+  private needRelease = false;
+  private padSeconds = 0;
+  /** Real seconds since start (sum of update deltas), the clock for cooldowns. */
+  private now = 0;
+  /** Per spell: the time it can be aimed again. */
+  private readyAt = new Map<string, number>();
+  /** Seconds until the current spell is ready (0 = ready). */
+  public cooldownLeft = 0;
+  /** The full cooldown of the current spell's last cast (0 = not cast yet), for the ring. */
+  public cooldownTotal = 0;
+  private cooldownTotals = new Map<string, number>();
+  /** Presses refused because the spell was cooling down, for tests. */
+  public notReady = 0;
+  private notReadyBuzzed = false;
+  private readyBuzzPending = false;
+  /** The aim the arrow last showed while armed: what a release fires. */
+  private shownOrigin!: Vector3;
+  private shownDirection!: Vector3;
+  private shownDistance = 0;
+  private shownLegal = false;
+  private castSystem!: CastSystem;
+  private indicator!: AimIndicator;
+  private rayOrigin!: Vector3;
+  private rayDir!: Vector3;
+  private stateEntity!: Entity;
+  private stateHit!: Float32Array;
+  private stateOrigin!: Float32Array;
+
+  init(): void {
+    this.origin = new Vector3();
+    this.hit = new Vector3();
+    this.direction = new Vector3(0, 0, 1);
+    this.rayOrigin = new Vector3();
+    this.rayDir = new Vector3();
+    this.shownOrigin = new Vector3();
+    this.shownDirection = new Vector3(0, 0, 1);
+
+    const entity = this.world.createTransformEntity();
+    entity.object3D!.name = 'Aim state';
+    entity.addComponent(AimState);
+    this.stateEntity = entity;
+    this.stateHit = entity.getVectorView(AimState, 'hit') as Float32Array;
+    this.stateOrigin = entity.getVectorView(AimState, 'origin') as Float32Array;
+
+    // The arrow is a plain mesh under one entity, like the VFX in CastSystem.
+    // Created now, and its shader compiled now, so the first aim can't hitch
+    // (VR_BEST_PRACTICES 1.11, 1.12).
+    this.indicator = new AimIndicator();
+    const root = this.world.createTransformEntity();
+    root.object3D!.name = 'Aim indicators';
+    root.object3D!.add(this.indicator.object3D);
+    this.indicator.setVisible(true);
+    this.renderer.compile(this.indicator.object3D, this.camera, this.scene);
+    this.indicator.setVisible(false);
+
+    this.castSystem = this.world.getSystem(CastSystem)!;
+
+    this.cleanupFuncs.push(() => this.indicator.dispose());
+  }
+
+  update(delta: number): void {
+    this.camera.getWorldPosition(this.origin);
+    this.origin.y = 0;
+
+    this.hasHit = false;
+    const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    // Trigger with hysteresis: start aiming past halfway, let go below a
+    // quarter, so a finger resting near the click point can't flicker
+    // "release" and fire. A lost controller cancels instead of firing.
+    const pad = inXR ? this.input.xr.gamepads.right : undefined;
+    const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
+    this.now += delta;
+    this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
+    this.cooldownTotal = this.cooldownTotals.get(this.element) ?? 0;
+    const ready = this.cooldownLeft <= 0;
+    if (this.readyBuzzPending && ready) {
+      this.readyBuzzPending = false;
+      // "Ready again": the strongest buzz, twice, so it is felt even mid-
+      // motion (the owner missed the first, 0.4 x 40 ms, version).
+      this.buzz(0.9, 90);
+      setTimeout(() => this.buzz(0.9, 90), 160);
+    }
+
+    if (this.heldByScript) {
+      // A scripted hold ends like a real release, whatever the controllers do.
+      this.armed = false;
+      this.heldByScript = false;
+    } else {
+      if (!pad && this.armed) this.cancel();
+      // After a cancel the finger must come off before a new aim can start.
+      // A controller that just came back can report 0 for a moment, so only
+      // trust a "finger off" reading once it has been back for a while.
+      this.padSeconds = pad ? this.padSeconds + delta : 0;
+      if (this.needRelease && this.padSeconds > PAD_SETTLE_S && trigger <= RELEASE_BELOW) {
+        this.needRelease = false;
+      }
+      if (trigger <= RELEASE_BELOW) this.notReadyBuzzed = false;
+      const pressing = !!pad && !this.needRelease
+        && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
+      // Cooling down: a new aim can't start. One "not ready" per press; keep
+      // holding and the aim starts as soon as the spell is ready.
+      if (pressing && !this.armed && !ready && !this.notReadyBuzzed) {
+        this.notReadyBuzzed = true;
+        this.notReady++;
+        this.buzz(0.25, 20);
+      }
+      this.armed = pressing && (this.armed || ready);
+    }
+    // A scripted hold waits out the cooldown too (a cooldown only starts on a
+    // release, so it can't begin in the middle of a hold).
+    if (this.debugHold && ready) {
+      this.armed = true;
+      this.heldByScript = true;
+      this.hit.set(this.debugHold.x, 0, this.debugHold.z);
+      this.hasHit = true;
+    } else if (inXR) {
+      const space = this.player.raySpaces.right;
+      space.getWorldPosition(this.rayOrigin);
+      // An XR ray space points down its local -Z; getWorldDirection gives +Z.
+      space.getWorldDirection(this.rayDir).negate();
+      this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
+    }
+
+    const config = (settings as unknown as Record<string, RangeConfig>)[this.element];
+    resolveAim(this.origin, this.hasHit ? this.hit : null, config, this.aim);
+    this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
+
+    // While held, remember what the arrow shows. Letting go fires exactly that,
+    // so a wobble (or the ray leaving the floor) as the finger lifts can't move
+    // or cancel the shot. Then fire if legal, otherwise refuse (source's confirm()).
+    if (this.armed) {
+      this.shownOrigin.copy(this.origin);
+      this.shownDirection.copy(this.direction);
+      this.shownDistance = this.aim.distance;
+      this.shownLegal = this.hasHit && this.aim.valid;
+    }
+    if (this.wasArmed && !this.armed) this.release();
+    this.wasArmed = this.armed;
+
+    // Same sweep as the source's AimController.update(): ease toward 1 while
+    // armed, back to 0 when released, at a fixed rate in real seconds.
+    const revealTime = Math.max(0.01, settings.aim.reveal);
+    const step = delta / revealTime;
+    const target = this.armed ? 1 : 0;
+    this.reveal = MathUtils.clamp(this.reveal + MathUtils.clamp(target - this.reveal, -step, step), 0, 1);
+    const visible = this.reveal > 0.001;
+    this.indicator.setVisible(visible);
+    if (visible) {
+      this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
+    }
+
+    const e = this.stateEntity;
+    e.setValue(AimState, 'armed', this.armed);
+    e.setValue(AimState, 'casts', this.casts);
+    e.setValue(AimState, 'cooldown', this.cooldownLeft);
+    e.setValue(AimState, 'notReady', this.notReady);
+    e.setValue(AimState, 'rejects', this.rejects);
+    e.setValue(AimState, 'reveal', this.reveal);
+    e.setValue(AimState, 'hasHit', this.hasHit);
+    e.setValue(AimState, 'valid', this.aim.valid);
+    e.setValue(AimState, 'distance', this.aim.distance);
+    e.setValue(AimState, 'yaw', this.aim.yaw);
+    this.stateHit[0] = this.hit.x; this.stateHit[1] = this.hit.y; this.stateHit[2] = this.hit.z;
+    this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
+  }
+
+  /** The live settings block of the aimed spell (read each time, so edits apply). */
+  private cooldownConfig(): { cooldown: number } {
+    return (settings as unknown as Record<string, { cooldown: number }>)[this.element];
+  }
+
+  /** Drop the aim without firing (controller lost). The arrow sweeps away. */
+  private cancel(): void {
+    this.armed = false;
+    this.wasArmed = false;
+    this.needRelease = true;
+  }
+
+  private release(): void {
+    if (this.shownLegal) {
+      this.casts++;
+      const spawned = this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
+      // A spell that reports how long it stays on screen (ice) cools down from
+      // when it has gone; the others count from the cast, as in the source.
+      const lingers = spawned?.visibleDuration ?? 0;
+      const cooldown = lingers + Math.max(0, this.cooldownConfig().cooldown);
+      this.readyAt.set(this.element, this.now + cooldown);
+      this.cooldownTotals.set(this.element, cooldown);
+      this.cooldownTotal = cooldown;
+      this.cooldownLeft = cooldown;
+      this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+      this.buzz(0.6, 60); // "fired"
+    } else {
+      this.rejects++;
+      this.buzz(0.3, 25); // "no": short and soft, twice
+      setTimeout(() => this.buzz(0.3, 25), 90);
+    }
+  }
+
+  /** Right-controller vibration, if the hardware has it. */
+  private buzz(strength: number, ms: number): void {
+    const actuator = this.input.xr.gamepads.right?.gamepad?.hapticActuators?.[0] as
+      { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
+    actuator?.pulse?.(strength, ms).catch(() => {});
+  }
+}

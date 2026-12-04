@@ -245,6 +245,18 @@ export class IceAbility extends Ability {
     return Math.max(0.2, c.shatterDelay + c.sinkTime);
   }
 
+  /**
+   * Seconds from the cast until nothing of it is left on screen: the front
+   * travels out, then the later of (crystals stand and sink) and (the broad
+   * frost patch laid at impact, which lingers `frostLife * 1.3`, fades).
+   * Used for the cooldown, which counts from when the ice has gone.
+   */
+  get visibleDuration() {
+    const c = settings.ice;
+    const travel = this.length / Math.max(0.01, c.speed * settings.global.speed) + 0.04; // + the front's 0.08 s ease-in
+    return travel + Math.max(this.impactDuration + this.fadeDuration, c.frostLife * 1.3);
+  }
+
   /* ------------------------------------------------------------------ */
   /* Casting                                                             */
   /* ------------------------------------------------------------------ */
