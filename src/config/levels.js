@@ -10,7 +10,7 @@ import { settings } from './settings.js';
  *   Frost   4    a spray from the hand that ices the floor
  *   Glacier 5-10 first pillar, a few, the wave, shockwave, (shards return), all
  * Rows that are `null` are not built yet and can't be selected. `form` and
- * `shard` are level-only keys (not in `settings.ice`).
+ * `shard` / `spray` are level-only keys (not in `settings.ice`).
  *
  * Shape controls that rebuild geometry (facets, taper, roughness, bend) are
  * left alone on purpose: changing them per cast would rebuild the meshes. The
@@ -32,7 +32,8 @@ export const LEVELS = {
     { form: 'shard', range: 9, cooldown: 0.4, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1 } },
     // 3 Shard: + a frost trail on the floor under the path.
     { form: 'shard', range: 9.5, cooldown: 0.5, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15 } },
-    null, // 4 Frost: spray from the hand that ices the floor
+    // 4 Frost (evolution): a cone of frost sprayed from the hand ices the floor.
+    { form: 'frost', range: 6, cooldown: 0.6, spray: { duration: 0.55, rate: 240, speed: 11, cone: 0.28, frostLife: 3.5 } },
     // 5 Glacier, evolution: one pillar bursts out of the frozen floor at the end.
     {
       range: 10, cooldown: 2, lifetime: 2.8,

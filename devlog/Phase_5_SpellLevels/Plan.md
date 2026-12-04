@@ -139,3 +139,18 @@ Owner: "go" on firing the shard **where the hand points**.
   so scripts can fire into the floor. The owner had already fired 14 casts on
   this build in the headset.
 - Not yet seen: the hand aim line (8 mm wide; may need to be bolder).
+
+### Step 3: Frost form, level 4 (2026-12-03)
+
+- `ShardSystem.spray()`: for 0.55 s, 240 frost puffs a second stream from the
+  hand in a cone (0.28 rad), slow down, sink a little and swell as they fade
+  (0.55 s each). One `Points` draw of 160 pooled particles in flat arrays (no
+  allocation per frame), additive, sized in metres in the shader. The floor
+  ices over along the hand's heading as the front moves out: a frost patch
+  every 0.45 m, widening with distance, out to the 6 m range, lasting 3.5 s.
+- `levels.js` row 4: `form: 'frost'` + a `spray` block; every level 0-10 is
+  now built. Like the shards, it uses the hand aim line. Range is short on
+  purpose, so the test now checks range only grows *within* a form.
+- Checked: typecheck, 36 tests; on the Quest the spray mid-stream with the
+  frost patches under it (`images/quest-level-04-frost-spray.jpg`), 90 FPS.
+  First look: the puffs read as soft round blobs; owner to judge in the headset.

@@ -1,6 +1,6 @@
 import {
-  AdditiveBlending, BufferGeometry, Color, CylinderGeometry, createSystem, Mesh, Object3D,
-  ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, createSystem, Mesh, Object3D,
+  Points, ShaderMaterial, Vector3,
 } from '@iwsdk/core';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { createCrystalGeometry } from '../assets/ProceduralGeometry.js';
@@ -11,7 +11,8 @@ import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
 
 /**
- * The ice spell's Shard form (levels 0-3, owner's v2 ladder).
+ * The ice spell's Shard form (levels 0-3) and Frost form (level 4, the
+ * spray), owner's v2 ladder.
  *
  * A shard is a small crystal fired from the right hand along where it points.
  * There is no flying physics object: each frame it moves along a straight line
@@ -30,6 +31,34 @@ import { getColor } from '../utils/color.js';
 export type ShardOptions = {
   count: number; speed: number; shatter: boolean; frostTrail: boolean; size: number;
 };
+/** Level 4, the Frost form: a cone of frost sprayed from the hand. */
+export type SprayOptions = {
+  duration: number; rate: number; speed: number; cone: number; frostLife: number;
+};
+
+const SPRAY_MAX = 160; // particles alive at once
+const SPRAY_LIFE = 0.55; // seconds per particle
+const SPRAY_FROST_STEP = 0.45; // metres between frost patches on the floor
+const SPRAY_SHADER_VERTEX = /* glsl */ `
+  attribute float aFade;
+  attribute float aSize;
+  varying float vFade;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vFade = aFade;
+    // Size in metres, turned into pixels for this view (projectionMatrix[1][1] = 1 / tan(fov/2)).
+    gl_PointSize = aFade <= 0.0 ? 0.0 : aSize * projectionMatrix[1][1] * 600.0 / max(0.2, -mv.z);
+    gl_Position = projectionMatrix * mv;
+  }`;
+const SPRAY_SHADER_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vFade;
+  void main() {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    float a = smoothstep(1.0, 0.2, d) * vFade * 0.5;
+    if (a <= 0.003) discard;
+    gl_FragColor = vec4(uColor, a);
+  }`;
 
 const MAX_SHARDS = 6;
 const MAX_SPIKES = 24;
@@ -92,6 +121,24 @@ export class ShardSystem extends createSystem({}) {
   private spikeGeometry!: BufferGeometry;
   private iceMaterial!: ShaderMaterial;
   private trailMaterials: ShaderMaterial[] = [];
+  // Spray particles: positions/velocities/ages in flat arrays, one Points draw.
+  private sprayPoints!: Points;
+  private sprayPos!: Float32Array;
+  private sprayVel!: Float32Array;
+  private sprayAge!: Float32Array;
+  private sprayFade!: Float32Array;
+  private spraySize!: Float32Array;
+  private sprayNext = 0;
+  private sprayAlive = 0;
+  private sprayEmit = 0; // seconds left to emit
+  private sprayCarry = 0; // fractional particles owed
+  private sprayOpts: SprayOptions | null = null;
+  private sprayOrigin = new Vector3();
+  private sprayDir = new Vector3();
+  private sprayFlat = new Vector3();
+  private sprayRange = 0;
+  private sprayFront = 0;
+  private sprayNextFrost = 0;
 
   init(): void {
     this.cast = this.world.getSystem(CastSystem);
@@ -150,9 +197,31 @@ export class ShardSystem extends createSystem({}) {
       this.root.add(mesh);
       this.spikes.push({ mesh, alive: false, age: 0, height: 0 });
     }
+    // Frost spray (level 4): one Points object, every particle made now.
+    const sprayGeometry = new BufferGeometry();
+    this.sprayPos = new Float32Array(SPRAY_MAX * 3);
+    this.sprayVel = new Float32Array(SPRAY_MAX * 3);
+    this.sprayAge = new Float32Array(SPRAY_MAX).fill(SPRAY_LIFE);
+    this.sprayFade = new Float32Array(SPRAY_MAX);
+    this.spraySize = new Float32Array(SPRAY_MAX);
+    sprayGeometry.setAttribute('position', new BufferAttribute(this.sprayPos, 3));
+    sprayGeometry.setAttribute('aFade', new BufferAttribute(this.sprayFade, 1));
+    sprayGeometry.setAttribute('aSize', new BufferAttribute(this.spraySize, 1));
+    const sprayMaterial = new ShaderMaterial({
+      uniforms: { uColor: { value: new Color(c.colorMistA) } },
+      vertexShader: SPRAY_SHADER_VERTEX, fragmentShader: SPRAY_SHADER_FRAGMENT,
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
+    });
+    this.sprayPoints = new Points(sprayGeometry, sprayMaterial);
+    this.sprayPoints.name = 'Frost spray';
+    this.sprayPoints.frustumCulled = false;
+    this.sprayPoints.layers.set(LAYER.WORLD);
+    this.sprayPoints.visible = false;
+    this.root.add(this.sprayPoints);
+
     // Compile now so the first shot doesn't hitch (VR_BEST_PRACTICES: precompile).
     // (compile skips hidden objects, so show one of each for the call.)
-    const sample = [this.shards[0].mesh, this.shards[0].trail, this.spikes[0].mesh];
+    const sample = [this.shards[0].mesh, this.shards[0].trail, this.spikes[0].mesh, this.sprayPoints];
     for (const o of sample) o.visible = true;
     this.renderer.compile(this.scene, this.camera);
     for (const o of sample) o.visible = false;
@@ -162,6 +231,8 @@ export class ShardSystem extends createSystem({}) {
       this.shardGeometry.dispose();
       this.spikeGeometry.dispose();
       trailGeometry.dispose();
+      sprayGeometry.dispose();
+      sprayMaterial.dispose();
       this.iceMaterial.dispose();
       for (const m of this.trailMaterials) m.dispose();
     });
@@ -204,8 +275,31 @@ export class ShardSystem extends createSystem({}) {
     return { visibleDuration: flight + after };
   }
 
+  /**
+   * Level 4: spray frost from the hand for `duration` seconds. The floor ices
+   * over along the path, out to `range`, widening with distance.
+   * @returns how long it stays on screen (seconds), for the cooldown
+   */
+  spray(origin: Vector3, direction: Vector3, range: number, o: SprayOptions): { visibleDuration: number } {
+    this.sprayOpts = o;
+    this.sprayOrigin.copy(origin);
+    this.sprayDir.copy(direction).normalize();
+    // The frost follows the hand's heading along the floor, whatever its pitch.
+    this.sprayFlat.set(this.sprayDir.x, 0, this.sprayDir.z);
+    if (this.sprayFlat.lengthSq() < 1e-6) this.sprayFlat.set(0, 0, -1);
+    this.sprayFlat.normalize();
+    this.sprayRange = range;
+    this.sprayEmit = o.duration;
+    this.sprayCarry = 0;
+    this.sprayFront = 0;
+    this.sprayNextFrost = 0.8;
+    this.sprayPoints.visible = true;
+    return { visibleDuration: o.duration + Math.max(SPRAY_LIFE, o.frostLife) };
+  }
+
   update(delta: number): void {
     const dt = Math.min(delta, 0.05);
+    if (this.sprayPoints.visible) this.updateSpray(dt);
     for (const shard of this.shards) {
       if (!shard.alive) continue;
       const step = shard.speed * dt;
@@ -231,6 +325,72 @@ export class ShardSystem extends createSystem({}) {
           : 1 - (a - SPIKE_RISE - SPIKE_STAND) / SPIKE_SINK;
       if (grow <= 0) { spike.alive = false; spike.mesh.visible = false; continue; }
       spike.mesh.scale.y = spike.height * grow;
+    }
+  }
+
+  private updateSpray(dt: number): void {
+    const o = this.sprayOpts;
+    if (o && this.sprayEmit > 0) {
+      this.sprayEmit -= dt;
+      this.sprayCarry += o.rate * dt;
+      _side.crossVectors(this.sprayDir, _up);
+      if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
+      _side.normalize();
+      _p.crossVectors(_side, this.sprayDir).normalize(); // "up" across the cone
+      while (this.sprayCarry >= 1) {
+        this.sprayCarry -= 1;
+        const i = this.sprayNext;
+        this.sprayNext = (this.sprayNext + 1) % SPRAY_MAX;
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * o.cone;
+        const sx = Math.cos(a) * r, sy = Math.sin(a) * r, v = o.speed * (0.8 + Math.random() * 0.4);
+        const k = i * 3;
+        this.sprayPos[k] = this.sprayOrigin.x; this.sprayPos[k + 1] = this.sprayOrigin.y; this.sprayPos[k + 2] = this.sprayOrigin.z;
+        this.sprayVel[k] = (this.sprayDir.x + _side.x * sx + _p.x * sy) * v;
+        this.sprayVel[k + 1] = (this.sprayDir.y + _side.y * sx + _p.y * sy) * v;
+        this.sprayVel[k + 2] = (this.sprayDir.z + _side.z * sx + _p.z * sy) * v;
+        this.sprayAge[i] = 0;
+      }
+      // The icy floor spreads out with the spray's front.
+      this.sprayFront = Math.min(this.sprayRange, this.sprayFront + o.speed * 0.75 * dt);
+      this.layFrostTo(this.sprayFront, o.frostLife);
+    }
+    let alive = 0;
+    const drag = Math.exp(-2.2 * dt);
+    for (let i = 0; i < SPRAY_MAX; i++) {
+      if (this.sprayAge[i] >= SPRAY_LIFE) { this.sprayFade[i] = 0; continue; }
+      alive++;
+      this.sprayAge[i] += dt;
+      const k = i * 3, t = Math.min(1, this.sprayAge[i] / SPRAY_LIFE);
+      this.sprayVel[k] *= drag; this.sprayVel[k + 1] = this.sprayVel[k + 1] * drag - 2.5 * dt; this.sprayVel[k + 2] *= drag;
+      this.sprayPos[k] += this.sprayVel[k] * dt;
+      this.sprayPos[k + 1] = Math.max(0.02, this.sprayPos[k + 1] + this.sprayVel[k + 1] * dt);
+      this.sprayPos[k + 2] += this.sprayVel[k + 2] * dt;
+      this.sprayFade[i] = (1 - t) * Math.min(1, this.sprayAge[i] * 12);
+      this.spraySize[i] = 0.06 + 0.45 * t; // puffs swell as they slow
+    }
+    const g = this.sprayPoints.geometry;
+    g.attributes.position.needsUpdate = true;
+    g.attributes.aFade.needsUpdate = true;
+    g.attributes.aSize.needsUpdate = true;
+    this.sprayAlive = alive;
+    if (alive === 0 && this.sprayEmit <= 0) this.sprayPoints.visible = false;
+  }
+
+  /** Lay frost on the floor along the spray's heading, out to `front` metres. */
+  private layFrostTo(front: number, life: number): void {
+    const decals = this.cast?.ctx?.decals as { spawn: (t: number, p: Vector3, o: object) => void } | undefined;
+    if (!decals) return;
+    while (this.sprayNextFrost <= front) {
+      const d = this.sprayNextFrost;
+      this.sprayNextFrost += SPRAY_FROST_STEP;
+      const width = 0.35 + 0.12 * d; // the cone widens with distance
+      _p.set(this.sprayOrigin.x + this.sprayFlat.x * d, 0, this.sprayOrigin.z + this.sprayFlat.z * d);
+      _p.x += this.sprayFlat.z * (Math.random() - 0.5) * width * 0.6;
+      _p.z -= this.sprayFlat.x * (Math.random() - 0.5) * width * 0.6;
+      decals.spawn(DecalType.FROST, _p, {
+        radius: width * (0.9 + Math.random() * 0.3), life, width: settings.ice.frostCrystals,
+        intensity: 0.85, colorA: getColor(settings.ice.colorFrost), colorB: getColor(settings.ice.colorFrostEdge),
+      });
     }
   }
 

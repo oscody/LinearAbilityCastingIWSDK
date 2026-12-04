@@ -34,7 +34,7 @@ import {
   AdditiveBlending, createSystem, CylinderGeometry, Entity, InputComponent, MathUtils, Mesh, MeshBasicMaterial, Vector3,
   VisibilityState,
 } from '@iwsdk/core';
-import { ShardSystem, type ShardOptions } from '../shards/ShardSystem.js';
+import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
@@ -282,7 +282,8 @@ export class AimSystem extends createSystem({}) {
       this.handOrigin.copy(this.rayOrigin);
       this.handDir.copy(this.rayDir);
     }
-    const shardForm = this.form === 'shard';
+    // Shard and Frost forms come from the hand, aimed where it points.
+    const shardForm = this.form === 'shard' || this.form === 'frost';
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
@@ -355,9 +356,13 @@ export class AimSystem extends createSystem({}) {
     if (this.shownLegal) {
       this.casts++;
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
+      const spray = levelValue(this.element, this.level, 'spray') as SprayOptions | undefined;
+      const range = this.rangeConfig.range;
       const spawned = shard && this.shardSystem
-        ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, this.rangeConfig.range, shard)
-        : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
+        ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
+        : spray && this.shardSystem
+          ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
+          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

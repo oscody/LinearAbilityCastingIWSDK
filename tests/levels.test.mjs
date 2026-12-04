@@ -3,25 +3,29 @@ import assert from 'node:assert/strict';
 import { settings } from '../src/config/settings.js';
 import { LEVELS, isBuilt, levelOverrides, levelValue, maxLevel, minLevel } from '../src/config/levels.js';
 
-const LEVEL_ONLY = new Set(['form', 'shard']);
+const LEVEL_ONLY = new Set(['form', 'shard', 'spray']);
 
 const built = () => Array.from({ length: maxLevel('ice') + 1 }, (_, l) => l).filter(l => isBuilt('ice', l));
 
 test('ice follows the v2 ladder: 0-10, Shard 0-3 and Glacier 5-10 built, the top is exactly settings.ice', () => {
   assert.equal(maxLevel('ice'), 10);
   assert.equal(minLevel('ice'), 0);
-  assert.deepEqual(built(), [0, 1, 2, 3, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(built(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(levelValue('ice', 4, 'form'), 'frost');
   for (const l of [0, 1, 2, 3]) assert.equal(levelValue('ice', l, 'form'), 'shard');
   assert.equal(levelValue('ice', 5, 'form'), undefined);
   assert.equal(levelOverrides('ice', 10), null);
   assert.equal(levelValue('ice', 10, 'range'), settings.ice.range);
 });
 
-test('range grows and cooldown never shrinks with level', () => {
+test('range grows within a form and cooldown never shrinks with level', () => {
   const levels = built();
   for (let i = 1; i < levels.length; i++) {
     const [a, b] = [levels[i - 1], levels[i]];
-    assert.ok(levelValue('ice', a, 'range') < levelValue('ice', b, 'range'), `range ${a}->${b}`);
+    // The Frost spray is short-range on purpose (owner's sketch), so range only grows within a form.
+    if (levelValue('ice', a, 'form') === levelValue('ice', b, 'form')) {
+      assert.ok(levelValue('ice', a, 'range') < levelValue('ice', b, 'range'), `range ${a}->${b}`);
+    }
     assert.ok(levelValue('ice', a, 'cooldown') <= levelValue('ice', b, 'cooldown'), `cooldown ${a}->${b}`);
   }
 });
