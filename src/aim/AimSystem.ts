@@ -34,10 +34,10 @@ import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilitySta
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
+import { levelValue, maxLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
 
-type RangeConfig = { minRange: number; range: number };
 
 /** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
 const PRESS_ABOVE = 0.5;
@@ -50,6 +50,10 @@ const READY_BUZZ_MIN_S = 1;
 export class AimSystem extends createSystem({}) {
   /** The ability being aimed. Only ice exists until Phase 5. */
   public element = 'ice';
+  /** Level of each spell (Phase 5). Starts at the top level: today's full spell. */
+  public levels = new Map<string, number>();
+  /** Range and minimum range of the aimed spell at its level, refreshed each frame. */
+  private rangeConfig = { minRange: 0, range: 0 };
 
   /** Cast start: the player's feet (head position dropped to the floor). */
   public origin!: Vector3;
@@ -140,7 +144,30 @@ export class AimSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => this.indicator.dispose());
   }
 
+  /** Current level of the aimed spell. */
+  get level(): number {
+    return this.levels.get(this.element) ?? maxLevel(this.element);
+  }
+
+  /** Change the aimed spell's level (clamped). Test control until levels are earned. */
+  setLevel(level: number): void {
+    const next = MathUtils.clamp(Math.round(level), 0, maxLevel(this.element));
+    if (next === this.level) return;
+    this.levels.set(this.element, next);
+    this.buzzLeft(0.5, 40);
+  }
+
   update(delta: number): void {
+    // Test control: left Y = level up, X = level down. Not while aiming, so the
+    // arrow always matches the level that will fire. (The left stick walks.)
+    const left = this.input.xr.gamepads.left;
+    if (left && !this.armed) {
+      if (left.getButtonDown(InputComponent.Y_Button)) this.setLevel(this.level + 1);
+      if (left.getButtonDown(InputComponent.X_Button)) this.setLevel(this.level - 1);
+    }
+    this.rangeConfig.range = levelValue(this.element, this.level, 'range');
+    this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
+
     this.camera.getWorldPosition(this.origin);
     this.origin.y = 0;
 
@@ -203,8 +230,7 @@ export class AimSystem extends createSystem({}) {
       this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
     }
 
-    const config = (settings as unknown as Record<string, RangeConfig>)[this.element];
-    resolveAim(this.origin, this.hasHit ? this.hit : null, config, this.aim);
+    resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
 
     // While held, remember what the arrow shows. Letting go fires exactly that,
@@ -235,6 +261,7 @@ export class AimSystem extends createSystem({}) {
     e.setValue(AimState, 'armed', this.armed);
     e.setValue(AimState, 'casts', this.casts);
     e.setValue(AimState, 'cooldown', this.cooldownLeft);
+    e.setValue(AimState, 'level', this.level);
     e.setValue(AimState, 'notReady', this.notReady);
     e.setValue(AimState, 'rejects', this.rejects);
     e.setValue(AimState, 'reveal', this.reveal);
@@ -246,9 +273,9 @@ export class AimSystem extends createSystem({}) {
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
   }
 
-  /** The live settings block of the aimed spell (read each time, so edits apply). */
-  private cooldownConfig(): { cooldown: number } {
-    return (settings as unknown as Record<string, { cooldown: number }>)[this.element];
+  /** The aimed spell's cooldown at its level (read each time, so edits apply). */
+  private cooldownSeconds(): number {
+    return Math.max(0, levelValue(this.element, this.level, 'cooldown'));
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
@@ -261,11 +288,11 @@ export class AimSystem extends createSystem({}) {
   private release(): void {
     if (this.shownLegal) {
       this.casts++;
-      const spawned = this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance);
+      const spawned = this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;
-      const cooldown = lingers + Math.max(0, this.cooldownConfig().cooldown);
+      const cooldown = lingers + this.cooldownSeconds();
       this.readyAt.set(this.element, this.now + cooldown);
       this.cooldownTotals.set(this.element, cooldown);
       this.cooldownTotal = cooldown;
@@ -280,6 +307,12 @@ export class AimSystem extends createSystem({}) {
   }
 
   /** Right-controller vibration, if the hardware has it. */
+  private buzzLeft(strength: number, ms: number): void {
+    const actuator = this.input.xr.gamepads.left?.gamepad?.hapticActuators?.[0] as
+      { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
+    actuator?.pulse?.(strength, ms).catch(() => {});
+  }
+
   private buzz(strength: number, ms: number): void {
     const actuator = this.input.xr.gamepads.right?.gamepad?.hapticActuators?.[0] as
       { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
