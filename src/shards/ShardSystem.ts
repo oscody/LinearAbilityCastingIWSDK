@@ -1,7 +1,10 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, createSystem, Mesh, Object3D,
-  Points, ShaderMaterial, Vector3,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, createSystem, InstancedBufferAttribute,
+  InstancedMesh, Mesh, MeshStandardMaterial, Object3D, Points, ShaderMaterial, Vector3,
 } from '@iwsdk/core';
+import { createIceMaterial } from '../materials/IceMaterial.js';
+import { upgradeIceMaterialV2 } from '../v2/IceCrystalsV2.js';
+import { V2_ENABLED } from '../v2/VfxVersion.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { createCrystalGeometry } from '../assets/ProceduralGeometry.js';
 import { DecalType } from '../effects/GroundDecals.js';
@@ -62,41 +65,27 @@ const SPRAY_SHADER_FRAGMENT = /* glsl */ `
 
 const MAX_SHARDS = 6;
 const MAX_SPIKES = 24;
+// A shard is a small copy of a glacier pillar (settings.ice: radius 0.41 m,
+// height 3.1 m), a bit stouter so it still reads at a distance.
+const PILLAR_RATIO = (settings.ice.radius / settings.ice.height) * 1.5;
 const SHARD_LENGTH = 0.5; // metres
-const SHARD_RADIUS = 0.07;
+const SHARD_RADIUS = SHARD_LENGTH * PILLAR_RATIO * 0.5;
+const SHARD_GLOW = 0.55; // the pillars' "just erupted" inner glow, held while flying
 const TRAIL_MAX = 2.4; // metres of streak behind a shard
 const SPIKES_PER_HIT = 6;
 const SPIKE_RISE = 0.12, SPIKE_STAND = 0.9, SPIKE_SINK = 0.45;
 const IMPACT_FROST_LIFE = 1.4, TRAIL_FROST_LIFE = 2.2, TRAIL_FROST_STEP = 0.7;
 const SPREAD = 0.16; // metres between the two shards of a pair
 
+// `mesh` is a transform only (never rendered); update() copies it into the
+// instanced mesh that draws every shard (or spike) with the pillar material.
 type Shard = {
-  mesh: Mesh; trail: Mesh; alive: boolean;
+  mesh: Object3D; trail: Mesh; alive: boolean;
   pos: Vector3; dir: Vector3; speed: number; range: number; travelled: number;
   shatter: boolean; frostTrail: boolean; nextFrost: number; size: number;
 };
-type Spike = { mesh: Mesh; alive: boolean; age: number; height: number };
+type Spike = { mesh: Object3D; alive: boolean; age: number; height: number };
 
-const ICE_VERTEX = /* glsl */ `
-  varying vec3 vNormalV;
-  varying vec3 vViewDir;
-  void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vNormalV = normalize(normalMatrix * normal);
-    vViewDir = normalize(-mv.xyz);
-    gl_Position = projectionMatrix * mv;
-  }`;
-// Cheap ice: deep body, bright fresnel rim, a little self-glow. No lights.
-const ICE_FRAGMENT = /* glsl */ `
-  uniform vec3 uDeep, uIce, uRim;
-  uniform float uGlow;
-  varying vec3 vNormalV;
-  varying vec3 vViewDir;
-  void main() {
-    float f = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewDir))), 2.2);
-    vec3 col = mix(uDeep, uIce, 0.35 + 0.65 * f) + uRim * f * 0.9;
-    gl_FragColor = vec4(col * (0.75 + uGlow), 1.0);
-  }`;
 const TRAIL_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
@@ -119,7 +108,11 @@ export class ShardSystem extends createSystem({}) {
   private cast?: CastSystem;
   private shardGeometry!: BufferGeometry;
   private spikeGeometry!: BufferGeometry;
-  private iceMaterial!: ShaderMaterial;
+  private iceMaterial!: MeshStandardMaterial;
+  private shardDraw!: InstancedMesh;
+  private spikeDraw!: InstancedMesh;
+  private shardBirth!: InstancedBufferAttribute;
+  private spikeBirth!: InstancedBufferAttribute;
   private trailMaterials: ShaderMaterial[] = [];
   // Spray particles: positions/velocities/ages in flat arrays, one Points draw.
   private sprayPoints!: Points;
@@ -147,32 +140,45 @@ export class ShardSystem extends createSystem({}) {
     this.root.name = 'Ice shards';
     const rootEntity = this.world.createTransformEntity(this.root);
 
+    // The glacier pillars' own recipe: the same crystal shape settings as
+    // IceAbility._buildGeometry() and the same material, with the same V2
+    // shader upgrade, so shards look like small pillars and share their program.
+    const shape = { sides: c.facets, taper: c.taper, roughness: c.roughness, bend: c.bend };
     // Crystal: base on y = 0, apex at y = 1. Shard: centred, apex pointing -Z.
-    this.shardGeometry = createCrystalGeometry({ seed: 3.1, sides: 6, taper: 0.08, roughness: 0.2, bend: 0 });
+    this.shardGeometry = createCrystalGeometry({ seed: 7.3, ...shape });
     this.shardGeometry.translate(0, -0.45, 0);
     this.shardGeometry.rotateX(-Math.PI / 2);
-    this.spikeGeometry = createCrystalGeometry({ seed: 9.4, sides: 5, taper: 0.1, roughness: 0.3, bend: 0.2 });
+    this.spikeGeometry = createCrystalGeometry({ seed: 29.0, ...shape });
 
-    this.iceMaterial = new ShaderMaterial({
-      uniforms: {
-        uDeep: { value: new Color(c.colorDeep) },
-        uIce: { value: new Color(c.colorIce) },
-        uRim: { value: new Color(c.colorRim) },
-        uGlow: { value: 0.35 },
-      },
-      vertexShader: ICE_VERTEX,
-      fragmentShader: ICE_FRAGMENT,
-    });
+    this.iceMaterial = createIceMaterial(this.cast!.ctx.environment) as MeshStandardMaterial;
+    if (V2_ENABLED) upgradeIceMaterialV2(this.iceMaterial);
+    const draw = (geometry: BufferGeometry, count: number, name: string) => {
+      const seeds = new InstancedBufferAttribute(new Float32Array(count), 1);
+      for (let i = 0; i < count; i++) seeds.array[i] = Math.random() * 10;
+      const births = new InstancedBufferAttribute(new Float32Array(count), 1);
+      geometry.setAttribute('aSeed', seeds);
+      geometry.setAttribute('aBirth', births);
+      const mesh = new InstancedMesh(geometry, this.iceMaterial, count);
+      mesh.name = name;
+      mesh.layers.set(LAYER.WORLD);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 2; // as the pillars
+      mesh.count = 0;
+      this.root.add(mesh);
+      return { mesh, births };
+    };
+    const shardDraw = draw(this.shardGeometry, MAX_SHARDS, 'Shard crystals');
+    this.shardDraw = shardDraw.mesh; this.shardBirth = shardDraw.births;
+    const spikeDraw = draw(this.spikeGeometry, MAX_SPIKES, 'Shard spikes');
+    this.spikeDraw = spikeDraw.mesh; this.spikeBirth = spikeDraw.births;
     // Unit cylinder along +Y from 0 to 1, turned to run along +Z (behind a shard).
     const trailGeometry = new CylinderGeometry(1, 1, 1, 6, 1, true);
     trailGeometry.translate(0, 0.5, 0);
     trailGeometry.rotateX(Math.PI / 2);
 
     for (let i = 0; i < MAX_SHARDS; i++) {
-      const mesh = new Mesh(this.shardGeometry, this.iceMaterial);
-      mesh.layers.set(LAYER.WORLD);
+      const mesh = new Object3D();
       mesh.visible = false;
-      mesh.frustumCulled = false;
       const trailMaterial = new ShaderMaterial({
         uniforms: { uColor: { value: new Color(c.colorRim) }, uOpacity: { value: 0.55 } },
         vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -184,17 +190,15 @@ export class ShardSystem extends createSystem({}) {
       trail.layers.set(LAYER.WORLD);
       trail.visible = false;
       trail.frustumCulled = false;
-      this.root.add(mesh, trail);
+      this.root.add(trail);
       this.shards.push({
         mesh, trail, alive: false, pos: new Vector3(), dir: new Vector3(), speed: 0, range: 0,
         travelled: 0, shatter: false, frostTrail: false, nextFrost: 0, size: 1,
       });
     }
     for (let i = 0; i < MAX_SPIKES; i++) {
-      const mesh = new Mesh(this.spikeGeometry, this.iceMaterial);
-      mesh.layers.set(LAYER.WORLD);
+      const mesh = new Object3D();
       mesh.visible = false;
-      this.root.add(mesh);
       this.spikes.push({ mesh, alive: false, age: 0, height: 0 });
     }
     // Frost spray (level 4): one Points object, every particle made now.
@@ -221,10 +225,12 @@ export class ShardSystem extends createSystem({}) {
 
     // Compile now so the first shot doesn't hitch (VR_BEST_PRACTICES: precompile).
     // (compile skips hidden objects, so show one of each for the call.)
-    const sample = [this.shards[0].mesh, this.shards[0].trail, this.spikes[0].mesh, this.sprayPoints];
+    const sample = [this.shards[0].trail, this.sprayPoints];
+    this.shardDraw.count = 1; this.spikeDraw.count = 1;
     for (const o of sample) o.visible = true;
     this.renderer.compile(this.scene, this.camera);
     for (const o of sample) o.visible = false;
+    this.shardDraw.count = 0; this.spikeDraw.count = 0;
 
     this.cleanupFuncs.push(() => {
       rootEntity.dispose();
@@ -326,6 +332,33 @@ export class ShardSystem extends createSystem({}) {
       if (grow <= 0) { spike.alive = false; spike.mesh.visible = false; continue; }
       spike.mesh.scale.y = spike.height * grow;
     }
+    this.syncDraws();
+  }
+
+  /** Copy the live shards and spikes into their instanced meshes (no allocation). */
+  private syncDraws(): void {
+    let n = 0;
+    for (const shard of this.shards) {
+      if (!shard.alive || !shard.mesh.visible) continue;
+      shard.mesh.updateMatrix();
+      this.shardDraw.setMatrixAt(n, shard.mesh.matrix);
+      this.shardBirth.array[n] = SHARD_GLOW;
+      n++;
+    }
+    this.shardDraw.count = n;
+    if (n > 0) { this.shardDraw.instanceMatrix.needsUpdate = true; this.shardBirth.needsUpdate = true; }
+    n = 0;
+    const fade = Math.max(0.01, settings.ice.birthFade);
+    for (const spike of this.spikes) {
+      if (!spike.alive) continue;
+      spike.mesh.updateMatrix();
+      this.spikeDraw.setMatrixAt(n, spike.mesh.matrix);
+      // As a pillar: lit from within as it erupts, fading over `birthFade`.
+      this.spikeBirth.array[n] = Math.max(0, 1 - spike.age / fade);
+      n++;
+    }
+    this.spikeDraw.count = n;
+    if (n > 0) { this.spikeDraw.instanceMatrix.needsUpdate = true; this.spikeBirth.needsUpdate = true; }
   }
 
   private updateSpray(dt: number): void {
@@ -452,8 +485,9 @@ export class ShardSystem extends createSystem({}) {
       spike.mesh.position.set(at.x + Math.sin(angle) * r, 0, at.z + Math.cos(angle) * r);
       // Lean away from the centre.
       spike.mesh.rotation.set(Math.cos(angle) * 0.45, Math.random() * Math.PI, -Math.sin(angle) * 0.45, 'YXZ');
-      const w = 0.14 + Math.random() * 0.1;
-      spike.height = 0.25 + Math.random() * 0.4;
+      // Small pillars: the glacier's slim proportions, a little stouter.
+      spike.height = 0.35 + Math.random() * 0.4;
+      const w = spike.height * PILLAR_RATIO * (0.9 + Math.random() * 0.3);
       spike.mesh.scale.set(w, 0.001, w);
       spike.age = 0;
       spike.alive = true;

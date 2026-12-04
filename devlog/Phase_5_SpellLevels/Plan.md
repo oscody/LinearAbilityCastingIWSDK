@@ -154,3 +154,26 @@ Owner: "go" on firing the shard **where the hand points**.
 - Checked: typecheck, 36 tests; on the Quest the spray mid-stream with the
   frost patches under it (`images/quest-level-04-frost-spray.jpg`), 90 FPS.
   First look: the puffs read as soft round blobs; owner to judge in the headset.
+
+### Step 4: shards are small pillars (2026-12-03)
+
+Owner: "for levels where i fire shard they should look like small replicas of
+the ice pillars".
+- The shards and their spikes now use the glacier pillars' own recipe: the
+  same crystal shape settings (`settings.ice` facets 7, taper, roughness,
+  bend; as `IceAbility._buildGeometry`) and the same material
+  (`createIceMaterial` plus `upgradeIceMaterialV2` under `?vfx=v2`), drawn as
+  two `InstancedMesh`es with the pillars' `aSeed` / `aBirth` inputs. The
+  cheap fresnel shader is gone. Proportions are the pillars' (radius/height
+  0.41/3.1) made 1.5x stouter so they read at a distance. A flying shard holds
+  the pillars' "just erupted" glow at 0.55; spikes flash and fade like
+  erupting pillars.
+- Seen on the Quest: the level-2 spikes are a little glacier field (faceted,
+  see-through, bent, same blue-green fractured ice as a level-5 pillar)
+  (`images/quest-level-02-mini-pillars.jpg`); a level-0 shard in flight
+  (`images/quest-level-00-mini-pillar-flying.jpg`; seen from behind it shows
+  its flat base).
+- Cost: the panel first read worst 77.7 / 56.6 ms on pillar casts after the
+  change (old code 12.9). Checked in the page over 4 casts (5, 5, 0, 5): no
+  new shader programs (52 before and after) and no frame over 25 ms; a repeat
+  of the panel test read 14.6 ms. So no hitch from the change (lesson 8.16).
