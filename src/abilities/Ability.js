@@ -1,5 +1,6 @@
 import { Group, Vector3, Color } from '@iwsdk/core';
 import { settings } from '../config/settings.js';
+import { levelOverrides, maxLevel } from '../config/levels.js';
 import { saturate, Easing } from '../utils/math.js';
 import { getColor } from '../utils/color.js';
 import { LAYER } from '../core/Layers.js';
@@ -81,9 +82,25 @@ export class Ability {
     this.createParticles();
   }
 
-  /** Live settings block for this element. */
+  /**
+   * Live settings for this element at this cast's level: the settings block
+   * itself at the top level, otherwise a merged copy refreshed by
+   * `refreshConfig()` (at spawn and every update), so live edits to the
+   * settings block still show on a standing field.
+   */
   get config() {
-    return settings[this.element];
+    return this._config ?? settings[this.element];
+  }
+
+  /** Re-merge the level overrides over the live settings block. No allocation. */
+  refreshConfig() {
+    const base = settings[this.element];
+    const over = levelOverrides(this.element, this.level ?? maxLevel(this.element));
+    if (!over) { this._config = base; return; }
+    const merged = (this._merged ??= {});
+    for (const key in base) merged[key] = base[key];
+    for (const key in over) merged[key] = over[key];
+    this._config = merged;
   }
 
   get isActive() {
@@ -158,6 +175,7 @@ export class Ability {
    * @param {number} distance          metres
    */
   spawn(origin, direction, distance) {
+    this.refreshConfig();
     this.origin.set(origin.x, 0, origin.z);
     this.direction.copy(direction).setY(0).normalize();
     this.side.crossVectors(this.direction, _up).normalize();
@@ -206,6 +224,7 @@ export class Ability {
 
   update(dt) {
     if (!this.isActive) return;
+    this.refreshConfig();
     this.age += dt;
 
     switch (this.phase) {

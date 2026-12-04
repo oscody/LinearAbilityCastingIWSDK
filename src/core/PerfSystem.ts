@@ -51,6 +51,7 @@ export class PerfSystem extends createSystem({}) {
   private aim?: AimSystem;
   private lastNotReady = 0;
   private shownSeconds = -1;
+  private shownLevel = -1;
 
   init(): void {
     this.samples = new Float32Array(WINDOW);
@@ -128,7 +129,8 @@ export class PerfSystem extends createSystem({}) {
       ctx.fillText(left > 0 ? String(Math.ceil(left)) : 'GO', 690, 161);
       ctx.fillStyle = '#d5e7ff';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(left > 0 ? 'ICE' : 'ICE READY', 690, 228);
+      ctx.fillText(`ICE L${aim?.level ?? 0}${left > 0 ? '' : ' READY'}`, 690, 228);
+      this.shownLevel = aim?.level ?? 0;
       this.shownSeconds = Math.ceil(left);
     }
     const cast = this.cast;
@@ -169,7 +171,7 @@ export class PerfSystem extends createSystem({}) {
         this.lastNotReady = aim.notReady;
         this.ring.update(delta, aim.cooldownLeft, aim.cooldownTotal, refused);
         // Keep the seconds text in step without waiting for the 2 Hz redraw.
-        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds) this.drawBadge();
+        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds || aim.level !== this.shownLevel) this.drawBadge();
       }
     }
     if (this.badgeTex) {

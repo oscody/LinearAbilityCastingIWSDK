@@ -70,9 +70,11 @@ export class AbilityManager {
    * @param {THREE.Vector3} origin     on the floor
    * @param {THREE.Vector3} direction  unit, flat
    * @param {number} distance          metres
+   * @param {string} [element]
+   * @param {number} [level]           spell level; omitted = the top level
    * @returns {import('./Ability.js').Ability|null}
    */
-  cast(origin, direction, distance, element = this.selected) {
+  cast(origin, direction, distance, element = this.selected, level) {
     if (!ABILITY_TYPES[element]) return null;
 
     // Retire the oldest cast rather than letting the scene grow without bound.
@@ -83,6 +85,7 @@ export class AbilityManager {
     }
 
     const ability = this.pools.get(element).acquire();
+    ability.level = level; // undefined = the top level (the plain settings block)
     ability.spawn(origin, direction, distance);
     this.active.push(ability);
     return ability;

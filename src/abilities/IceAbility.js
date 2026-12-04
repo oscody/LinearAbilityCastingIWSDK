@@ -56,7 +56,7 @@ const _tilt = new Quaternion();
  * **The rule that makes the editor work.** A spike record stores only what the
  * dice decided — a position *fraction* along the line, a signed lateral
  * *fraction*, and a handful of unitless jitters. Not one metre, radian or second
- * is captured at spawn time; all of them are resolved against `settings.ice`
+ * is captured at spawn time; all of them are resolved against `this.config` (`settings.ice` at the cast's level)
  * inside the update loop. Dragging `height` therefore re-grows a field that is
  * already standing, and it does so with the clock paused, which is when the
  * silhouette is actually worth tuning.
@@ -142,7 +142,7 @@ export class IceAbility extends Ability {
 
   /** One crystal shape. Variant index only perturbs the seed. */
   _buildGeometry(variant) {
-    const c = settings.ice;
+    const c = this.config;
     return createCrystalGeometry({
       seed: 7.3 + variant * 21.7,
       sides: c.facets,
@@ -161,7 +161,7 @@ export class IceAbility extends Ability {
    * vertex shader. That is what keeps them live sliders.
    */
   _syncGeometry() {
-    const c = settings.ice;
+    const c = this.config;
     const key = `${Math.round(c.facets)}|${c.taper.toFixed(3)}|${c.roughness.toFixed(3)}|${c.bend.toFixed(3)}`;
     if (key === this._shapeKey) return;
     this._shapeKey = key;
@@ -237,11 +237,11 @@ export class IceAbility extends Ability {
 
   /** The field stands for its lifetime, then the fade withdraws it. */
   get impactDuration() {
-    return Math.max(0.2, settings.ice.lifetime * settings.global.lifetime);
+    return Math.max(0.2, this.config.lifetime * settings.global.lifetime);
   }
 
   get fadeDuration() {
-    const c = settings.ice;
+    const c = this.config;
     return Math.max(0.2, c.shatterDelay + c.sinkTime);
   }
 
@@ -252,7 +252,7 @@ export class IceAbility extends Ability {
    * Used for the cooldown, which counts from when the ice has gone.
    */
   get visibleDuration() {
-    const c = settings.ice;
+    const c = this.config;
     const travel = this.length / Math.max(0.01, c.speed * settings.global.speed) + 0.04; // + the front's 0.08 s ease-in
     return travel + Math.max(this.impactDuration + this.fadeDuration, c.frostLife * 1.3);
   }
@@ -262,7 +262,7 @@ export class IceAbility extends Ability {
   /* ------------------------------------------------------------------ */
 
   onSpawn() {
-    const c = settings.ice;
+    const c = this.config;
 
     this.mistEmitter.reset();
     this.glitterEmitter.reset();
@@ -370,7 +370,7 @@ export class IceAbility extends Ability {
    * `limit` is how far down the line the front has got, 0..1.
    */
   _triggerUpTo(limit, includeImpact) {
-    const c = settings.ice;
+    const c = this.config;
     for (let i = 0; i < this._activeCount; i++) {
       const record = this.records[i];
       if (record.eruptTime >= 0) continue;
@@ -404,7 +404,7 @@ export class IceAbility extends Ability {
    * @param {number} retract 0..1 — the whole field withdrawing into the floor.
    */
   _updateSpikes(dt, retract) {
-    const c = settings.ice;
+    const c = this.config;
     const g = settings.global;
     const birthFade = Math.max(0.02, c.birthFade);
     const used = [0, 0, 0];
@@ -491,7 +491,7 @@ export class IceAbility extends Ability {
   /* ------------------------------------------------------------------ */
 
   _syncUniforms() {
-    const c = settings.ice;
+    const c = this.config;
     const g = settings.global;
 
     this._syncGeometry();
@@ -575,7 +575,7 @@ export class IceAbility extends Ability {
 
   /** Fog, glitter and rime shed continuously along the travelling front. */
   _frontFx(dt) {
-    const c = settings.ice;
+    const c = this.config;
     const g = settings.global;
     const time = frame.uTime.value;
     const halfWidth = this._halfWidth(this.u, c);
@@ -648,11 +648,11 @@ export class IceAbility extends Ability {
     this._updateSpikes(dt, 0);
     this._frontFx(dt);
 
-    this.ctx.shake.rumble(settings.ice.rumble * settings.global.cameraShake, dt);
+    this.ctx.shake.rumble(this.config.rumble * settings.global.cameraShake, dt);
   }
 
   onImpact() {
-    const c = settings.ice;
+    const c = this.config;
     const g = settings.global;
     const time = frame.uTime.value;
 
@@ -740,7 +740,7 @@ export class IceAbility extends Ability {
   }
 
   onFade(dt) {
-    const c = settings.ice;
+    const c = this.config;
     this._syncUniforms();
 
     let retract = 0;

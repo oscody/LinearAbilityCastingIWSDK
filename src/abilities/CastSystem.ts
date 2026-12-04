@@ -162,8 +162,8 @@ export class CastSystem extends createSystem({}) {
    * `AimController` emits in Phase 4, unchanged.
    */
   /** Returns the spawned ability (or null), so callers can read its timing. */
-  cast(origin: Vector3, direction: Vector3, distance: number): { visibleDuration?: number } | null {
-    const spawned = this.abilities.cast(origin, direction, distance);
+  cast(origin: Vector3, direction: Vector3, distance: number, level?: number): { visibleDuration?: number } | null {
+    const spawned = this.abilities.cast(origin, direction, distance, undefined, level);
     // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
     // and applied before the crystals' first render, so no extra compile.
     if (V2_ENABLED) {
