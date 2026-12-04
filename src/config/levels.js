@@ -9,7 +9,8 @@ import { settings } from './settings.js';
  *   Shard   0-3  one shard, shatter on hit, two shards, frost trail
  *   Frost   4    a spray from the hand that ices the floor
  *   Glacier 5-10 first pillar, a few, the wave, shockwave, (shards return), all
- * Rows that are `null` are not built yet and can't be selected.
+ * Rows that are `null` are not built yet and can't be selected. `form` and
+ * `shard` are level-only keys (not in `settings.ice`).
  *
  * Shape controls that rebuild geometry (facets, taper, roughness, bend) are
  * left alone on purpose: changing them per cast would rebuild the meshes. The
@@ -21,10 +22,16 @@ const NO_SHOCKWAVE = 0.01;
 
 export const LEVELS = {
   ice: [
-    null, // 0 Shard: one ice shard, like a bullet (not built yet)
-    null, // 1 Shard: shatters into small spikes on hit
-    null, // 2 Shard: two shards
-    null, // 3 Shard: + frost trail on the floor
+    // 0-3 Shard: fired from the hand where it points (src/shards/ShardSystem.ts).
+    // `cooldown` counts from when the shard and its frost have gone, as for ice.
+    // 0 Shard: one ice shard, like a bullet.
+    { form: 'shard', range: 8, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1 } },
+    // 1 Shard: shatters into small ice spikes where it hits the floor.
+    { form: 'shard', range: 8.5, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1 } },
+    // 2 Shard: two shards.
+    { form: 'shard', range: 9, cooldown: 0.4, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1 } },
+    // 3 Shard: + a frost trail on the floor under the path.
+    { form: 'shard', range: 9.5, cooldown: 0.5, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15 } },
     null, // 4 Frost: spray from the hand that ices the floor
     // 5 Glacier, evolution: one pillar bursts out of the frozen floor at the end.
     {
@@ -100,6 +107,13 @@ export function minLevel(element) {
   return first < 0 ? maxLevel(element) : first;
 }
 
+/** True if this level exists and is built (not a `null` row). */
+export function isBuilt(element, level) {
+  const rows = LEVELS[element];
+  if (!rows) return level === 0;
+  return level >= 0 && level < rows.length && rows[level] !== null;
+}
+
 /** The overrides for a level, or null at the top level / for unlevelled or unbuilt rows. */
 export function levelOverrides(element, level) {
   const rows = LEVELS[element];
@@ -110,5 +124,5 @@ export function levelOverrides(element, level) {
 /** One setting of a spell at a level, without building a merged object. */
 export function levelValue(element, level, key) {
   const over = levelOverrides(element, level);
-  return over && key in over ? over[key] : settings[element][key];
+  return over && key in over ? over[key] : settings[element]?.[key];
 }

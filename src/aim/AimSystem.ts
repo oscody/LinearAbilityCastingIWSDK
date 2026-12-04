@@ -30,11 +30,15 @@
  * ready. Stored as "ready at" times, the target-practice pattern. See
  * devlog/Phase_4_Aiming/Plan.md.
  */
-import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilityState } from '@iwsdk/core';
+import {
+  AdditiveBlending, createSystem, CylinderGeometry, Entity, InputComponent, MathUtils, Mesh, MeshBasicMaterial, Vector3,
+  VisibilityState,
+} from '@iwsdk/core';
+import { ShardSystem, type ShardOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
-import { levelValue, maxLevel, minLevel } from '../config/levels.js';
+import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
 
@@ -46,6 +50,7 @@ const RELEASE_BELOW = 0.25;
 const PAD_SETTLE_S = 0.25;
 /** Cooldowns at least this long buzz when they end; shorter ones would buzz after every cast. */
 const READY_BUZZ_MIN_S = 1;
+const FORWARD = new Vector3(0, 0, -1);
 
 export class AimSystem extends createSystem({}) {
   /** The ability being aimed. Only ice exists until Phase 5. */
@@ -105,6 +110,14 @@ export class AimSystem extends createSystem({}) {
   private shownDistance = 0;
   private shownLegal = false;
   private castSystem!: CastSystem;
+  /** Shard form (levels 0-3): fired from the hand along where it points. */
+  private shardSystem?: ShardSystem;
+  private handOrigin!: Vector3;
+  private handDir!: Vector3;
+  private shownHandOrigin!: Vector3;
+  private shownHandDir!: Vector3;
+  private aimLine!: Mesh;
+  private aimLineMaterial!: MeshBasicMaterial;
   private indicator!: AimIndicator;
   private rayOrigin!: Vector3;
   private rayDir!: Vector3;
@@ -120,6 +133,10 @@ export class AimSystem extends createSystem({}) {
     this.rayDir = new Vector3();
     this.shownOrigin = new Vector3();
     this.shownDirection = new Vector3(0, 0, 1);
+    this.handOrigin = new Vector3();
+    this.handDir = new Vector3(0, 0, -1);
+    this.shownHandOrigin = new Vector3();
+    this.shownHandDir = new Vector3(0, 0, -1);
 
     const entity = this.world.createTransformEntity();
     entity.object3D!.name = 'Aim state';
@@ -140,8 +157,28 @@ export class AimSystem extends createSystem({}) {
     this.indicator.setVisible(false);
 
     this.castSystem = this.world.getSystem(CastSystem)!;
+    this.shardSystem = this.world.getSystem(ShardSystem);
 
-    this.cleanupFuncs.push(() => this.indicator.dispose());
+    // Shard form's aim: a thin line from the hand, as long as the range.
+    const lineGeometry = new CylinderGeometry(0.004, 0.004, 1, 6, 1, true);
+    lineGeometry.translate(0, 0.5, 0);
+    lineGeometry.rotateX(-Math.PI / 2); // runs along -Z, the way a ray space points
+    this.aimLineMaterial = new MeshBasicMaterial({
+      color: 0xbfe8ff, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending,
+    });
+    this.aimLine = new Mesh(lineGeometry, this.aimLineMaterial);
+    this.aimLine.name = 'Shard aim line';
+    this.aimLine.frustumCulled = false;
+    root.object3D!.add(this.aimLine);
+    this.aimLine.visible = true;
+    this.renderer.compile(this.aimLine, this.camera, this.scene);
+    this.aimLine.visible = false;
+
+    this.cleanupFuncs.push(() => {
+      this.indicator.dispose();
+      lineGeometry.dispose();
+      this.aimLineMaterial.dispose();
+    });
   }
 
   /** Current level of the aimed spell. */
@@ -150,8 +187,17 @@ export class AimSystem extends createSystem({}) {
   }
 
   /** Change the aimed spell's level (clamped). Test control until levels are earned. */
+  /** The form of the aimed spell at its level ('shard', 'frost'; undefined = ground eruption). */
+  get form(): string | undefined {
+    return levelValue(this.element, this.level, 'form');
+  }
+
   setLevel(level: number): void {
-    const next = MathUtils.clamp(Math.round(level), minLevel(this.element), maxLevel(this.element));
+    let next = MathUtils.clamp(Math.round(level), minLevel(this.element), maxLevel(this.element));
+    // Skip levels that aren't built yet, in the direction of travel.
+    const dir = next >= this.level ? 1 : -1;
+    while (!isBuilt(this.element, next) && next > minLevel(this.element) && next < maxLevel(this.element)) next += dir;
+    if (!isBuilt(this.element, next)) return;
     if (next === this.level) return;
     this.levels.set(this.element, next);
     this.buzzLeft(0.5, 40);
@@ -222,13 +268,21 @@ export class AimSystem extends createSystem({}) {
       this.heldByScript = true;
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
       this.hasHit = true;
+      // A scripted shard comes from about where a right hand would be, aimed
+      // at chest height above the held point.
+      this.camera.getWorldPosition(this.handOrigin);
+      this.handOrigin.y -= 0.35;
+      this.handDir.set(this.debugHold.x, 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
     } else if (inXR) {
       const space = this.player.raySpaces.right;
       space.getWorldPosition(this.rayOrigin);
       // An XR ray space points down its local -Z; getWorldDirection gives +Z.
       space.getWorldDirection(this.rayDir).negate();
       this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
+      this.handOrigin.copy(this.rayOrigin);
+      this.handDir.copy(this.rayDir);
     }
+    const shardForm = this.form === 'shard';
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
@@ -241,6 +295,10 @@ export class AimSystem extends createSystem({}) {
       this.shownDirection.copy(this.direction);
       this.shownDistance = this.aim.distance;
       this.shownLegal = this.hasHit && this.aim.valid;
+      this.shownHandOrigin.copy(this.handOrigin);
+      this.shownHandDir.copy(this.handDir);
+      // A shard can go anywhere the hand points: always legal.
+      if (shardForm) this.shownLegal = true;
     }
     if (this.wasArmed && !this.armed) this.release();
     this.wasArmed = this.armed;
@@ -252,9 +310,17 @@ export class AimSystem extends createSystem({}) {
     const target = this.armed ? 1 : 0;
     this.reveal = MathUtils.clamp(this.reveal + MathUtils.clamp(target - this.reveal, -step, step), 0, 1);
     const visible = this.reveal > 0.001;
-    this.indicator.setVisible(visible);
-    if (visible) {
+    // Shard form shows a line from the hand instead of the floor arrow.
+    this.indicator.setVisible(visible && !shardForm);
+    if (visible && !shardForm) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
+    }
+    this.aimLine.visible = visible && shardForm;
+    if (this.aimLine.visible) {
+      this.aimLine.position.copy(this.handOrigin);
+      this.aimLine.quaternion.setFromUnitVectors(FORWARD, this.handDir);
+      this.aimLine.scale.set(1, 1, this.rangeConfig.range);
+      this.aimLineMaterial.opacity = 0.45 * this.reveal;
     }
 
     const e = this.stateEntity;
@@ -288,7 +354,10 @@ export class AimSystem extends createSystem({}) {
   private release(): void {
     if (this.shownLegal) {
       this.casts++;
-      const spawned = this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
+      const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
+      const spawned = shard && this.shardSystem
+        ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, this.rangeConfig.range, shard)
+        : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

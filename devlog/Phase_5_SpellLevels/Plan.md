@@ -107,3 +107,26 @@ Build order:
 
 - **Honest gap:** 8, 9 and 10 look alike. Level 9's own trick (shards) and
   10's "everything" need the Shard form; until then they differ only in size.
+
+### Step 2: Shard form 0-3 (2026-12-03, built, not yet seen)
+
+Owner: "go" on firing the shard **where the hand points**.
+- `src/shards/ShardSystem.ts` (registered before `AimSystem`): pooled
+  shards (a small crystal from `createCrystalGeometry`, a cheap fresnel ice
+  shader, no lights) with a fading streak behind them, flying in a straight
+  line until they cross the floor or reach the range. On the floor: a frost
+  patch and a small frost puff (the ice spell's decal and burst systems via
+  `CastSystem.ctx`); level 1+ also raises 6 small spikes that stand ~1 s and
+  sink. Level 3 lays frost under the path every 0.7 m (not when the shard is
+  over 2.5 m up). Everything made and compiled at start-up.
+- `levels.js` rows 0-3 carry `form: 'shard'` and a `shard` block (count,
+  speed, shatter, frostTrail, size); `isBuilt()` lets X/Y skip level 4 (not
+  built). Ranges 8 / 8.5 / 9 / 9.5 m; cooldowns 0.3-0.5 s after the shard and
+  its frost have gone (about 2 s in all).
+- `AimSystem`: in Shard form the floor arrow is replaced by a thin line from
+  the right hand, as long as the range; a shot is always legal; release fires
+  `ShardSystem.fire()` from the hand along the shown direction.
+- Checked: typecheck, 36 tests (new: the shard ladder adds one thing per
+  level). **Not seen yet**: the headset lost tracking again (dark room). A
+  test script that fires and freezes the shard mid-flight is ready
+  (scratchpad `questshard.mjs`).
