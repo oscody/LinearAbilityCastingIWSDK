@@ -81,7 +81,7 @@ export class AimSystem extends createSystem({}) {
    * set, the aim is held at this floor point and the trigger counts as held.
    * Set it from a CDP script via the system instance; null in normal play.
    */
-  public debugHold: { x: number; z: number } | null = null;
+  public debugHold: { x: number; z: number; y?: number } | null = null;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -269,10 +269,10 @@ export class AimSystem extends createSystem({}) {
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
       this.hasHit = true;
       // A scripted shard comes from about where a right hand would be, aimed
-      // at chest height above the held point.
+      // at `y` above the held point (default chest height; 0 = into the floor).
       this.camera.getWorldPosition(this.handOrigin);
       this.handOrigin.y -= 0.35;
-      this.handDir.set(this.debugHold.x, 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
+      this.handDir.set(this.debugHold.x, this.debugHold.y ?? 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
     } else if (inXR) {
       const space = this.player.raySpaces.right;
       space.getWorldPosition(this.rayOrigin);

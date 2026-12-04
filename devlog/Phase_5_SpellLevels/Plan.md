@@ -130,3 +130,12 @@ Owner: "go" on firing the shard **where the hand points**.
   level). **Not seen yet**: the headset lost tracking again (dark room). A
   test script that fires and freezes the shard mid-flight is ready
   (scratchpad `questshard.mjs`).
+- **Seen on the Quest** (fired by script, `ShardSystem`/`CastSystem` updates
+  frozen a moment later for the screenshot): level 0, the shard in flight, a
+  bright cyan crystal with its streak (`images/quest-level-00-shard-flying.jpg`);
+  level 3 fired into the floor, 12 spikes from the two shards on a frost
+  patch, with the frost trail leading back (`images/quest-level-03-shatter-frost-trail.jpg`).
+  90 FPS in both. `AimSystem.debugHold` takes an optional `y` (aim height)
+  so scripts can fire into the floor. The owner had already fired 14 casts on
+  this build in the headset.
+- Not yet seen: the hand aim line (8 mm wide; may need to be bolder).
