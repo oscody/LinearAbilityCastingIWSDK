@@ -232,3 +232,14 @@ same (just more pillars); level 9 needs its own trick.
 - Ties the ladder together: the level-0 shards return inside the big spell.
 - Reuses the pooled shards, so cost should be near zero; check on the Quest.
 - Level 10 stays the full spell.
+
+## To do later: level-up moments at 4 and 5 (2026-12-04)
+
+Owner: "save that as a todo as well". Why: at level 4 the spell turns from
+shards into the frost spray, and at level 5 into pillars, but nothing marks
+it; only the panel number changes.
+- On stepping up into a new form: an icy "whoosh" sound, a flash on the
+  cooldown ring (`CooldownRing`), the form's name on the panel for ~2 s
+  ("SHARD", "FROST", "GLACIER"), and a stronger buzz than a normal level step.
+- Matters most once levels are earned in play (open owner question).
+- Cost: a sound, a flash and some text; near zero.
