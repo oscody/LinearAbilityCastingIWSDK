@@ -34,7 +34,7 @@ import { createSystem, Entity, InputComponent, MathUtils, Vector3, VisibilitySta
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { settings } from '../config/settings.js';
-import { levelValue, maxLevel } from '../config/levels.js';
+import { levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
 
@@ -151,7 +151,7 @@ export class AimSystem extends createSystem({}) {
 
   /** Change the aimed spell's level (clamped). Test control until levels are earned. */
   setLevel(level: number): void {
-    const next = MathUtils.clamp(Math.round(level), 0, maxLevel(this.element));
+    const next = MathUtils.clamp(Math.round(level), minLevel(this.element), maxLevel(this.element));
     if (next === this.level) return;
     this.levels.set(this.element, next);
     this.buzzLeft(0.5, 40);

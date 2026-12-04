@@ -70,3 +70,40 @@ to change if they feel wrong:
   Quest keeps its session through casts, so looks are checked there.
 - Quest look check blocked: the headset lost tracking ("Finding position in
   room", room too dark), and the app waits in `World.create` until it is back.
+
+## v2 ladder chosen (owner, 2026-12-03)
+
+The owner reviewed two rounds of sketches (`concept/`, `concept/v2/`) and
+chose **v2**: Shard 0-3, Frost 4, Glacier 5-10, evolutions at 4 and 5. This
+replaces the 3-level draft above.
+
+Build order:
+1. **Glacier 5-10** from today's eruption, as level overrides (done below).
+2. **Shard form 0-3**: a new flying-shard effect.
+3. **Frost form 4**: the spray.
+4. **Extras:** level 9's pillars shattering into shards (reuses step 2),
+   evolution moments (sound, ring flash, form name), duel effects
+   (push/slow, pillars as walls) once there is a second player.
+
+### Step 1: Glacier 5-10 (2026-12-03)
+
+- `levels.js` is now 11 rows; 0-4 are `null` (not built) and can't be
+  selected (`minLevel`); X/Y move between 5 and 10. Tests updated (35 pass).
+- Level 5 = `spikeCount: 1` with `frontBias: 0.02`, so the one pillar stands
+  at the far end of the frost trail. Level 7's wave is the existing fracture
+  front slowed from 26 to 9 m/s. The shockwave ring is hidden
+  (`shockRadius: 0.01`) until level 8.
+- **Quest, scripted casts** (`images/quest-level-*.jpg`, aimed left of the
+  panels; 90 FPS except where noted):
+
+  | Level | Seen |
+  | --- | --- |
+  | 5 | one pillar at the end of a frozen trail |
+  | 6 | four pillars along the trail |
+  | 7 | caught mid-wave: the glowing front out ahead, first small pillars behind |
+  | 8 | a wide field of tall crystals on a frost sheet |
+  | 9 | denser; 84 FPS while level 8's field was still standing |
+  | 10 | today's spell; 78 FPS with level 9's field still standing (test skipped the cooldown, so two fields overlapped) |
+
+- **Honest gap:** 8, 9 and 10 look alike. Level 9's own trick (shards) and
+  10's "everything" need the Shard form; until then they differ only in size.
