@@ -221,3 +221,14 @@ floor. To matter it needs an effect:
 **Suggested order:** 1. slippery frost; 2. pillars as solid walls; 3. standing
 and jumping on them, after trying 2 in the headset and settling height and
 lifetime.
+
+## To do later: level 9, pillars shatter into flying shards (2026-12-04)
+
+Owner: "save that as todo for later". Why: levels 8, 9 and 10 look almost the
+same (just more pillars); level 9 needs its own trick.
+- Cast as now; just before the pillars sink, the **tallest** ones crack apart.
+- Small shards (the Shard form's mini pillars, `ShardSystem`) fly out of them
+  in all directions, land around the field and leave small frost patches.
+- Ties the ladder together: the level-0 shards return inside the big spell.
+- Reuses the pooled shards, so cost should be near zero; check on the Quest.
+- Level 10 stays the full spell.
