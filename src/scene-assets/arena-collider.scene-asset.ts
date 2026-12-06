@@ -10,14 +10,17 @@
  *   locomotor's capsule stops at them. The 4 gates stay open to the cliffs.
  */
 
-import { CylinderGeometry, Matrix4, Mesh } from '@iwsdk/core';
-import { COLLIDER_THICKNESS, FLOOR_SEGMENTS, GROUND_RADIUS } from '../arena/layout.js';
+import { CylinderGeometry, BoxGeometry, Matrix4, Mesh } from '@iwsdk/core';
+import { cliffBlockers } from '../arena/cliffs.js';
+import { arenaLayout, COLLIDER_THICKNESS, FLOOR_SEGMENTS, GROUND_RADIUS } from '../arena/layout.js';
 import { colliderMaterial } from '../arena/palette.js';
+import { pillarBlockers } from '../arena/pillars.js';
 import { platformGeometry } from '../arena/platform.js';
 import { freeze, mergeIndexed } from '../arena/util.js';
 
 export function buildArenaCollider(seed?: number): Mesh {
-  void seed; // pillar and cliff blockers come next
+  const layout = arenaLayout(seed);
+  const box = new BoxGeometry(1, 1, 1);
   const ground = new CylinderGeometry(GROUND_RADIUS, GROUND_RADIUS, COLLIDER_THICKNESS, FLOOR_SEGMENTS / 2);
   const identity = new Matrix4();
 
@@ -25,6 +28,8 @@ export function buildArenaCollider(seed?: number): Mesh {
     // Slab top flush with the floor at y = 0.
     { geometry: ground, matrix: new Matrix4().makeTranslation(0, -COLLIDER_THICKNESS / 2, 0) },
     { geometry: platformGeometry(), matrix: identity },
+    ...pillarBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
+    ...cliffBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
   ];
 
   const collider = new Mesh(mergeIndexed(parts), colliderMaterial);

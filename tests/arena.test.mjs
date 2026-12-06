@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
-import { FrontSide, Raycaster, Vector3 } from 'three';
+import { DoubleSide, FrontSide, Raycaster, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { validateSceneDocument } from '@iwsdk/scene-composition';
 
@@ -105,6 +105,8 @@ test('all radii come from layout.ts: builders repeat none of its numbers', () =>
   const files = [
     'src/arena/floor.ts',
     'src/arena/platform.ts',
+    'src/arena/pillars.ts',
+    'src/arena/cliffs.ts',
     'src/arena/palette.ts',
     'src/scene-assets/arena.scene-asset.ts',
     'src/scene-assets/arena-collider.scene-asset.ts',
@@ -178,6 +180,52 @@ test('the collider floor faces up: spawn on the platform, walk to the cliffs', (
   }
 });
 
+test('the collider walls the player in at the cliffs and blocks the pillars', () => {
+  const collider = buildArenaCollider();
+  collider.material.side = DoubleSide; // walls: any side counts for the capsule
+  const layout = arenaLayout();
+  const [cx, cz] = compassToXZ(layout.cliffs[0].angle, CLIFF.radius + CLIFF.thickness / 2);
+  assert.ok(dropOn(collider, cx, cz).point.y > 2, 'cliff slab stands above head height');
+  const p = layout.pillars[0];
+  assert.ok(dropOn(collider, p.x, p.z).point.y > 0.5, 'pillar blocker stands at the pillar');
+  // Sideways ray at waist height, from the centre out through a pillar-free arc
+  // and through a gate: both end on the cliff wall, nowhere beyond it.
+  for (const angle of [GATES[0].angle, layout.cliffs[7].angle]) {
+    const [dx, dz] = compassToXZ(angle, 1);
+    const ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(dx, 0, dz));
+    collider.updateMatrixWorld(true);
+    const hits = ray.intersectObject(collider);
+    assert.ok(hits.length > 0, `wall found at compass ${angle.toFixed(2)}`);
+    assert.ok(hits[0].distance < GROUND_RADIUS, `stopped inside the ground (${hits[0].distance.toFixed(1)} m)`);
+  }
+  const [gx, gz] = compassToXZ(GATES[0].angle, 1);
+  const gateHits = new Raycaster(new Vector3(0, 1, 0), new Vector3(gx, 0, gz)).intersectObject(collider);
+  assert.ok(gateHits[0].distance > PILLAR_RING.outer, 'nothing blocks a gate before the cliffs');
+});
+
+test('budget: at most 5 draw calls and 20k triangles, no shadows cast', (t) => {
+  const arena = buildArena();
+  let drawCalls = 0;
+  let triangles = 0;
+  const materials = new Set();
+  arena.traverse((o) => {
+    if (!o.isMesh) return;
+    assert.equal(o.isInstancedMesh, undefined);
+    assert.equal(o.castShadow, false);
+    assert.equal(o.matrixAutoUpdate, false, `${o.name} matrix is frozen`);
+    drawCalls += 1;
+    materials.add(o.material);
+    const g = o.geometry;
+    triangles += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+  });
+  const c = buildArenaCollider().geometry;
+  const colliderTris = c.index.count / 3;
+  t.diagnostic(`arena: ${drawCalls} draw calls, ${triangles} triangles, ${materials.size} materials`);
+  t.diagnostic(`collider (never drawn): ${colliderTris} triangles`);
+  assert.ok(drawCalls <= 5, `${drawCalls} draw calls`);
+  assert.ok(triangles <= 20000, `${triangles} triangles`);
+  assert.equal(drawCalls, materials.size, 'one mesh per material');
+});
 
 // ---------------------------------------------------------------------------
 // Scene JSON

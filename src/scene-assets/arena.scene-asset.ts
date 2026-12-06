@@ -1,6 +1,6 @@
 /**
  * The visible arena (Phase 7 graybox): fighting floor, centre platform, pillar
- * ring with gates, rubble, cliffs (floor and platform so far). Built from `src/arena/layout.ts` and merged
+ * ring with gates, rubble, cliffs. Built from `src/arena/layout.ts` and merged
  * by material, so it costs one draw call per material (3 in all).
  *
  * Deterministic: the editor and the runtime both evaluate this module and must
@@ -10,15 +10,20 @@
  */
 
 import { Group } from '@iwsdk/core';
+import { addCliffs } from '../arena/cliffs.js';
 import { addOuterGround, buildFloor } from '../arena/floor.js';
+import { arenaLayout } from '../arena/layout.js';
+import { addPillars } from '../arena/pillars.js';
 import { addPlatform } from '../arena/platform.js';
 import { Batch, freeze } from '../arena/util.js';
 
 export function buildArena(seed?: number): Group {
-  void seed; // the seeded parts (pillars, cliffs) come next
+  const layout = arenaLayout(seed);
   const batch = new Batch();
   addPlatform(batch);
+  addPillars(batch, layout);
   addOuterGround(batch);
+  addCliffs(batch, layout);
 
   const arena = batch.build('Arena');
   arena.add(buildFloor());
