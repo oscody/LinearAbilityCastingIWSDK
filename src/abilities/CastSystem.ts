@@ -37,6 +37,9 @@ import { groundHeightAt } from '../arena/layout.js';
  * let go of the trigger to fire). The Phase 3 automatic test spell at the
  * bottom of this file only runs with `?debug=cycle`.
  */
+/** Spells built and compiled at start (ice is upgraded on its first cast instead). */
+const WARMED = ['thunder', 'beam'];
+
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
   /** Exposed for telemetry (PerfSystem). */
@@ -53,7 +56,7 @@ export class CastSystem extends createSystem({}) {
   private direction!: Vector3;
 
   /** Thunder's pooled instance built at start, drawn once more when VR starts. */
-  private warmGroup: { visible: boolean } | null = null;
+  private warmGroups: Array<{ visible: boolean }> = [];
   /** Frames left of the VR warm-up (see `warmInXR`). */
   private xrWarmFrames = 0;
 
@@ -129,14 +132,16 @@ export class CastSystem extends createSystem({}) {
 
     this.abilities = new AbilityManager(this.ctx);
 
-    // Build thunder now and compile its shaders, so the first bolt can't hitch
-    // (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2 material is
-    // upgraded on its first cast, which would compile it a second time.
-    const warm = this.abilities.warm('thunder');
-    if (warm) {
+    // Build thunder and beam now and compile their shaders, so the first cast
+    // can't hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2
+    // material is upgraded on its first cast, which would compile it twice.
+    for (const element of WARMED) {
+      const warm = this.abilities.warm(element);
+      if (warm) this.warmGroups.push(warm);
+    }
+    if (this.warmGroups.length) {
       this.renderer.compile(vfxScene, this.camera, this.scene);
-      warm.visible = false;
-      this.warmGroup = warm;
+      for (const group of this.warmGroups) group.visible = false;
     }
     // Shaders compiled outside VR are not the ones VR uses (VR draws both eyes
     // at once, a different program), so warm up again once a session starts.
@@ -220,7 +225,7 @@ export class CastSystem extends createSystem({}) {
   private warmInXR(): void {
     this.xrWarmFrames--;
     if (this.xrWarmFrames === 2) {
-      if (this.warmGroup) this.warmGroup.visible = true;
+      for (const group of this.warmGroups) group.visible = true;
       // 3 m in front of the eyes, on the floor: in view, so they get drawn
       // (at the feet they were out of view, skipped and not compiled).
       this.camera.getWorldPosition(this.origin);
@@ -234,12 +239,13 @@ export class CastSystem extends createSystem({}) {
       this.decals.spawn(DecalType.SCORCH, this.origin, quiet);
       this.decals.spawn(DecalType.SHOCKWAVE, this.origin, quiet);
       this.bursts.spawn(BurstMode.STORM, this.origin, { radius: 0.2, endRadius: 0.2, life: 0.3, intensity: 0, opacity: 0 });
-    } else if (this.xrWarmFrames === 0 && this.warmGroup) {
-      // The warmed instance went back to the pool, so a cast in these first
-      // frames may be using it: hiding it then made that cast invisible.
-      const group = this.warmGroup;
-      const inUse = (this.abilities.active as Array<{ group?: unknown }>).some((a) => a.group === group);
-      if (!inUse) group.visible = false;
+    } else if (this.xrWarmFrames === 0) {
+      // The warmed instances went back to the pool, so a cast in these first
+      // frames may be using one: hiding it then made that cast invisible.
+      const active = this.abilities.active as Array<{ group?: unknown }>;
+      for (const group of this.warmGroups) {
+        if (!active.some((a) => a.group === group)) group.visible = false;
+      }
     }
   }
 

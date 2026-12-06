@@ -78,4 +78,23 @@ escape and been written up). Then report to the owner in simple terms.
 
 ## Log
 
-(empty)
+**B1 (Beam port): done 2026-12-06.** `BeamAbility.js` + `BeamMaterial.js`
+from the source (`three` → `@iwsdk/core`), plus port notes:
+- Fires from the real hand to the floor arrow's end (`setPose`, the same
+  route as thunder's Storm: `floorPose()`), landing `endHeight` (1 m) above
+  the floor there. `_axisPoint` is a plain lerp, as the shader draws it.
+- Soft fade off while there is no scene depth texture (the thunder bug), for
+  the beam passes and its 4 particle systems.
+- `forceSinglePass` on the six additive, double-sided passes.
+- Reads `this.config` (level-merged settings) everywhere, ready for levels.
+- Registered; built and compiled at start with thunder (`WARMED` in
+  `CastSystem`); `prepareWarm()` fades it out so the warm-up draws nothing.
+- Quest: visible and correct (`quest-beam-port.jpg`), no shader compiled
+  during casts (97 → 97 programs), no errors.
+- **Too slow:** idle 11.1 ms; 4 casts 10 m ahead, 2.2 s window each:
+  **28.6 and 29.5 ms mean, 214 and 210 frames over 25 ms**. Cast 1 ~21 ms,
+  later casts ~32 ms (the harness's hand is at the eyes, as for thunder, so
+  the beam's start fills the view).
+- Harness: `scripts/perf/spellperf.mjs <element> [hide] [casts] [level]
+  [dist]` (any spell; hide `m0`..`m5` meshes, particle names, decals,
+  bursts, flash, lights, shake).

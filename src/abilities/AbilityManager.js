@@ -1,5 +1,6 @@
 import { IceAbility } from './IceAbility.js';
 import { ThunderAbility } from './ThunderAbility.js';
+import { BeamAbility } from './BeamAbility.js';
 import { ELEMENTS } from '../config/settings.js';
 import { ObjectPool } from '../utils/ObjectPool.js';
 
@@ -12,7 +13,8 @@ import { ObjectPool } from '../utils/ObjectPool.js';
  */
 const ABILITY_TYPES = {
   ice: IceAbility,
-  thunder: ThunderAbility
+  thunder: ThunderAbility,
+  beam: BeamAbility
 };
 
 /** The spells that exist so far, in `ELEMENTS` order (the source's slot order). */
@@ -72,6 +74,7 @@ export class AbilityManager {
     if (!pool) return null;
     const ability = pool.acquire();
     pool.release(ability);
+    ability.prepareWarm?.(); // draw nothing visible while it compiles
     ability.group.visible = true;
     return ability.group;
   }
