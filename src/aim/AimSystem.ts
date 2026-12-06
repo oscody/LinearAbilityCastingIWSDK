@@ -36,9 +36,10 @@ import {
 } from '@iwsdk/core';
 import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
+import { ZoneIndicator } from '../effects/ZoneIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
-import { settings } from '../config/settings.js';
+import { CastShape, castShapeOf, settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
@@ -129,6 +130,8 @@ export class AimSystem extends createSystem({}) {
   private aimLine!: Mesh;
   private aimLineMaterial!: MeshBasicMaterial;
   private indicator!: AimIndicator;
+  /** The circle aim, for spells cast on an area (Snare, Glacier; Phase 9). */
+  private zone!: ZoneIndicator;
   private rayOrigin!: Vector3;
   private rayDir!: Vector3;
   private stateEntity!: Entity;
@@ -175,9 +178,14 @@ export class AimSystem extends createSystem({}) {
     const root = this.world.createTransformEntity();
     root.object3D!.name = 'Aim indicators';
     root.object3D!.add(this.indicator.object3D);
+    this.zone = new ZoneIndicator();
+    this.zone.setGround(groundHeightAt);
+    root.object3D!.add(this.zone.object3D);
     this.indicator.setVisible(true);
-    this.renderer.compile(this.indicator.object3D, this.camera, this.scene);
+    this.zone.setVisible(true);
+    this.renderer.compile(root.object3D!, this.camera, this.scene);
     this.indicator.setVisible(false);
+    this.zone.setVisible(false);
 
     this.castSystem = this.world.getSystem(CastSystem)!;
     this.shardSystem = this.world.getSystem(ShardSystem);
@@ -206,6 +214,7 @@ export class AimSystem extends createSystem({}) {
 
     this.cleanupFuncs.push(() => {
       this.indicator.dispose();
+      this.zone.dispose();
       lineGeometry.dispose();
       this.aimLineMaterial.dispose();
     });
@@ -372,10 +381,16 @@ export class AimSystem extends createSystem({}) {
     const target = this.armed ? 1 : 0;
     this.reveal = MathUtils.clamp(this.reveal + MathUtils.clamp(target - this.reveal, -step, step), 0, 1);
     const visible = this.reveal > 0.001;
-    // Shard form shows a line from the hand instead of the floor arrow.
-    this.indicator.setVisible(visible && !shardForm);
-    if (visible && !shardForm) {
+    // Shard form shows a line from the hand instead of the floor arrow; an
+    // area spell shows the circle (source's AimController: only one at a time).
+    const zoned = castShapeOf(this.element) === CastShape.ZONE;
+    this.indicator.setVisible(visible && !shardForm && !zoned);
+    this.zone.setVisible(visible && !shardForm && zoned);
+    if (visible && !shardForm && !zoned) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
+    } else if (visible && !shardForm && zoned) {
+      const radius = Math.max(0.05, Number(levelValue(this.element, this.level, 'zoneRadius') ?? 1));
+      this.zone.update(this.origin, this.aim.yaw, this.aim.distance, radius, this.rangeConfig.range, this.reveal, this.aim.valid);
     }
     this.aimLine.visible = visible && shardForm;
     if (this.xrWarmFrames > 0) {
@@ -383,6 +398,8 @@ export class AimSystem extends createSystem({}) {
       if (!visible) {
         this.indicator.setVisible(true);
         this.indicator.update(this.origin, 0, 0, 0, true);
+        this.zone.setVisible(true);
+        this.zone.update(this.origin, 0, 0, 1, 1, 0, true);
         this.aimLine.visible = true;
         this.aimLineMaterial.opacity = 0;
         this.aimLine.scale.set(1, 1, 0.001);

@@ -170,3 +170,17 @@ steps: 33-48; clear 2 m: 18.6; clear 4 m: 15.2; clear 4 + 20 steps: 14.1;
   changes for the owner:** the fire starts 3 m from your hand (the rock's
   first 3 m have no flame behind it; the launch flash covers it), it is a bit
   grainier (16 samples), and the smoke is fewer, denser puffs.
+
+**Z0 (circle aim): done 2026-12-06.** `ZoneIndicator` from the source
+(`three` → `@iwsdk/core`); `AimSystem` shows it instead of the arrow for
+spells whose `ELEMENT_META.cast` is `zone` (Snare, Glacier), sized by the
+spell's `zoneRadius` at its level, with the dashed reach ring round the
+caster. Same aim maths as the arrow (the source's design: an area spell works
+from the far end of the line), and the cast gets the hand pose through
+`floorPose()`, so each area spell can draw its streak from the hand.
+- Port changes: sits on the real ground (`setGround(groundHeightAt)`: the
+  arena floor at the target, the platform under the caster) instead of a
+  fixed 3.5 cm; both quads drawn once (`forceSinglePass`); compiled at start
+  and drawn in the VR warm-up with the arrow.
+- Quest (aim switched to snare by script, held 10 m ahead): the circle shows
+  on the floor, the arrow doesn't, 90 FPS (`quest-zone-aim.jpg`).
