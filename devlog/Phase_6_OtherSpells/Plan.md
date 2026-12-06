@@ -271,3 +271,38 @@ Every spell gets a concept folder like ice's: see `concept/README.md` for the
 routine (port → speed loop → sketches approved → levels) and the first-draft
 ladders for Beam, Meteor, Snare and Glacier. Thunder's sketches:
 `concept/thunder/overview.png`.
+
+## Step 4: Thunder v2 ladder, Spark → Arc → Storm (owner said yes, 2026-12-06)
+
+Build the approved concept (`concept/thunder/v2/`) as a loop: one piece per
+pass, each pass = build → `tsc` + tests (`check.sh`) → Quest check (look +
+frame time) → commit → log here.
+
+**How it fits the code (no new spell class):** the lightning shader draws a bolt
+between any two points, so every v2 form is the same bolt pointed differently.
+- `ThunderAbility` learns a *hand pose* (the real hand and a 3D target) passed
+  through `AbilityManager.cast(..., pose)`. `_axisPoint` becomes a plain lerp
+  between hand and target (matches the shader exactly).
+- **Extra bolts**: 3 more bolt slots per thunder instance (own glow + core
+  materials, same shader so no new compiles). Used by fork, chain hops and sky
+  strikes; each slot lives ~0.3 s. Up to 6 extra draw calls, only while in use.
+- Level-only keys (like ice's `form`): `form: 'spark' | 'arc'`, `fork`,
+  `chain`. New real setting: `skyStrikes` (full = 5, so level 10 stays exactly
+  `settings.thunder`).
+- Spark and Arc aim with the hand line (like ice's shard), Storm with the floor
+  arrow. Arc is the first **held** spell: the cast starts on press, follows the
+  hand while held (max 2 s), ends on release; cooldown counts from release.
+
+| Pass | Piece | Done when |
+| --- | --- | --- |
+| A | hand pose + Spark 0-1 (bolt from the real hand to where it points) | spark visible from the hand on the Quest, ≤ 12 ms |
+| B | extra bolt slots + Fork (2) + Chain (3) | two spots / hops visible, no new shader compiles |
+| C | Arc 4: live wire held from the hand, burns follow the sweep | holds, follows, lets go, no stuck bolt |
+| D | Storm 5-6: today's bolt, re-laddered | matches the sketch |
+| E | Sky strike 7, thunderclap 8 | bolt from the sky at the end point, ring at 8 |
+| F | Rolling storm 9-10 | strikes roll down the line; level 10 ≤ 13.9 ms mean, ≤ 2 frames over 25 ms per cast |
+| G | Full Quest sweep 0-10 + bug hunt (spam casts, switch spells mid-cast, hold arc into cooldown) | every level checked, numbers logged |
+
+**Escape:** if a piece can't reach its goal after 3 passes, log why, leave it
+out (row stays like v1) and tell the owner, rather than looping forever.
+Clouds overhead are optional: only if level 10 has time left in the budget.
