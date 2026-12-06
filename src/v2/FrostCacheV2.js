@@ -64,6 +64,34 @@ export class FrostCacheV2 extends DecalSystemV2 {
     this.bakeCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.savedViewport = new Vector4();
     this.savedScissor = new Vector4();
+    /**
+     * Phase 9: baked targets of dead decals, by size, for the next bake to
+     * reuse. Before, a target stayed on its pooled decal: with more than ~128
+     * frost patches alive (Glacier lays ~120 a cast) the 64 MB budget filled
+     * with targets parked on dead decals, and every new patch fell back to the
+     * live procedural shader (615 of 1,280 on one page), slower as the page aged.
+     */
+    this.freeTargets = new Map([[256, []], [512, []]]);
+  }
+
+  /** Phase 9: hook the frost pool's release so a dead decal's target is freed. */
+  _poolFor(type) {
+    const pool = super._poolFor(type);
+    if (type === DecalType.FROST && !pool.frostReleaseHooked) {
+      const release = pool.release.bind(pool);
+      pool.release = (decal) => { this._onRelease(decal); release(decal); };
+      pool.frostReleaseHooked = true;
+    }
+    return pool;
+  }
+
+  _onRelease(decal) {
+    if (decal.type !== DecalType.FROST || !decal.cacheTarget) return;
+    this.freeTargets.get(decal.cacheTarget.width)?.push(decal.cacheTarget);
+    decal.cacheTarget = null;
+    decal.cacheValid = false;
+    decal.material.uniforms.uFrostCached.value = 0;
+    decal.material.uniforms.uFrostField.value = null;
   }
 
   setFrostCache(enabled) {
@@ -125,13 +153,22 @@ export class FrostCacheV2 extends DecalSystemV2 {
 
   _bake(decal) {
     const size = decal.radius > 5 ? 512 : 256;
-    const oldBytes = decal.cacheTarget ? decal.cacheTarget.width ** 2 * 8 : 0;
-    const bytes = size * size * 8;
-    if (this.cacheBytes - oldBytes + bytes > MAX_BYTES) {
-      this.cacheFallbacks++;
-      return; // Preserve the procedural effect when the cache budget is full.
+    if (!decal.cacheTarget || decal.cacheTarget.width !== size) {
+      // Phase 9: a free target of the right size first (already in the budget).
+      const free = this.freeTargets.get(size)?.pop();
+      if (free) {
+        if (decal.cacheTarget) this.freeTargets.get(decal.cacheTarget.width)?.push(decal.cacheTarget);
+        decal.cacheTarget = free;
+        decal.material.uniforms.uFrostField.value = free.texture;
+      }
     }
     if (!decal.cacheTarget || decal.cacheTarget.width !== size) {
+      const oldBytes = decal.cacheTarget ? decal.cacheTarget.width ** 2 * 8 : 0;
+      const bytes = size * size * 8;
+      if (this.cacheBytes - oldBytes + bytes > MAX_BYTES) {
+        this.cacheFallbacks++;
+        return; // Preserve the procedural effect when the cache budget is full.
+      }
       decal.cacheTarget?.dispose();
       decal.cacheTarget = new WebGLRenderTarget(size, size, {
         type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter,
@@ -166,6 +203,7 @@ export class FrostCacheV2 extends DecalSystemV2 {
   dispose() {
     this.clear();
     for (const pool of this.pools.values()) for (const decal of pool.free) decal.cacheTarget?.dispose();
+    for (const list of this.freeTargets.values()) for (const target of list) target.dispose();
     this.cacheBytes = 0;
     this.bakeMaterial?.dispose();
     this.bakeQuad.geometry.dispose();

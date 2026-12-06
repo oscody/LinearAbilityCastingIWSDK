@@ -1615,14 +1615,17 @@ export const settings = {
     colorVeilCrest: '#ffffff',
 
     /* --- what the ground does --- */
-    trailFrostRate: 2.2, // rime patches laid per metre of front travel
+    trailFrostRate: 0.9, // PORT NOTE (Phase 9): source 2.2 (each patch bakes a frost texture; Quest cost)
+    frostCollarChance: 0.15, // PORT NOTE (Phase 9): share of ring blades with a rime collar, source 0.5 (Quest cost)
+    // rime patches laid per metre of front travel
     trailFrostRadius: 1.0, // radius of one, metres
     frostSpread: 1.5, // the rime sheet under the crown, × zoneRadius
     frostLife: 7.5, // seconds a rime patch lingers
     frostIntensity: 0.85,
     frostCrystals: 1.5, // grain of the packed snow
     frostCollar: 2.6, // rime around the foot of a blade, × its own radius
-    rimeRate: 3.0, // rime patches creeping around the boundary, per second
+    rimeRate: 1.2, // PORT NOTE (Phase 9): source 3.0 (Quest cost)
+    // rime patches creeping around the boundary, per second
     rimeRadius: 1.0, // radius of one, metres
     colorFrost: '#f0f9ff', // the lit face of the snow
     colorFrostEdge: '#79b6dd', // what it goes in its own shadow
@@ -1640,11 +1643,12 @@ export const settings = {
      * upward, and a slow fall inside the ring is what says the air over it is
      * freezing rather than burning.
      */
-    mistRate: 240, // cold air pouring off the rim, particles/second
-    mistSize: 1.1,
+    mistRate: 70, // cold air pouring off the rim, particles/second. PORT NOTE (Phase 9): source 240 at opacity 0.055; fewer, smaller, more opaque puffs (Quest cost)
+    mistClear: 3.0, // PORT NOTE (Phase 9): no fog along the front this close to the caster, metres (Quest cost)
+    mistSize: 0.6, // PORT NOTE (Phase 9): source 1.1 (each puff grew ~4 m; Quest cost)
     mistSpeed: 1.6,
     mistLifetime: 3.0,
-    mistOpacity: 0.055,
+    mistOpacity: 0.24, // PORT NOTE (Phase 9): source 0.055, raised with fewer, smaller puffs
     mistRise: -0.12, // negative: cold air is heavy, it falls and spreads
     mistTurbulence: 0.4,
     colorMistA: '#f2feff',
@@ -1700,7 +1704,7 @@ export const settings = {
     burstSize: 4.0, // the vapour shell thrown off at the bloom, metres
     burstIntensity: 1.1,
     burstShards: 120, // extra chips at the bloom
-    burstMist: 70,
+    burstMist: 35, // PORT NOTE (Phase 9): source 70 (see mistRate)
     burstGlitter: 140,
     vapourRate: 1.6, // vapour shells shed off the wall while it stands, /s
     vapourSize: 1.4, // radius of one, metres

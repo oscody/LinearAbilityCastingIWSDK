@@ -289,6 +289,7 @@ export class GlacierAbility extends Ability {
       shape: ParticleShape.SMOKE,
       additive: false,
       curl: true,
+      cheapSmoke: true, // PORT NOTE: one noise octave on the Quest (Phase 9 G2, as the others)
       softFade: 1.2
     });
     this.mist.uniforms.uDrag.value = 2.1;
@@ -922,7 +923,10 @@ export class GlacierAbility extends Ability {
 
     /* --- fog boiling off the freezing floor --- */
     const mistCount = Math.round(this.mistEmitter.tick(dt, c.mistRate * 0.5) * g.particleCount);
-    if (mistCount > 0) {
+    // PORT NOTE (Phase 9 G2): no fog within `mistClear` of the caster: puffs at
+    // your feet grow ~4 m round your head (VR_BEST_PRACTICES 1.18).
+    const clearOfCaster = this.front >= (c.mistClear ?? 0);
+    if (mistCount > 0 && clearOfCaster) {
       _emit.position = _pos.copy(this.position).setY(0.12);
       _emit.radius = 0.5;
       _emit.direction = _dir.set(0, 1, 0);
@@ -1022,7 +1026,10 @@ export class GlacierAbility extends Ability {
 
     // A collar of rime around the foot of a ring blade, so the wall is seated on
     // the ground rather than stuck through it.
-    if (record.role === Role.RING && Math.random() < 0.5) {
+    // PORT NOTE (Phase 9 G2): how many blades get one is a setting (source
+    // 0.5). Each frost patch bakes its own render target; ~120 a cast filled
+    // the 64 MB frost cache and the rest fell back to the live shader.
+    if (record.role === Role.RING && Math.random() < (c.frostCollarChance ?? 0.5)) {
       this._spikePosition(record, c, _pos);
       this.ctx.decals.spawn(DecalType.FROST, _pos, {
         radius: radius * c.frostCollar * randRange(0.7, 1.3),

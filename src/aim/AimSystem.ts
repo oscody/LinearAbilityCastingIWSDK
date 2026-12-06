@@ -93,6 +93,8 @@ export class AimSystem extends createSystem({}) {
    * Set it from a CDP script via the system instance; null in normal play.
    */
   public debugHold: { x: number; z: number; y?: number; fwd?: number } | null = null;
+  /** Test only: ignore the real controllers (a resting controller can hold its trigger down). */
+  public debugIgnorePad = false;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -277,7 +279,7 @@ export class AimSystem extends createSystem({}) {
     // Trigger with hysteresis: start aiming past halfway, let go below a
     // quarter, so a finger resting near the click point can't flicker
     // "release" and fire. A lost controller cancels instead of firing.
-    const pad = inXR ? this.input.xr.gamepads.right : undefined;
+    const pad = inXR && !this.debugIgnorePad ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
     this.now += delta;
     this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);

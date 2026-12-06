@@ -218,3 +218,31 @@ the source, aimed with the circle (Z0):
   (`quest-glacier-port.jpg`), no errors, 0 shaders compiled during casts.
 - **Too slow:** 3 casts at 10 m, 4.5 s windows: **42.5 / 42.3 ms, ~95
   frames over 25 per cast**.
+
+**G2 (Glacier speed): done 2026-12-06. One cast 13.9 / 13.7 ms (was ~42).**
+Part hunt (3 casts at 10 m): hiding the mist took it to 14.7 ms, the floor
+marks to 17.6; both together 11.9 (idle 11.1). Crystals, field, curtain and
+small particles cost little.
+- **Mist:** cheap smoke (one octave), none within 3 m of the caster along the
+  front, and smaller, fewer, more opaque puffs (`mistSize` 1.1 → 0.6,
+  `mistRate` 240 → 70, `mistOpacity` 0.055 → 0.24, `burstMist` 70 → 35).
+  Halving the count alone did nothing; the size was the cost.
+- **Frost marks (bug, all frost users):** each frost patch bakes a texture
+  into a 64 MB cache, but the texture stayed parked on the dead, pooled
+  decal. Glacier lays ~120 patches a cast, so the cache filled within a few
+  casts and new patches fell back to the slow live shader (615 of 1,280 on
+  one page), worse the longer the page ran. `FrostCacheV2` now frees a dead
+  decal's texture for the next bake: 0 fallbacks, 30 MB in use. Test added.
+- **Fewer patches:** `trailFrostRate` 2.2 → 0.9, rime collars on 15% of the
+  ring blades (new `frostCollarChance`, source 0.5), `rimeRate` 3 → 1.2.
+- FROST decals added to the VR warm-up (also used by ice).
+- **Harness:** the resting right controller held its trigger and fired extra
+  casts ("4 of 3 casts fired"). New test-only `AimSystem.debugIgnorePad`,
+  on during perf runs. `.name` hides now hide the material too (the spell
+  sets the object's visibility every frame). `scripts/perf/config-trial.js`
+  tries settings live on the Quest without a reload.
+- Runs, 3 casts 11 s apart: 14.0 (0 over 25), 13.9 (0), 13.7 (1). Spot
+  checks after the decal change: beam 12.1, meteor 11.9, snare 11.2.
+- **Look changes for the owner:** less, smaller cold mist, none at your feet;
+  fewer frost patches along the path and round the blades. Crown unchanged
+  (`quest-glacier-after-speed.jpg`).

@@ -23,6 +23,7 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
   const a = sys('AimSystem'), cast = sys('CastSystem');
   if (cast.__update) { cast.update = cast.__update; delete cast.__update; }
   a.debugHold = null;
+  a.debugIgnorePad = true; // a resting controller can hold its trigger down
   const hide = ${JSON.stringify(hide)};
   try { if (!r.xr.isPresenting) await w.launchXR(); } catch (e) { globalThis.__tp = 'XR error ' + e; return; }
   for (let i = 0; i < 30 && r.xr.getSession()?.visibilityState !== 'visible'; i++) await new Promise(q => setTimeout(q, 300));
@@ -36,10 +37,11 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
   const ctx0 = { fissures: cast.ctx.fissures, decals: cast.ctx.decals, bursts: cast.ctx.bursts, flash: cast.ctx.flash, lights: cast.ctx.lights, shake: cast.ctx.shake };
   const pms = [...cast.particles.systems.entries()].filter(([k]) => k.startsWith(EL + '.'));
   const props = hide.filter(h => h.startsWith('.')).map(h => h.slice(1));
-  const restore = () => { each(x => { (x.meshes ?? []).forEach(m => m.visible = true); for (const k of props) if (x[k]) x[k].visible = true; }); for (const [, ps] of pms) ps.mesh.visible = true; Object.assign(cast.ctx, ctx0); };
+  const restore = () => { each(x => { (x.meshes ?? []).forEach(m => m.visible = true); for (const k of props) if (x[k]) { x[k].visible = true; if (x[k].material) x[k].material.visible = true; } }); for (const [, ps] of pms) ps.mesh.visible = true; Object.assign(cast.ctx, ctx0); };
   restore();
   for (const h of hide) {
-    if (h.startsWith('.')) each(x => { if (x[h.slice(1)]) x[h.slice(1)].visible = false; });
+    // The spell may set the object's visibility every frame; its material's it leaves alone.
+    if (h.startsWith('.')) each(x => { const o = x[h.slice(1)]; if (o) { o.visible = false; if (o.material) o.material.visible = false; } });
     if (/^m\\d$/.test(h)) each(x => { const m = x.meshes?.[+h.slice(1)]; if (m) m.visible = false; });
     for (const [k, ps] of pms) if (k === EL + '.' + h) ps.mesh.visible = false;
   }
@@ -65,10 +67,11 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
     const d = w.camera.getWorldDirection(w.camera.position.clone()); d.y = 0; d.normalize();
     a.debugHold = { x: c.x + d.x * ${DIST}, y: 0, z: c.z + d.z * ${DIST}, fwd: ${FWD} };
     await new Promise(q => setTimeout(q, 300)); a.debugHold = null; dts = [];
-    await new Promise(q => setTimeout(q, ${WIN})); out.push(stats('cast' + (k + 1)));
+    await new Promise(q => setTimeout(q, ${WIN})); out.push(Object.assign(stats('cast' + (k + 1)), { fired: a.casts - casts0, active: cast.abilities.active.length }));
     await new Promise(q => setTimeout(q, ${GAP})); dts = [];
   }
   restore();
+  a.debugIgnorePad = false;
   // A stub or a bug that throws kills the game loop: frames still draw but
   // nothing updates, which looks like a free cast. Refuse to report that.
   if (a.casts - casts0 !== ${casts} || a.now === now0) { globalThis.__tp = 'FAILED: ' + (a.casts - casts0) + ' of ${casts} casts fired, aim clock ' + (a.now > now0 ? 'running' : 'STOPPED (game loop dead, reload)'); return; }
