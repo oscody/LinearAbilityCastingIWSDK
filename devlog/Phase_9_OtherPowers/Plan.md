@@ -263,3 +263,25 @@ evolution at 4-5; level 10 is the ported spell.
 - Not approved yet: the owner asked the loop not to stop, so Loop 2 builds
   these ladders as drawn. Anything the owner changes later is a settings edit
   in `levels.js` (or new code for the held lance and the chunks).
+
+**L-B (Beam levels): done 2026-12-06.** `LEVELS.beam` (11 rows) as sketched:
+Ray 0-3 (flash, charge orb, hot spot, coils), Lance 4 (held), Nova 5-10
+(column, discs, burn line + steam, molten, dust and shock rings, full).
+- New in `BeamAbility`: `coils`/`rings`/`orbSize` 0 hide those parts;
+  zero-size floor marks are skipped; `burstSmoke` (level-only); the held
+  **Lance** (`form: 'lance'`: `steer`, `letGo`, `holding`, burns dragged
+  under the moving end, up to `lifetime` 2.5 s); `visibleDuration`, so the
+  cooldown starts when the beam has gone (owner rule: never two of your own
+  spells up at once). Level 10 now cools 3.6 s from the cast (2.0 on screen
+  + the source's 1.6), not 1.6.
+- `AimSystem`: `lance` is a held form like thunder's `arc` (`isHeldForm`).
+- Tests: every key real, top = `settings.beam`, one new part per level,
+  width/range/cooldown grow.
+- Quest, 2 casts per level, at each level's range: **11.1 ms (L0) ... 12.1
+  ms (L10), 0 frames over 25, 0 shaders compiled.** Pictures:
+  `quest-beam-L0.jpg` (thin ray), `-L4-lance.jpg` (held, swept right),
+  `-L7.jpg` (column, discs, coils).
+- **Bug hunt:** changing level (left X/Y) while holding a lance or thunder's
+  arc made the release fire a second cast on top of the held one (the
+  release checked the new level's form). Fixed: what is held decides. Spam at
+  L0/L5/L10: never more than one beam on screen.

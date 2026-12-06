@@ -132,6 +132,8 @@ export class BeamAbility extends Ability {
       // has to move and scale it as the charge builds.
       if (pass === BeamPass.ORB) this.orbMesh = mesh;
       else mesh.matrixAutoUpdate = false;
+      if (pass === BeamPass.COIL) this.coilMesh = mesh;
+      if (pass === BeamPass.RING) this.ringMesh = mesh;
       this.group.add(mesh);
       this.materials.push(material);
       this.meshes.push(mesh);
@@ -141,6 +143,17 @@ export class BeamAbility extends Ability {
     this._posed = false;
     this._poseHand = new Vector3();
     this._poseTarget = new Vector3();
+    /**
+     * PORT NOTE (Phase 9 levels): the held Lance (level 4, `form: 'lance'`),
+     * like Thunder's live wire: the beam stays on while the trigger is held
+     * and follows the hand. `_releasedAt` is seconds into the burn when the
+     * hand let go (null = still holding). `castSerial` tells the aim system
+     * whether this instance is still the cast it started.
+     */
+    this._held = false;
+    this._releasedAt = null;
+    this.castSerial = 0;
+    this._lastBurn = new Vector3();
 
     /** Re-rolled per cast so no two beams draw the same column. */
     this._seed = 0;
@@ -255,7 +268,44 @@ export class BeamAbility extends Ability {
 
   /** The beam burns where it landed, then collapses. */
   get impactDuration() {
-    return Math.max(0.05, this.config.lifetime * settings.global.lifetime);
+    const hold = Math.max(0.05, this.config.lifetime * settings.global.lifetime);
+    // A held lance burns until the hand lets go, up to `lifetime`.
+    return this._held && this._releasedAt !== null ? Math.max(0.05, Math.min(hold, this._releasedAt)) : hold;
+  }
+
+  /**
+   * PORT NOTE (Phase 9 levels): seconds the beam stays on screen, so the aim
+   * system starts the cooldown when it has gone (one player never has two of
+   * their own spells up at once; ice does the same). A held lance reports 0:
+   * its cooldown starts when the hand lets go.
+   */
+  get visibleDuration() {
+    if (this._held) return 0;
+    const c = this.config;
+    const travel = this.length / Math.max(1, c.speed * settings.global.speed);
+    return Math.max(0, c.charge) + travel + this.impactDuration + this.fadeDuration;
+  }
+
+  /** PORT NOTE (Phase 9 levels): move a held lance to follow the hand. */
+  steer(pose, origin, direction, distance) {
+    if (!this._held || this._releasedAt !== null) return;
+    this.setPose(pose);
+    this.origin.set(origin.x, 0, origin.z);
+    this.direction.copy(direction).setY(0).normalize();
+    this.side.crossVectors(this.direction, _up).normalize();
+    this.length = Math.max(0.1, distance);
+    if (this.phase !== AbilityPhase.TRAVEL) { this.front = this.length; this.u = 1; }
+  }
+
+  /** The hand let go of a held lance: it collapses now. */
+  letGo() {
+    if (!this._held || this._releasedAt !== null) return;
+    this._releasedAt = this.phase === AbilityPhase.TRAVEL ? 0 : this.impactTime;
+  }
+
+  /** True while a held lance still follows the hand. */
+  get holding() {
+    return this.isActive && this._held && this._releasedAt === null && this.phase !== AbilityPhase.FADE;
   }
 
   get fadeDuration() {
@@ -414,6 +464,10 @@ export class BeamAbility extends Ability {
 
     this._burnDistance = 0;
     this._fired = false;
+    this.castSerial++;
+    this._held = this._posed && this.config.form === 'lance';
+    this._releasedAt = null;
+    this._lastBurn.set(1e9, 0, 0);
 
     const hasDepth = !!frame.uSceneDepth.value;
     this.sparks.uniforms.uSoftFade.value = hasDepth ? SOFT_FADE.sparks : 0;
@@ -460,12 +514,18 @@ export class BeamAbility extends Ability {
     state.seed = this._seed;
     state.config = this.config;
 
-    this._coilCount = Math.max(1, Math.min(MAX_COILS, Math.round(c.coils)));
-    this._ringCount = Math.max(1, Math.min(MAX_RINGS, Math.round(c.rings)));
+    // PORT NOTE (Phase 9 levels): 0 coils / 0 discs hides that pass (low levels).
+    const coils = Math.min(MAX_COILS, Math.round(c.coils));
+    const rings = Math.min(MAX_RINGS, Math.round(c.rings));
+    this._coilCount = Math.max(1, coils);
+    this._ringCount = Math.max(1, rings);
     state.coils = this._coilCount;
     state.rings = this._ringCount;
     this.coilGeometry.instanceCount = this._coilCount;
     this.ringGeometry.instanceCount = this._ringCount;
+    this.coilMesh.visible = coils > 0;
+    this.ringMesh.visible = rings > 0;
+    this.orbMesh.visible = c.orbSize > 0;
 
     for (const material of this.materials) material.userData.sync(state);
 
@@ -760,9 +820,31 @@ export class BeamAbility extends Ability {
     }
   }
 
+  /**
+   * PORT NOTE (Phase 9 levels): a held lance drags a burn across the floor:
+   * one scorch every `1 / scorchRate` metres the end moves.
+   */
+  _lanceFx() {
+    const c = this.config;
+    if (c.scorchRate <= 0 || c.scorchIntensity <= 0) return;
+    this.pointAt(1, _target);
+    _target.y = this.floorY(_target.x, _target.z);
+    if (_target.distanceTo(this._lastBurn) < 1 / c.scorchRate) return;
+    this._lastBurn.copy(_target);
+    this.ctx.decals.spawn(DecalType.SCORCH, _target, {
+      radius: c.scorchRadius * randRange(0.8, 1.2),
+      life: c.scorchLife,
+      intensity: c.scorchIntensity,
+      colorA: getColor(c.colorScorch),
+      colorB: getColor(c.colorEmber),
+      height: 0.015
+    });
+  }
+
   /** Burns laid on the floor as the leading edge passes over it. */
   _groundFx() {
     const c = this.config;
+    if (c.scorchRate <= 0 || c.scorchIntensity <= 0) return;
     const step = 1 / Math.max(0.05, c.scorchRate);
 
     while (this.front - this._burnDistance >= step) {
@@ -842,7 +924,7 @@ export class BeamAbility extends Ability {
       this.lightBoost = Math.max(this.lightBoost, c.lightIntensity * 0.2 * g.explosionIntensity);
     }
 
-    if (this.dustEmitter.tick(dt, c.dustRate * scale) > 0) {
+    if (this.dustEmitter.tick(dt, c.dustRate * scale) > 0 && c.dustRadius > 0) {
       this.ctx.decals.spawn(DecalType.DUSTRING, _target, {
         radius: c.dustRadius * randRange(0.75, 1.15),
         life: c.dustLife,
@@ -853,7 +935,7 @@ export class BeamAbility extends Ability {
       });
     }
 
-    if (this.shockEmitter.tick(dt, c.shockRate * scale) > 0) {
+    if (this.shockEmitter.tick(dt, c.shockRate * scale) > 0 && c.shockRadius > 0) {
       this.ctx.decals.spawn(DecalType.SHOCKWAVE, _target, {
         radius: c.shockRadius * 0.55 * g.explosionIntensity,
         life: 0.45,
@@ -921,7 +1003,8 @@ export class BeamAbility extends Ability {
     });
 
     /* the ring that snaps outward across the floor */
-    this.ctx.decals.spawn(DecalType.SHOCKWAVE, _target, {
+    // PORT NOTE (Phase 9 levels): a zero size skips a mark (low levels).
+    if (c.shockRadius > 0) this.ctx.decals.spawn(DecalType.SHOCKWAVE, _target, {
       radius: c.shockRadius * g.explosionIntensity,
       life: 0.65,
       width: 0.05,
@@ -931,7 +1014,7 @@ export class BeamAbility extends Ability {
     });
 
     /* a wide scorch under the burning point */
-    this.ctx.decals.spawn(DecalType.SCORCH, _target, {
+    if (c.scorchIntensity > 0) this.ctx.decals.spawn(DecalType.SCORCH, _target, {
       radius: c.scorchRadius * 3.2,
       life: c.scorchLife * 1.4,
       intensity: c.scorchIntensity * 1.4,
@@ -939,7 +1022,7 @@ export class BeamAbility extends Ability {
       colorB: getColor(c.colorEmber),
       height: 0.015
     });
-    this.ctx.decals.spawn(DecalType.DUSTRING, _target, {
+    if (c.dustRadius > 0) this.ctx.decals.spawn(DecalType.DUSTRING, _target, {
       radius: c.dustRadius * 1.8,
       life: c.dustLife * 1.6,
       intensity: 0.85,
@@ -983,7 +1066,7 @@ export class BeamAbility extends Ability {
     _emit.spin = 0.5;
     // PORT NOTE (Phase 9 B2): 28 puffs, not 55, at about twice the opacity
     // (`smokeOpacity`): the same haze for half the overdraw.
-    this.smoke.emit(Math.round(28 * g.particleCount), _emit);
+    this.smoke.emit(Math.round((c.burstSmoke ?? 28) * g.particleCount), _emit);
 
     this.ctx.shake.add(
       c.impactShake * g.explosionIntensity * g.cameraShake,
@@ -1018,6 +1101,7 @@ export class BeamAbility extends Ability {
     const scale = t <= 1 ? 1 : fade * 0.5;
     this._columnFx(dt, scale * 0.85);
     this._burnFx(dt, scale);
+    if (this.holding) this._lanceFx();
 
     if (t <= 1) this.ctx.shake.rumble(c.burnShake * g.cameraShake, dt);
   }
@@ -1025,6 +1109,7 @@ export class BeamAbility extends Ability {
   onDestroy() {
     this.ctx.lights.release(this.muzzleLight);
     this.muzzleLight = null;
+    this._held = false;
     this._coilCount = 1;
     this._ringCount = 1;
     this.coilGeometry.instanceCount = 1;

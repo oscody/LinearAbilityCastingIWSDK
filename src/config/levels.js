@@ -185,6 +185,119 @@ export const LEVELS = {
     // 10 The storm (full): exactly `settings.thunder`.
     {},
   ],
+
+  // Beam (Nova Beam), Phase 9. Ladder: devlog/Phase_6_OtherSpells/concept/beam
+  //   Ray   0-3  a thin ray from the hand: flash, charge orb, hot spot, coils
+  //   Lance 4    held: the beam stays on and follows the hand, dragging a burn
+  //   Nova  5-10 the column: coils, discs, scorch line + steam, molten, rings, all
+  // Level-only keys: `form` ('lance'), `burstSmoke`. `coils: 0`, `rings: 0`,
+  // `orbSize: 0` hide those parts; `dustRadius: 0`, `shockRadius: 0`,
+  // `scorchIntensity: 0` skip those floor marks; `scorchRate: 0` no burn line.
+  // Cooldowns count from when the beam has gone (`visibleDuration`).
+  beam: [
+    // 0-3 Ray: a thin ray from the real hand to the arrow's end, touching the floor.
+    // 0 Flash: a thin ray for a moment.
+    {
+      range: 8, cooldown: 0.2, charge: 0.08, speed: 120, lifetime: 0.25, fadeTime: 0.2, endHeight: 0.12,
+      radiusNear: 0.025, radius: 0.05, flare: 0.6, glow: 0.6, haloOpacity: 0.06,
+      coils: 0, rings: 0, orbSize: 0,
+      scorchRate: 0, scorchIntensity: 0, dustRadius: 0, shockRadius: 0,
+      sparkRate: 0, moteRate: 0, intakeRate: 0, smokeRate: 0, debrisRate: 0, splashRate: 30, pulseRate: 0,
+      burstSparks: 10, burstDebris: 0, burstSmoke: 0, lightIntensity: 5, muzzleLightIntensity: 3,
+      castFlash: 0.03, impactFlash: 0.03, impactShake: 0.05, burnShake: 0, chargeShake: 0, rumble: 0,
+    },
+    // 1 Charge: the orb gathers in the hand first, then the ray fires.
+    {
+      range: 9, cooldown: 0.25, charge: 0.25, speed: 120, lifetime: 0.3, fadeTime: 0.2, endHeight: 0.12,
+      radiusNear: 0.03, radius: 0.06, flare: 0.6, glow: 0.65, haloOpacity: 0.07,
+      coils: 0, rings: 0, orbSize: 0.14,
+      scorchRate: 0, scorchIntensity: 0, dustRadius: 0, shockRadius: 0,
+      sparkRate: 0, moteRate: 0, intakeRate: 60, smokeRate: 0, debrisRate: 0, splashRate: 40, pulseRate: 0,
+      burstSparks: 14, burstDebris: 0, burstSmoke: 0, lightIntensity: 7, muzzleLightIntensity: 5,
+      castFlash: 0.05, impactFlash: 0.04, impactShake: 0.08, burnShake: 0, chargeShake: 0.01, rumble: 0,
+    },
+    // 2 Burn: it burns a hot spot into the floor where it lands.
+    {
+      range: 10, cooldown: 0.3, charge: 0.25, speed: 120, lifetime: 0.45, fadeTime: 0.25, endHeight: 0.12,
+      radiusNear: 0.035, radius: 0.075, flare: 0.8, glow: 0.68, haloOpacity: 0.08,
+      coils: 0, rings: 0, orbSize: 0.17,
+      scorchRate: 0, scorchRadius: 0.18, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
+      sparkRate: 0, moteRate: 0, intakeRate: 80, smokeRate: 0, debrisRate: 0, splashRate: 70, pulseRate: 0,
+      burstSparks: 30, burstDebris: 6, burstSmoke: 2, lightIntensity: 9, muzzleLightIntensity: 6,
+      castFlash: 0.06, impactFlash: 0.06, impactShake: 0.12, burnShake: 0.01, chargeShake: 0.012, rumble: 0,
+    },
+    // 3 Coils: golden coils wind round the ray.
+    {
+      range: 12, cooldown: 0.35, charge: 0.3, speed: 130, lifetime: 0.55, fadeTime: 0.25, endHeight: 0.12,
+      radiusNear: 0.04, radius: 0.09, flare: 0.9, glow: 0.7, haloOpacity: 0.09, coilRadius: 2.6,
+      coils: 2, rings: 0, orbSize: 0.2,
+      scorchRate: 0, scorchRadius: 0.2, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
+      sparkRate: 40, moteRate: 0, intakeRate: 100, smokeRate: 0, debrisRate: 0, splashRate: 90, pulseRate: 0,
+      burstSparks: 40, burstDebris: 8, burstSmoke: 3, lightIntensity: 11, muzzleLightIntensity: 7,
+      castFlash: 0.07, impactFlash: 0.07, impactShake: 0.15, burnShake: 0.015, chargeShake: 0.015, rumble: 0,
+    },
+    // 4 Lance (evolution): hold the trigger; the beam stays on and follows the
+    // hand (up to `lifetime`), dragging a burn across the floor.
+    {
+      form: 'lance', range: 10, cooldown: 0.5, charge: 0.2, speed: 130, lifetime: 2.5, fadeTime: 0.25, endHeight: 0.1,
+      radiusNear: 0.05, radius: 0.13, flare: 1.0, glow: 0.72, haloOpacity: 0.1, coilRadius: 2.2,
+      coils: 2, rings: 0, orbSize: 0.22,
+      scorchRate: 3.0, scorchRadius: 0.3, scorchIntensity: 0.5, scorchLife: 4, dustRadius: 0, shockRadius: 0,
+      sparkRate: 60, moteRate: 20, intakeRate: 100, smokeRate: 0, debrisRate: 6, splashRate: 120, pulseRate: 0,
+      burstSparks: 40, burstDebris: 10, burstSmoke: 3, lightIntensity: 13, muzzleLightIntensity: 8,
+      castFlash: 0.08, impactFlash: 0.06, impactShake: 0.15, burnShake: 0.03, chargeShake: 0.015, rumble: 0.03,
+    },
+    // 5-10 Nova (evolution): the column.
+    // 5 Nova column: wide and bright, coils round it.
+    {
+      range: 14, cooldown: 0.5, charge: 0.35, lifetime: 0.8, endHeight: 0.6,
+      radiusNear: 0.1, radius: 0.45, flare: 1.2, haloOpacity: 0.11,
+      coils: 3, rings: 0, orbSize: 0.3,
+      scorchRate: 0, scorchRadius: 0.5, scorchIntensity: 0.45, dustRadius: 0, shockRadius: 0,
+      sparkRate: 150, moteRate: 40, intakeRate: 180, smokeRate: 0, debrisRate: 12, splashRate: 150, pulseRate: 0,
+      burstSparks: 90, burstDebris: 25, burstSmoke: 8, lightIntensity: 18, muzzleLightIntensity: 11,
+      castFlash: 0.12, impactFlash: 0.14, impactShake: 0.4, burnShake: 0.04, chargeShake: 0.025, rumble: 0.02,
+    },
+    // 6 Shock discs: rings of force race down the beam.
+    {
+      range: 16, cooldown: 0.6, charge: 0.38, lifetime: 0.9, endHeight: 0.7,
+      radiusNear: 0.12, radius: 0.5, flare: 1.3, haloOpacity: 0.12,
+      coils: 4, rings: 4, orbSize: 0.33,
+      scorchRate: 0, scorchRadius: 0.55, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
+      sparkRate: 190, moteRate: 60, intakeRate: 200, smokeRate: 0, debrisRate: 16, splashRate: 170, pulseRate: 0,
+      burstSparks: 120, burstDebris: 35, burstSmoke: 10, lightIntensity: 21, muzzleLightIntensity: 12,
+      castFlash: 0.15, impactFlash: 0.18, impactShake: 0.5, burnShake: 0.05, chargeShake: 0.03, rumble: 0.03,
+    },
+    // 7 Scorch line: a burn line along the floor under the beam, steam off it.
+    {
+      range: 18, cooldown: 0.7, charge: 0.4, lifetime: 1.0, endHeight: 0.8,
+      radiusNear: 0.13, radius: 0.6, flare: 1.4, haloOpacity: 0.13,
+      coils: 4, rings: 6, orbSize: 0.35,
+      scorchRate: 1.1, scorchRadius: 0.6, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
+      sparkRate: 230, moteRate: 80, intakeRate: 220, smokeRate: 30, debrisRate: 22, splashRate: 200, pulseRate: 0,
+      burstSparks: 150, burstDebris: 45, burstSmoke: 14, lightIntensity: 24, muzzleLightIntensity: 13,
+      castFlash: 0.17, impactFlash: 0.22, impactShake: 0.6, burnShake: 0.06, chargeShake: 0.035, rumble: 0.04,
+    },
+    // 8 Molten: wider at the target, the floor there glows, sparks fly.
+    {
+      range: 20, cooldown: 0.8, charge: 0.42, lifetime: 1.1, endHeight: 0.9,
+      radiusNear: 0.15, radius: 0.7, haloOpacity: 0.13,
+      coils: 4, rings: 8, orbSize: 0.37,
+      scorchRate: 1.1, scorchRadius: 0.7, scorchIntensity: 0.55, dustRadius: 0, shockRadius: 0,
+      sparkRate: 270, moteRate: 100, intakeRate: 240, smokeRate: 40, debrisRate: 28, splashRate: 240, pulseRate: 2.0,
+      burstSparks: 190, burstDebris: 60, burstSmoke: 20, lightIntensity: 27, muzzleLightIntensity: 15,
+      castFlash: 0.2, impactFlash: 0.26, impactShake: 0.75, burnShake: 0.08, chargeShake: 0.04, rumble: 0.045,
+    },
+    // 9 Blinding: brighter, all the discs, dust and shock rings where it lands.
+    {
+      range: 23, cooldown: 1.0, lifetime: 1.15,
+      rings: 10, dustRate: 5, shockRate: 2.5, shockRadius: 6.0, smokeRate: 45, burstSmoke: 24,
+      sparkRate: 290, moteRate: 110, splashRate: 250, pulseRate: 2.4,
+      burstSparks: 210, burstDebris: 65, lightIntensity: 29, impactFlash: 0.28, impactShake: 0.85,
+    },
+    // 10 Nova Beam (full): exactly `settings.beam`.
+    {},
+  ],
 };
 
 /** Highest level of a spell (0 if it has no levels). */

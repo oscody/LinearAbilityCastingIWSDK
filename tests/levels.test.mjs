@@ -92,3 +92,38 @@ test('thunder grows with level: range up within a form, filaments and cooldown n
   for (const l of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(levelValue('thunder', l, 'shockRadius') < 0.1, `ring at ${l}`);
   assert.ok(levelValue('thunder', 8, 'shockRadius') > 1);
 });
+
+// Phase 9: beam ladder (devlog/Phase_6_OtherSpells/concept/beam): Ray 0-3, Lance 4, Nova 5-10.
+const BEAM_LEVEL_ONLY = new Set(['form', 'burstSmoke']);
+test('beam ladder: 0-10, the top is exactly settings.beam, every key is real', () => {
+  assert.equal(maxLevel('beam'), 10);
+  assert.equal(minLevel('beam'), 0);
+  assert.equal(levelOverrides('beam', 10), null);
+  for (const [i, row] of LEVELS.beam.entries()) {
+    for (const key of Object.keys(row)) assert.ok(BEAM_LEVEL_ONLY.has(key) || key in settings.beam, `level ${i}: unknown key ${key}`);
+    assert.ok(levelValue('beam', i, 'range') > levelValue('beam', i, 'minRange'), `level ${i}`);
+  }
+});
+
+test('beam follows its ladder: Ray 0-3, a held Lance at 4, Nova 5-10, one new part per level', () => {
+  const v = (l, k) => levelValue('beam', l, k);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 10].map(l => v(l, 'form') ?? null), [null, null, null, null, 'lance', null, null]);
+  assert.equal(v(0, 'orbSize'), 0); // the orb arrives at 1
+  assert.ok(v(1, 'orbSize') > 0);
+  assert.equal(v(1, 'scorchIntensity'), 0); // the hot spot at 2
+  assert.ok(v(2, 'scorchIntensity') > 0);
+  assert.equal(v(2, 'coils'), 0); // coils at 3
+  assert.ok(v(3, 'coils') > 0);
+  for (let l = 0; l <= 5; l++) assert.equal(v(l, 'rings'), 0, `discs at ${l}`); // discs at 6
+  assert.ok(v(6, 'rings') > 0);
+  for (const l of [0, 1, 2, 3, 5, 6]) assert.equal(v(l, 'scorchRate'), 0, `burn line at ${l}`); // the line at 7 (and the lance's drag)
+  assert.ok(v(7, 'scorchRate') > 0 && v(7, 'smokeRate') > 0);
+  for (let l = 0; l <= 8; l++) assert.ok(v(l, 'shockRadius') === 0 && v(l, 'dustRadius') === 0, `rings at ${l}`); // at 9
+  assert.ok(v(9, 'shockRadius') > 0 && v(9, 'dustRadius') > 0);
+  // Width, range and cooldown grow (range resets at the Lance evolution).
+  for (let l = 1; l <= 10; l++) {
+    assert.ok(v(l, 'radius') >= v(l - 1, 'radius'), `radius ${l}`);
+    assert.ok(v(l, 'cooldown') >= v(l - 1, 'cooldown'), `cooldown ${l}`);
+    if (l !== 4 && l !== 5) assert.ok(v(l, 'range') > v(l - 1, 'range'), `range ${l}`);
+  }
+});

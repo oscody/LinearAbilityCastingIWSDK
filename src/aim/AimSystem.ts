@@ -63,6 +63,15 @@ const PAD_SETTLE_S = 0.25;
 const READY_BUZZ_MIN_S = 1;
 const FORWARD = new Vector3(0, 0, -1);
 
+/**
+ * Held forms start on the press, follow the hand while the trigger is down and
+ * stop on release: thunder's live wire (`arc`, level 4) and the beam's lance
+ * (`lance`, level 4, Phase 9).
+ */
+function isHeldForm(form: unknown): boolean {
+  return form === 'arc' || form === 'lance';
+}
+
 export class AimSystem extends createSystem({}) {
   /** The spell being aimed. Right B cycles through the ported spells (Phase 6). */
   public element = 'ice';
@@ -349,7 +358,8 @@ export class AimSystem extends createSystem({}) {
     // Shard and Frost (ice) and Spark and Arc (thunder) come from the hand,
     // aimed where it points.
     const form = this.form;
-    const shardForm = form === 'shard' || form === 'frost' || form === 'spark' || form === 'arc';
+    const heldForm = isHeldForm(form);
+    const shardForm = form === 'shard' || form === 'frost' || form === 'spark' || heldForm;
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
@@ -369,7 +379,7 @@ export class AimSystem extends createSystem({}) {
     }
     // Arc (thunder level 4) is held: it starts on the press, follows the hand
     // while held, and lets go on release (see release()).
-    if (form === 'arc' && this.armed) {
+    if (heldForm && this.armed) {
       if (!this.wasArmed) this.startArc();
       else this.steerArc();
     }
@@ -507,7 +517,10 @@ export class AimSystem extends createSystem({}) {
 
   /** Let go of a held arc (release, or a lost controller); its cooldown starts now. */
   private letGoArc(): boolean {
-    if (this.form !== 'arc') return false;
+    // Phase 9 bug hunt: what is held decides, not the current level's form. A
+    // level change while holding (left X/Y works mid-hold) used to make the
+    // release fire a second cast on top of the held one.
+    if (!this.heldCast && !isHeldForm(this.form)) return false;
     const held = this.heldCast;
     if (held && held.castSerial === this.heldSerial) held.letGo();
     this.heldCast = null;
@@ -527,7 +540,7 @@ export class AimSystem extends createSystem({}) {
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const spray = levelValue(this.element, this.level, 'spray') as SprayOptions | undefined;
       const range = this.rangeConfig.range;
-      const handBolt = this.form === 'spark' || this.form === 'arc';
+      const handBolt = this.form === 'spark' || isHeldForm(this.form);
       if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
       const spawned = shard && this.shardSystem
         ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
