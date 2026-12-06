@@ -582,7 +582,7 @@ export class IceAbility extends Ability {
 
     const mistCount = Math.round(this.mistEmitter.tick(dt, c.mistRate) * g.particleCount);
     if (mistCount > 0) {
-      _emit.position = _pos.copy(this.position).setY(0.18);
+      _emit.position = _pos.copy(this.position).setY(this.floorY(this.position.x, this.position.z) + 0.18);
       _emit.radius = halfWidth * 0.9;
       _emit.direction = _dir.set(0, 1, 0);
       _emit.speed = c.mistSpeed;
@@ -602,7 +602,7 @@ export class IceAbility extends Ability {
 
     const glitterCount = Math.round(this.glitterEmitter.tick(dt, c.sparkleRate) * g.particleCount);
     if (glitterCount > 0) {
-      _emit.position = _pos.copy(this.position).setY(0.5);
+      _emit.position = _pos.copy(this.position).setY(this.floorY(this.position.x, this.position.z) + 0.5);
       _emit.radius = halfWidth;
       _emit.direction = _dir.set(0, 1, 0);
       _emit.speed = c.sparkleSpeed;

@@ -23,6 +23,7 @@ import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js
 import { FrostGridV2 } from '../v2/FrostGridV2.js';
 import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
 import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
+import { groundHeightAt } from '../arena/layout.js';
 
 /**
  * Casting: the shared VFX services, the ability pool, and the per-frame order
@@ -121,6 +122,9 @@ export class CastSystem extends createSystem({}) {
       bursts: this.bursts,
       shake: this.shake,
       flash: this.flash,
+      // Height of the walkable ground at (x, z): lets effects near the caster
+      // sit on the raised platform instead of inside it (`Ability.floorY`).
+      groundHeightAt,
     };
 
     this.abilities = new AbilityManager(this.ctx);
@@ -221,7 +225,7 @@ export class CastSystem extends createSystem({}) {
       this.direction.y = 0;
       this.direction.normalize();
       this.origin.addScaledVector(this.direction, 3);
-      this.origin.y = 0;
+      this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
       const quiet = { radius: 0.2, life: 0.3, intensity: 0 };
       this.decals.spawn(DecalType.ARC, this.origin, quiet);
       this.decals.spawn(DecalType.SCORCH, this.origin, quiet);
@@ -300,7 +304,7 @@ export class CastSystem extends createSystem({}) {
     this.debugRunState = 'running';
 
     this.player.getWorldPosition(this.origin);
-    this.origin.y = 0;
+    this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
     this.direction.set(1, 0, 0);
     this.cast(this.origin, this.direction, 6);
   }

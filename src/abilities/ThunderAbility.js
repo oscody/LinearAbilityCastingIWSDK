@@ -225,7 +225,7 @@ export class ThunderAbility extends Ability {
       .copy(this.origin)
       .addScaledVector(this.direction, c.handForward)
       .addScaledVector(this.side, c.handSide);
-    out.y = c.handHeight;
+    out.y = c.handHeight + this.casterY; // above the ground the caster stands on
     return out;
   }
 
@@ -250,7 +250,7 @@ export class ThunderAbility extends Ability {
       .copy(this.origin)
       .addScaledVector(this.direction, lerp(c.handForward, this.length, t))
       .addScaledVector(this.side, c.handSide * (1 - t));
-    out.y = lerp(c.handHeight, c.endHeight, t) + c.sag * Math.sin(t * Math.PI);
+    out.y = lerp(c.handHeight + this.casterY, c.endHeight, t) + c.sag * Math.sin(t * Math.PI);
     return out;
   }
 
@@ -475,7 +475,8 @@ export class ThunderAbility extends Ability {
     const smokeCount = Math.round(this.smokeEmitter.tick(dt, c.smokeRate * scale) * g.particleCount);
     if (smokeCount > 0) {
       // Smoke comes off the *floor*, not the bolt — it is the scorch burning.
-      this.pointAt(Math.random() * reach, _pos).setY(0.15);
+      this.pointAt(Math.random() * reach, _pos);
+      _pos.y = this.floorY(_pos.x, _pos.z) + 0.15;
       _emit.position = _pos;
       _emit.radius = c.scorchRadius * 2.5;
       _emit.direction = _dir.set(0, 1, 0);
@@ -493,7 +494,8 @@ export class ThunderAbility extends Ability {
 
     const debrisCount = Math.round(this.debrisEmitter.tick(dt, c.debrisRate * scale) * g.particleCount);
     if (debrisCount > 0) {
-      this.pointAt(Math.random() * reach, _pos).setY(0.06);
+      this.pointAt(Math.random() * reach, _pos);
+      _pos.y = this.floorY(_pos.x, _pos.z) + 0.06;
       _emit.position = _pos;
       _emit.radius = c.scorchRadius * 1.8;
       _emit.direction = _dir.copy(this.direction).multiplyScalar(0.3).setY(1).normalize();

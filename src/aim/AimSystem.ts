@@ -42,6 +42,7 @@ import { settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
+import { groundHeightAt } from '../arena/layout.js';
 
 
 /** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
@@ -237,7 +238,10 @@ export class AimSystem extends createSystem({}) {
     this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
 
     this.camera.getWorldPosition(this.origin);
-    this.origin.y = 0;
+    // The caster's feet: the ground under the head, so a cast from the raised
+    // platform starts on its top, not inside it. The landing side stays on the
+    // floor plane (y = 0) in `aimTarget`.
+    this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
 
     this.hasHit = false;
     const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;

@@ -57,6 +57,38 @@ export const CLIFF = {
   maxLean: 0.12,
 } as const;
 
+/**
+ * Raised ground the player can stand on, as round frustums: a flat top of
+ * `radius` at `height`, sloping down to the floor at `footRadius`. The visible
+ * mesh and the collider use the same numbers. Add more spots here and
+ * `groundHeightAt` follows.
+ */
+export const RAISED_GROUND: ReadonlyArray<{
+  x: number;
+  z: number;
+  radius: number;
+  footRadius: number;
+  height: number;
+}> = [{ x: 0, z: 0, radius: PLATFORM.radius, footRadius: PLATFORM.footRadius, height: PLATFORM.height }];
+
+/**
+ * Height of the walkable ground at (x, z): `PLATFORM.height` on the platform
+ * top, a straight ramp down its sloped side, 0 on the open floor. Pure and
+ * allocation-free, so systems can call it every frame.
+ */
+export function groundHeightAt(x: number, z: number): number {
+  let y = 0;
+  for (const spot of RAISED_GROUND) {
+    const r = Math.hypot(x - spot.x, z - spot.z);
+    if (r >= spot.footRadius) continue;
+    const h = r <= spot.radius
+      ? spot.height
+      : (spot.height * (spot.footRadius - r)) / (spot.footRadius - spot.radius);
+    if (h > y) y = h;
+  }
+  return y;
+}
+
 /** Ground under everything: reaches the back of the cliffs, so nothing floats. */
 export const GROUND_RADIUS = CLIFF.radius + CLIFF.thickness;
 
