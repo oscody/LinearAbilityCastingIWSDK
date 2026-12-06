@@ -264,3 +264,10 @@ casting. Not a bug, but it leaks into scripted shots.
 
 **Owner to check worn:** how levels 0-10 feel, whether the ladder is right, and the
 smoke (one noise octave now).
+
+## Concept sketches for every spell (owner rule, 2026-12-06)
+
+Every spell gets a concept folder like ice's: see `concept/README.md` for the
+routine (port → speed loop → sketches approved → levels) and the first-draft
+ladders for Beam, Meteor, Snare and Glacier. Thunder's sketches:
+`concept/thunder/overview.png`.
