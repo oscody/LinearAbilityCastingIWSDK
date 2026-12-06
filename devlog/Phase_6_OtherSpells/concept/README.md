@@ -20,7 +20,7 @@ sketches come before the levels.
 | Spell | Aim | Concept | Status |
 | --- | --- | --- | --- |
 | Ice | line | `../../Phase_5_SpellLevels/concept/v2` | built |
-| Thunder | line | `thunder/` | built, owner to review |
+| Thunder | line | `thunder/` (v1, built) · `thunder/v2/` (Spark → Arc → Storm) | v1 built; **v2 proposed**, owner to pick |
 | Beam | line | `beam/` (to draw) | proposed below |
 | Meteor | line | `meteor/` (to draw) | proposed below |
 | Snare | circle | `snare/` (to draw) | proposed below; needs the circle aim first |
@@ -28,7 +28,10 @@ sketches come before the levels.
 
 ## Proposed ladders (first drafts, owner to change)
 
-Each level adds one thing you can see. Level 10 is always the spell exactly as
+Each level adds one thing you can see, and like ice (and thunder v2) the ladder
+should **grow through forms** with an evolution around 4-5, not only get bigger.
+The drafts below mark form ideas; they get reworked into forms when sketched.
+Level 10 is always the spell exactly as
 the source has it (`settings.<spell>`). Ranges and cooldowns get filled in when
 the sketches are drawn.
 
