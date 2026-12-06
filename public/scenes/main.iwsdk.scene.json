@@ -33,15 +33,40 @@
       ]
     }
   },
+  "player": {
+    "transform": {
+      "position": [
+        0,
+        0.3,
+        0
+      ]
+    }
+  },
   "resources": {},
   "nodes": [
     {
-      "id": "ground-board",
-      "name": "Ground Board",
+      "id": "arena",
+      "name": "Arena",
       "content": {
         "type": "asset",
-        "asset": "ground-board",
+        "asset": "arena",
         "receiveShadow": true
+      },
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "framingRole": "support"
+    },
+    {
+      "id": "arena-collider",
+      "name": "Arena Collider",
+      "content": {
+        "type": "asset",
+        "asset": "arena-collider"
       },
       "transform": {
         "position": [
