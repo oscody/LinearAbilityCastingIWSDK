@@ -125,6 +125,7 @@ export class AimSystem extends createSystem({}) {
   private stateEntity!: Entity;
   private stateHit!: Float32Array;
   private stateOrigin!: Float32Array;
+  private xrWarmFrames = 0;
 
   init(): void {
     this.origin = new Vector3();
@@ -174,6 +175,13 @@ export class AimSystem extends createSystem({}) {
     this.aimLine.visible = true;
     this.renderer.compile(this.aimLine, this.camera, this.scene);
     this.aimLine.visible = false;
+
+    // VR draws with different shaders than the page did at start; show the
+    // arrow and line once (at zero size) when a session starts, so the first
+    // aim in VR can't compile them mid-game.
+    const onXRStart = () => { this.xrWarmFrames = 2; };
+    this.renderer.xr.addEventListener('sessionstart', onXRStart);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', onXRStart));
 
     this.cleanupFuncs.push(() => {
       this.indicator.dispose();
@@ -331,6 +339,16 @@ export class AimSystem extends createSystem({}) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
     }
     this.aimLine.visible = visible && shardForm;
+    if (this.xrWarmFrames > 0) {
+      this.xrWarmFrames--;
+      if (!visible) {
+        this.indicator.setVisible(true);
+        this.indicator.update(this.origin, 0, 0, 0, true);
+        this.aimLine.visible = true;
+        this.aimLineMaterial.opacity = 0;
+        this.aimLine.scale.set(1, 1, 0.001);
+      }
+    }
     if (this.aimLine.visible) {
       this.aimLine.position.copy(this.handOrigin);
       this.aimLine.quaternion.setFromUnitVectors(FORWARD, this.handDir);

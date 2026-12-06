@@ -193,3 +193,19 @@ building thunder at start misses some parts. A first-bolt hitch; fix in a later 
 **Pass 1 fix:** `cheapSmoke` option in `ParticleSystem` (one noise octave instead
 of three), used by thunder's smoke only. Ice's mist is unchanged.
 Result: **13.9 / 14.1 ms** (over 25: 15 / 14). Look check pending.
+
+**Pass 2: shaders compiled on the first bolt (2026-12-06).** Logged which programs
+appeared during casts: the bolt's two passes, three floor-mark types (scorch, arc,
+shockwave), the storm burst, and one more (probably the aim arrow). **Shaders
+compiled before VR starts are not the ones VR uses** (VR draws both eyes in one pass,
+a different program), so the start-up compile in `CastSystem.init` did nothing for VR.
+Fix: a VR warm-up in the first frames of a session (`CastSystem.warmInXR`, and the
+arrow and line in `AimSystem`). Two traps on the way:
+- warm-up decals at the player's feet were out of view, so never drawn → moved 3 m
+  ahead of the eyes;
+- the first VR frames have a long time step, so a decal spawned before
+  `decals.update` was aged out in the same frame and never drawn → the warm-up runs
+  after the services update.
+
+Result: **no programs compiled during casts** (64 → 64 on the first run). Bolt mean
+14.1 / 14.0 ms, over 25 ms: 14 / 9 (about 2-3 per bolt). Goal not met yet.

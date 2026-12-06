@@ -9,9 +9,9 @@ import { createSystem, Vector3 } from '@iwsdk/core';
 import { AbilityManager } from './AbilityManager.js';
 import { ParticleEngine } from '../particles/ParticleEngine.js';
 import { LightPool } from '../effects/LightPool.js';
-import { DecalSystem } from '../effects/GroundDecals.js';
+import { DecalSystem, DecalType } from '../effects/GroundDecals.js';
 import { FissureSystem } from '../effects/GroundFissures.js';
-import { BurstSystem } from '../effects/BurstSphere.js';
+import { BurstMode, BurstSystem } from '../effects/BurstSphere.js';
 import { CameraShake } from '../effects/CameraShake.js';
 import { ScreenFlash } from '../effects/ScreenFlash.js';
 import { patchOnBeforeCompile } from '../utils/shaderPatch.js';
@@ -50,6 +50,11 @@ export class CastSystem extends createSystem({}) {
 
   private origin!: Vector3;
   private direction!: Vector3;
+
+  /** Thunder's pooled instance built at start, drawn once more when VR starts. */
+  private warmGroup: { visible: boolean } | null = null;
+  /** Frames left of the VR warm-up (see `warmInXR`). */
+  private xrWarmFrames = 0;
 
   /** Phase 3 automatic test spell: on only with `?debug=cycle`. */
   public debugCycleEnabled = DEBUG_CYCLE;
@@ -127,7 +132,13 @@ export class CastSystem extends createSystem({}) {
     if (warm) {
       this.renderer.compile(vfxScene, this.camera, this.scene);
       warm.visible = false;
+      this.warmGroup = warm;
     }
+    // Shaders compiled outside VR are not the ones VR uses (VR draws both eyes
+    // at once, a different program), so warm up again once a session starts.
+    const onXRStart = () => { this.xrWarmFrames = 3; };
+    this.renderer.xr.addEventListener('sessionstart', onXRStart);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', onXRStart));
 
     if (V2_ENABLED) this.setVfxV2(true, true);
     if (V2_FROST_GRID) (this.decals as FrostGridV2).setFrostGrid(true);
@@ -193,6 +204,34 @@ export class CastSystem extends createSystem({}) {
     (this.decals as DecalSystemV2).setFrostV2(frost);
   }
 
+  /**
+   * The first frames of a VR session: draw thunder's bolt (nothing shows, its
+   * strike front is at 0) and spawn its floor marks and burst at zero strength,
+   * so their VR shaders are compiled now instead of on the first cast.
+   * Measured on the Quest: 7 programs were compiled during the first bolt.
+   */
+  private warmInXR(): void {
+    this.xrWarmFrames--;
+    if (this.xrWarmFrames === 2) {
+      if (this.warmGroup) this.warmGroup.visible = true;
+      // 3 m in front of the eyes, on the floor: in view, so they get drawn
+      // (at the feet they were out of view, skipped and not compiled).
+      this.camera.getWorldPosition(this.origin);
+      this.camera.getWorldDirection(this.direction);
+      this.direction.y = 0;
+      this.direction.normalize();
+      this.origin.addScaledVector(this.direction, 3);
+      this.origin.y = 0;
+      const quiet = { radius: 0.2, life: 0.3, intensity: 0 };
+      this.decals.spawn(DecalType.ARC, this.origin, quiet);
+      this.decals.spawn(DecalType.SCORCH, this.origin, quiet);
+      this.decals.spawn(DecalType.SHOCKWAVE, this.origin, quiet);
+      this.bursts.spawn(BurstMode.STORM, this.origin, { radius: 0.2, endRadius: 0.2, life: 0.3, intensity: 0, opacity: 0 });
+    } else if (this.xrWarmFrames === 0 && this.warmGroup) {
+      this.warmGroup.visible = false;
+    }
+  }
+
   update(delta: number): void {
     // Scaled simulation time, written by FrameUniformSystem at priority -10.
     const dt = frame.uDelta.value;
@@ -206,6 +245,10 @@ export class CastSystem extends createSystem({}) {
     this.lights.update(dt);
     this.shake.update(delta);
     this.flash.update(delta);
+    // After the services have aged their effects: the first VR frames have a
+    // long time step, and a warm-up decal spawned before `decals.update` was
+    // retired in the same frame, never drawn, and never compiled.
+    if (this.xrWarmFrames > 0) this.warmInXR();
 
     // Decide whether to start another manual-view run only after every service
     // has advanced and had a chance to retire its final effect this frame.
