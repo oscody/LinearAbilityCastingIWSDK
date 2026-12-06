@@ -231,7 +231,11 @@ export class CastSystem extends createSystem({}) {
       this.decals.spawn(DecalType.SHOCKWAVE, this.origin, quiet);
       this.bursts.spawn(BurstMode.STORM, this.origin, { radius: 0.2, endRadius: 0.2, life: 0.3, intensity: 0, opacity: 0 });
     } else if (this.xrWarmFrames === 0 && this.warmGroup) {
-      this.warmGroup.visible = false;
+      // The warmed instance went back to the pool, so a cast in these first
+      // frames may be using it: hiding it then made that cast invisible.
+      const group = this.warmGroup;
+      const inUse = (this.abilities.active as Array<{ group?: unknown }>).some((a) => a.group === group);
+      if (!inUse) group.visible = false;
     }
   }
 

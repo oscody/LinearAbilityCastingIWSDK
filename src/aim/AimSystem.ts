@@ -44,6 +44,14 @@ import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
 
 
+/** A held thunder Arc, as AimSystem drives it (see ThunderAbility). */
+interface HeldBolt {
+  castSerial: number;
+  holding: boolean;
+  steer(pose: { hand: Vector3; target: Vector3 }, origin: Vector3, direction: Vector3, distance: number): void;
+  letGo(): void;
+}
+
 /** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
 const PRESS_ABOVE = 0.5;
 const RELEASE_BELOW = 0.25;
@@ -131,6 +139,10 @@ export class AimSystem extends createSystem({}) {
   private poseOrigin!: Vector3;
   private poseDir!: Vector3;
   private poseDistance = 0;
+  /** Thunder's Arc (level 4): the cast being held, and which cast it was. */
+  private heldCast: HeldBolt | null = null;
+  private heldSerial = 0;
+  private lastHum = 0;
 
   init(): void {
     this.origin = new Vector3();
@@ -333,6 +345,12 @@ export class AimSystem extends createSystem({}) {
       // A shard can go anywhere the hand points: always legal.
       if (shardForm) this.shownLegal = true;
     }
+    // Arc (thunder level 4) is held: it starts on the press, follows the hand
+    // while held, and lets go on release (see release()).
+    if (form === 'arc' && this.armed) {
+      if (!this.wasArmed) this.startArc();
+      else this.steerArc();
+    }
     if (this.wasArmed && !this.armed) this.release();
     this.wasArmed = this.armed;
 
@@ -408,12 +426,50 @@ export class AimSystem extends createSystem({}) {
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
   private cancel(): void {
+    if (this.wasArmed) this.letGoArc();
     this.armed = false;
     this.wasArmed = false;
     this.needRelease = true;
   }
 
+  /** Press with Arc: the live wire starts now, from the hand. */
+  private startArc(): void {
+    this.aimHandPose(this.handOrigin, this.handDir, this.rangeConfig.range);
+    const spawned = this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose) as unknown as HeldBolt | null;
+    this.heldCast = spawned && typeof spawned.steer === 'function' ? spawned : null;
+    this.heldSerial = this.heldCast?.castSerial ?? 0;
+    this.casts++;
+    this.buzz(0.5, 40);
+  }
+
+  /** Held: the wire follows the hand. Stops if the cast ended or was recycled. */
+  private steerArc(): void {
+    const held = this.heldCast;
+    if (!held) return;
+    if (!held.holding || held.castSerial !== this.heldSerial) { this.heldCast = null; return; }
+    this.aimHandPose(this.handOrigin, this.handDir, this.rangeConfig.range);
+    held.steer(this.handPose, this.poseOrigin, this.poseDir, this.poseDistance);
+    // A light hum in the hand while it crackles, ten pulses a second.
+    if (this.now - this.lastHum >= 0.1) { this.lastHum = this.now; this.buzz(0.15, 12); }
+  }
+
+  /** Let go of a held arc (release, or a lost controller); its cooldown starts now. */
+  private letGoArc(): boolean {
+    if (this.form !== 'arc') return false;
+    const held = this.heldCast;
+    if (held && held.castSerial === this.heldSerial) held.letGo();
+    this.heldCast = null;
+    const cooldown = this.cooldownSeconds();
+    this.readyAt.set(this.element, this.now + cooldown);
+    this.cooldownTotals.set(this.element, cooldown);
+    this.cooldownTotal = cooldown;
+    this.cooldownLeft = cooldown;
+    this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+    return true;
+  }
+
   private release(): void {
+    if (this.letGoArc()) return;
     if (this.shownLegal) {
       this.casts++;
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;

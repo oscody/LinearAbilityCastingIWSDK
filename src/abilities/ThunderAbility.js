@@ -53,6 +53,7 @@ const _axisA = new Vector3();
 const _axisB = new Vector3();
 const _extraA = new Vector3();
 const _extraB = new Vector3();
+const _up = new Vector3(0, 1, 0);
 
 /**
  * THUNDER — a bolt thrown from the hand along the aimed line.
@@ -155,6 +156,14 @@ export class ThunderAbility extends Ability {
     this._poseTarget = new Vector3();
     /** False when a posed spark ends in the air: no floor marks under it. */
     this._grounded = true;
+    // Arc (level 4): held while the trigger is down, steered by the hand.
+    this._held = false;
+    /** Seconds after impact the hand let go (null = still holding). */
+    this._releasedAt = null;
+    this._arcTimer = 0;
+    this._arcLast = new Vector3();
+    /** Bumped per cast, so a holder can tell its cast from a recycled one. */
+    this.castSerial = 0;
 
     // Scratch state handed to both materials each frame. One object, reused —
     // syncing the bolt allocates nothing.
@@ -255,7 +264,9 @@ export class ThunderAbility extends Ability {
 
   /** Seconds the main bolt holds after it lands. */
   get _mainHold() {
-    return Math.max(0.05, this.config.lifetime * settings.global.lifetime);
+    const hold = Math.max(0.05, this.config.lifetime * settings.global.lifetime);
+    // A held arc lasts until the hand lets go, up to `lifetime`.
+    return this._held && this._releasedAt !== null ? Math.max(0.05, Math.min(hold, this._releasedAt)) : hold;
   }
 
   /** 1 while the main bolt holds, then down to 0 over `fadeTime` (the source's curve). */
@@ -342,6 +353,82 @@ export class ThunderAbility extends Ability {
     this._grounded = pose.target.y < 0.3;
   }
 
+  /**
+   * PORT NOTE (Phase 6): move a held arc (level 4) to follow the hand. Also
+   * moves the floor line under it, so burns and the light follow.
+   */
+  steer(pose, origin, direction, distance) {
+    if (!this._held || this._releasedAt !== null) return;
+    this.setPose(pose);
+    this.origin.set(origin.x, 0, origin.z);
+    this.direction.copy(direction).setY(0).normalize();
+    this.side.crossVectors(this.direction, _up).normalize();
+    this.length = Math.max(0.1, distance);
+    if (this.phase !== AbilityPhase.TRAVEL) { this.front = this.length; this.u = 1; }
+  }
+
+  /** The hand let go of a held arc: it blows out now. */
+  letGo() {
+    if (!this._held || this._releasedAt !== null) return;
+    this._releasedAt = this.phase === AbilityPhase.TRAVEL ? 0 : this.impactTime;
+  }
+
+  /** True while a held arc is still following the hand. */
+  get holding() {
+    return this.isActive && this._held && this._releasedAt === null && this._mainFade() >= 1;
+  }
+
+  /** While an arc is held: burns where it touches the floor, sparks, a rumble. */
+  _arcFx(dt) {
+    const c = this.config;
+    const g = settings.global;
+    this._arcTimer -= dt;
+    this._impactPoint(_pos);
+    const moved = Math.hypot(_pos.x - this._arcLast.x, _pos.z - this._arcLast.z);
+    if (this._arcTimer <= 0 || moved > 1 / Math.max(0.05, c.arcRate)) {
+      this._arcTimer = 0.25;
+      this._arcLast.copy(_pos);
+      if (this._grounded) {
+        _target.set(_pos.x, 0, _pos.z);
+        this.ctx.decals.spawn(DecalType.ARC, _target, {
+          radius: c.arcRadius * randRange(0.8, 1.2),
+          life: c.arcLife,
+          width: c.arcBranches,
+          intensity: c.arcIntensity,
+          colorA: getColor(c.colorEmber),
+          colorB: getColor(c.colorArc)
+        });
+        if (c.scorchIntensity > 0) {
+          this.ctx.decals.spawn(DecalType.SCORCH, _target, {
+            radius: c.scorchRadius * randRange(0.8, 1.3),
+            life: c.scorchLife,
+            intensity: c.scorchIntensity,
+            colorA: getColor(c.colorScorch),
+            colorB: getColor(c.colorEmber),
+            height: 0.015
+          });
+        }
+      }
+      _emit.position = _pos;
+      _emit.radius = 0.12;
+      _emit.direction = _dir.set(0, 1, 0);
+      _emit.speed = c.sparkSpeed * 1.6;
+      _emit.speedVariance = 0.85;
+      _emit.spread = 1.0;
+      _emit.inherit = null;
+      _emit.anchor = null;
+      _emit.size = 0.18;
+      _emit.sizeVariance = 0.8;
+      _emit.life = c.sparkLifetime;
+      _emit.lifeVariance = 0.6;
+      _emit.spin = 0;
+      _emit.tint = null;
+      _emit.time = frame.uTime.value;
+      this.sparks.emit(Math.round(c.burstSparks * 0.4 * g.particleCount), _emit);
+    }
+    this.ctx.shake.rumble(c.rumble * g.cameraShake, dt);
+  }
+
   /** Half-width of the bundle at `s`, metres — how far sparks may be thrown. */
   _bundleRadius(s) {
     const c = this.config;
@@ -363,6 +450,11 @@ export class ThunderAbility extends Ability {
     this._seed = Math.random() * 100;
 
     this._resetExtras();
+    this.castSerial++;
+    this._held = this._posed && this.config.form === 'arc';
+    this._releasedAt = null;
+    this._arcTimer = 0;
+    this._arcLast.set(1e9, 0, 1e9);
     this._syncUniforms(1);
     this._muzzleFx();
 
@@ -675,7 +767,9 @@ export class ThunderAbility extends Ability {
       const batches = Math.min(sparkCount, SPARK_BATCHES);
       const per = Math.ceil(sparkCount / batches);
       while (sparkCount > 0) {
-        const s = randRange(0.05, 1) * reach;
+        // PORT NOTE (Phase 6): a bolt from the player's own hand sheds nothing
+        // in its first third -- streaks that close to the eye read as wedges.
+        const s = randRange(this._posed ? 0.35 : 0.05, 1) * reach;
         this._axisPoint(s, _pos);
         _emit.position = _pos;
         _emit.radius = this._bundleRadius(s) * 1.1 + 0.05;
@@ -915,6 +1009,7 @@ export class ThunderAbility extends Ability {
     const fade = this._mainFade();
     this._syncUniforms(fade);
     this._updateExtras();
+    if (this._held && this._releasedAt === null && fade >= 1) this._arcFx(dt);
 
     // The light stays at the impact point once the front has arrived.
     this._axisPoint(1, this.position);
@@ -926,6 +1021,7 @@ export class ThunderAbility extends Ability {
 
   onDestroy() {
     this._resetExtras();
+    this._held = false;
     this._strandCount = 1;
     this.geometry.instanceCount = 1;
     for (const material of this.boltMaterials) material.uniforms.uFade.value = 0;

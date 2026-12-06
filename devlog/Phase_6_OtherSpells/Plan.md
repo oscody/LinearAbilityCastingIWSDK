@@ -324,6 +324,7 @@ Clouds overhead are optional: only if level 10 has time left in the budget.
   over 25 ms, no new shaders (63 → 63).
 - Watch in pass G: once, a frozen first cast had its group hidden and a hand
   7 m away; not reproduced (the headset had been moved, maybe a real pinch).
+  **Explained in pass C** (the VR warm-up hid a pooled instance in use).
 - Picture: `images/quest-thunder-v2-spark-L1.jpg`.
 
 **Pass B (extra bolts + Fork 2 + Chain 3): done.**
@@ -338,3 +339,23 @@ Clouds overhead are optional: only if level 10 has time left in the budget.
 - Quest, 5 casts at 5 m: **L2 11.2 ms** (1 frame over 25 ms in 5 casts),
   **L3 11.1 ms** (0), no new shaders.
 - Pictures: `images/quest-thunder-v2-fork-L2.jpg`, `quest-thunder-v2-chain-L3.jpg`.
+
+**Pass C (Arc 4, the held live wire): done.**
+- The first held spell: the cast starts on the press, follows the hand while
+  the trigger is down (`ThunderAbility.steer`), ends on release (`letGo`) or by
+  itself after 2 s; cooldown (0.5 s) counts from the release. A lost controller
+  lets go too. While held: burns where it touches the floor (every 0.25 s or
+  every 0.5 m it moves), sparks there, a rumble and a light hum in the hand.
+- Bugs found and fixed: (1) **the VR warm-up hid a cast**: its last frame hides
+  the warmed pooled instance, and a cast in the first frames of VR was using
+  it, so that cast stayed invisible (the pass A mystery; lesson 1.12 extended).
+  (2) Spark streaks shed right at the hand looked like blue wedges close to
+  the eye: hand-fired bolts now shed only from their last two thirds.
+- Checked on the Quest: one hold = one cast; the wire follows a 50° sweep;
+  letting go blows it out (gone in < 1 s); holding past 2 s ends it and it
+  does not restart until a new press; a short tap works.
+- Quest: **held sweep 11.2 ms** (p95 12.7-13.3, 0 frames over 25 ms, 3 runs);
+  taps 11.5 ms; no new shaders.
+- Test harness note: after a page reload the Quest browser sometimes stays in
+  2D and `launchXR` hangs; entering VR through `questthunder.mjs` works.
+- Picture: `images/quest-thunder-v2-arc-L4.jpg`.
