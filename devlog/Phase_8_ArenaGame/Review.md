@@ -66,3 +66,39 @@ numbers only and rebuild (VR_BEST_PRACTICES 10.4).
 6. **Sound**.
 
 Each step ends with tsc + tests and a Quest frame-time check, like Phase 6.
+
+## The map (`src/arena.ts`, lighting in `game.ts:218`)
+
+| | Theirs | Ours (Phase 7 graybox) |
+|---|---|---|
+| Shape, size | square courtyard, 34 m across | round floor, 48 m across (24 m radius = thunder range) |
+| Floor | painted flagstone texture (grey slabs, mossy joints), repeated 7x7, plus normal and roughness maps | plain dark grey |
+| Edge | 2.6 m stone walls on 4 sides, broken battlements on top | ring of pillars + low cliffs at ~32 m |
+| Pillars | 8 modelled stone pillars (base, collar, rune band, cap, rubble) **inside** the fight area, as cover imps steer round | ring of plain pillars at the edge, none inside |
+| Enemy entry | no gates; imps appear along the walls | 4 gates |
+| Centre | faint glowing blue ring, 3.3 m | 0.3 m platform |
+| Light | moonlight + warm fill + cool rim; 4 corner fire braziers with flickering point lights; real-time shadows | dark sky dome + IBL |
+| Outside | dark ground plane so there's no void | cliffs + ground ring |
+
+What we could take, and the VR catch for each:
+- **Painted stone textures** (floor, walls, pillars): the biggest look upgrade.
+  Catch: three 1024 px PNGs (~2 MB each) per material, and a normal map on a
+  floor that fills half the view. We just measured our big floor at up to
+  1.8 ms when the GPU is busy. Use the colour map only, compressed (KTX2),
+  and fake the depth with the painting (it is already painted with shading).
+- **Walls with battlements** instead of (or in front of) the cliffs: a clear
+  "courtyard" feeling. Cheap if merged (1 draw call).
+- **Pillars inside the floor** as cover: matters once imps walk round them.
+  Catch: in VR they hide spell targets behind them; place them off the
+  4 gate lanes.
+- **Braziers**: warm light against cold spells looks good. Catch: 4 real
+  point lights would light every floor pixel all the time (on top of our 6
+  spell lights). Fake it: glowing flame + a baked warm glow on the floor
+  around each, no real light.
+- **Glowing centre ring** around our platform: cheap, nice spawn marker.
+- **Shadows**: skip (VR_BEST_PRACTICES 1.16).
+- **Square vs round**: keep round, so every spell reaches full range in
+  every direction and the gates stay where the spawner expects them.
+
+This matches the arena plan's suggested art theme, "ruined stone ring at dusk"
+(`devlog/Phase_7_Arena/Plan.md`, open question 3).
