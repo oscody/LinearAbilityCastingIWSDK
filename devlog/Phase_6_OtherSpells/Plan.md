@@ -425,3 +425,27 @@ re-laddered (3 filaments and burns at 5; 6 filaments, scorch and motes at 6).
 - Ice unchanged: L0 11.1 ms, L10 13.2 / 13.3 ms (was 13.5-14.0).
 - Owner to try worn: the feel of each form (Spark aim, Arc hold and sweep,
   sky strikes), and whether the hum while holding the Arc is welcome.
+
+## Integration: Thunder v2 + Phase 7 arena (2026-12-06)
+
+Owner: "create an integration branch and do the work there". Branch
+`Integration_Thunder_Arena`, made from `Phase_6_OtherSpells` (54cb740), with
+`Phase_7_Arena` (e1ff4c1) merged in. Neither source branch was changed; the
+arena worktree (`../LinearAbilityCastingIWSDK-arena`) was left alone.
+
+- One conflict, `ThunderAbility._axisPoint`: kept the v2 lerp between the
+  hand and impact points; the arena's platform lift (`casterY`) is already in
+  `_handPoint`, so both changes survive.
+- Follow-up so the v2 hand forms respect the arena's ground height: a Spark or
+  Arc aimed at the platform stops on its top (0.3 m), not inside it; "grounded"
+  and every floor mark, chain hop and sky-strike point use `floorY()`.
+- The arena's `caster-height` test lends Thunder's `_handPoint`/`_impactPoint`
+  to its plain Ability (the v2 axis calls them). 57 tests pass, tsc clean.
+- Quest, in the arena (feet on the platform, 25 draw calls idle): Thunder L0,
+  L4, L8 11.1 ms; **L10 11.9 / 12.0 ms**; ice L10 11.1 ms; 0 frames over 25 ms,
+  no new shaders. A Spark aimed 1 m ahead lands on the platform top, grounded.
+  Frame time depends on how much floor burn fills the view (the headset sat
+  higher and level here than in pass G), so compare in the same pose.
+- Picture: `images/quest-integration-arena-thunder-L10.jpg`.
+- Not done: arena steps 5-6 from its own plan (`devlog/Phase_7_Arena/Plan.md`),
+  push, merge to master.
