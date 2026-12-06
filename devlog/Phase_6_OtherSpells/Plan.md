@@ -94,3 +94,70 @@ script (`debugHold`), headset unworn.
   Not yet known which part costs most: the bolt's wide glow (9 filaments x 2 passes,
   starting 0.55 m in front of the face, so it covers a lot of screen), the smoke
   (large, non-additive), or the sparks. Next: hide one part at a time and re-measure.
+
+## Step 2: make Thunder fast enough (measure-and-fix loop)
+
+**Owner request (2026-12-06):** "use a loop and fix it", then do the levels.
+
+**Goal.** One full-power bolt (the top level), aimed 10 m ahead, headset still:
+mean frame time during the bolt **≤ 13.9 ms** (72 Hz budget, the same target as
+ice), and **no more than 2 frames over 25 ms** per bolt. Idle today is 11.6 ms.
+
+**Ground rules**
+- Measure on the Quest only, at least 2 runs per change. Never trust one worst
+  frame (VR_BEST_PRACTICES 8.16).
+- First find the cost, then fix it: hide one part at a time and re-measure.
+- Prefer fixes the eye can't see (draw once instead of twice, fewer hidden
+  particles, a cheaper shader path with the same look). A fix that **changes the
+  look** is listed for the owner, with before/after headset screenshots.
+- Ice must not get slower or look different.
+
+**Harness:** `thunderperf.mjs` (scratchpad; copy into `scripts/` once stable):
+fires 5 bolts 2.7 s apart, 10 m ahead, and reports mean / p95 / worst / frames over
+25 ms for each 1.2 s bolt window, plus idle, plus shader programs before and after.
+An optional "hide" list turns one part off in the page before the run.
+
+**Parts to hunt (one at a time):** bolt glow pass · bolt core pass · sparks · motes ·
+smoke · debris · floor burns and scorches · the point light · the screen flash.
+(Bolt 1 ran at 15 ms but bolts 2 and 3 at 22.7 ms. Scorches live 6.5 s and smoke
+2.2 s, so leftovers piling up from the previous bolt is suspect number one.)
+
+**Loop, one pass per iteration**
+1. Measure (baseline or the last change).
+2. If the goal is met twice in a row: stop, write it up, ask the owner to look.
+3. Otherwise pick the biggest remaining cost and make one change.
+4. Type check, tests, commit, log the numbers here.
+
+**Escape (so the loop can't spin forever):** stop and report if 8 passes give no
+progress, or if the only remaining fixes change the look. In that case the
+owner decides what may change.
+
+## Step 3: Thunder levels (0-10)
+
+Same system as ice (`src/config/levels.js`): level 10 = today's full spell
+(`settings.thunder`); lower levels are short lists of overrides. No new code
+forms yet (ice had Shard and Frost); thunder levels only change settings.
+**Proposed ladder, which the owner can change:**
+
+| Lv | Name | What changes |
+|---|---|---|
+| 0 | Spark | 1 thin filament, 10 m, small floor burns, no smoke, no ring, dim light |
+| 1 | Jolt | 2 filaments, 11 m, sparks along the bolt |
+| 2 | Fork | 3 filaments that fan out more at the end, 12 m |
+| 3 | Arc | 4 filaments, 14 m, burns + dark scorch marks |
+| 4 | Charged | 5 filaments, 15 m, motes hang in the air, brighter |
+| 5 | Storm Lance | 6 filaments, 16 m, impact shell + more sparks |
+| 6 | | 7 filaments, 18 m, smoke off the scorched floor |
+| 7 | | 8 filaments, 20 m, debris chips |
+| 8 | | + the shockwave ring at the end |
+| 9 | | 9 filaments, 22 m, stronger flash and light |
+| 10 | Storm Lance (full) | exactly `settings.thunder`, 24 m |
+
+**Code needed**
+- `ThunderAbility` and `LightningMaterial` read `this.config` (the level-merged
+  settings, as ice does) instead of `settings.thunder`.
+- `levels.js`: a `thunder` list; tests: the thunder ladder grows (range,
+  filaments) and every override names a real thunder setting.
+- X / Y already change the level of whichever spell is selected; the panel
+  shows `THUNDER L5` once thunder has levels.
+- Check on the Quest: levels 0, 5 and 10 look right, and none is slower than 10.
