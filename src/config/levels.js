@@ -298,6 +298,107 @@ export const LEVELS = {
     // 10 Nova Beam (full): exactly `settings.beam`.
     {},
   ],
+
+  // Meteor (Cinder Fall), Phase 9. Ladder: devlog/Phase_6_OtherSpells/concept/meteor
+  //   Ember   0-3  a hot ember on a low arc: pop, fire tail, scorch + smoke, embers
+  //   Boulder 4    a real rock on a high arc; it breaks and the chunks skid on
+  //   Meteor  5-10 the fire trail, crater cracks, smoke, shockwave, heavy, quake, all
+  // Level-only key: `fireTrail: false` keeps the ray-marched fire off (0-4).
+  // `chunkCount: 0`, `fissureRadius: 0`, `shockRadius: 0`, `scorchIntensity: 0`
+  // skip those parts. Cooldowns count from when it has gone (`visibleDuration`).
+  meteor: [
+    // 0 Ember: a small hot ember lobbed on a low arc, a small pop.
+    {
+      fireTrail: false, range: 8, cooldown: 0.2, speed: 16, arc: 0.6, lifetime: 0.3, fadeTime: 0.3,
+      radius: 0.1, crackGlow: 3.0, chunkCount: 0, fissureRadius: 0, shockRadius: 0, scorchIntensity: 0,
+      emberRate: 0, sparkRate: 0, smokeRate: 0, burstSize: 0.5, burstIntensity: 0.6,
+      burstEmbers: 12, burstSparks: 10, burstDebris: 0, burstSmoke: 0,
+      lightIntensity: 4, castFlash: 0.02, impactFlash: 0.04, impactShake: 0.08, rumble: 0,
+    },
+    // 1 Fire tail: embers and sparks stream behind it.
+    {
+      fireTrail: false, range: 9, cooldown: 0.25, speed: 16, arc: 0.8, lifetime: 0.35, fadeTime: 0.3,
+      radius: 0.12, crackGlow: 3.0, chunkCount: 0, fissureRadius: 0, shockRadius: 0, scorchIntensity: 0,
+      emberRate: 70, sparkRate: 30, smokeRate: 0, burstSize: 0.6, burstIntensity: 0.7,
+      burstEmbers: 18, burstSparks: 14, burstDebris: 0, burstSmoke: 0,
+      lightIntensity: 5, castFlash: 0.03, impactFlash: 0.05, impactShake: 0.1, rumble: 0,
+    },
+    // 2 Scorch: bigger; a scorch mark and a puff of smoke where it lands.
+    {
+      fireTrail: false, range: 10, cooldown: 0.3, speed: 17, arc: 1.0, lifetime: 0.6, fadeTime: 0.4,
+      radius: 0.16, crackGlow: 2.8, chunkCount: 0, fissureRadius: 0, shockRadius: 0,
+      scorchRadius: 0.7, scorchIntensity: 0.7, scorchLife: 4,
+      emberRate: 80, sparkRate: 35, smokeRate: 0, burstSize: 0.8, burstIntensity: 0.8,
+      burstEmbers: 24, burstSparks: 20, burstDebris: 6, burstSmoke: 3,
+      lightIntensity: 7, castFlash: 0.03, impactFlash: 0.07, impactShake: 0.15, rumble: 0,
+    },
+    // 3 Embers: embers spray and hang in the air where it lands.
+    {
+      fireTrail: false, range: 11, cooldown: 0.35, speed: 17, arc: 1.2, lifetime: 0.9, fadeTime: 0.5,
+      radius: 0.2, crackGlow: 2.6, chunkCount: 0, fissureRadius: 0, shockRadius: 0,
+      scorchRadius: 0.9, scorchIntensity: 0.75, scorchLife: 5,
+      emberRate: 100, sparkRate: 40, smokeRate: 0, burstSize: 1.0, burstIntensity: 0.85,
+      burstEmbers: 70, burstSparks: 30, burstDebris: 10, burstSmoke: 4,
+      lightIntensity: 8, castFlash: 0.04, impactFlash: 0.08, impactShake: 0.2, rumble: 0.01,
+    },
+    // 4 Boulder (evolution): a real rock on a high arc; it breaks and the chunks skid on.
+    {
+      fireTrail: false, range: 12, cooldown: 0.5, speed: 18, arc: 2.2, lifetime: 1.2, fadeTime: 0.9,
+      radius: 0.45, chunkCount: 7, chunkForward: 0.8, chunkLoft: 0.5, fissureRadius: 0, shockRadius: 0,
+      scorchRadius: 1.4, scorchIntensity: 0.85, scorchLife: 6,
+      emberRate: 110, sparkRate: 50, smokeRate: 8, burstSize: 1.6, burstIntensity: 0.9,
+      burstEmbers: 90, burstSparks: 60, burstDebris: 30, burstSmoke: 8,
+      lightIntensity: 10, castFlash: 0.05, impactFlash: 0.12, impactShake: 0.45, rumble: 0.02,
+    },
+    // 5-10 Meteor (evolution): wrapped in fire, molten cracks from the crater.
+    // 5 Cinder Fall: the fire trail; a crater with two molten cracks.
+    {
+      range: 13, cooldown: 0.6, speed: 19, arc: 2.3, lifetime: 1.4, fadeTime: 1.0,
+      radius: 0.55, trailWidth: 0.45, trailSpan: 4.5, chunkCount: 9,
+      fissureRadius: 2.6, fissureArms: 2, fissureLife: 4, shockRadius: 0,
+      scorchRadius: 1.8, scorchLife: 6,
+      emberRate: 120, sparkRate: 60, smokeRate: 10, burstSize: 2.2, burstIntensity: 0.9,
+      burstEmbers: 120, burstSparks: 80, burstDebris: 40, burstSmoke: 12,
+      lightIntensity: 11, castFlash: 0.05, impactFlash: 0.16, impactShake: 0.55, rumble: 0.02,
+    },
+    // 6 Smoke: smoke and embers rise from the crater and keep burning.
+    {
+      range: 14, cooldown: 0.7, speed: 19, arc: 2.4, lifetime: 1.8, fadeTime: 1.2,
+      radius: 0.6, trailWidth: 0.5, trailSpan: 5, chunkCount: 11,
+      fissureRadius: 3.0, fissureArms: 3, fissureLife: 5, shockRadius: 0,
+      scorchRadius: 2.0, scorchLife: 7,
+      emberRate: 150, sparkRate: 75, smokeRate: 22, burstSize: 2.6, burstIntensity: 0.95,
+      burstEmbers: 170, burstSparks: 110, burstDebris: 55, burstSmoke: 22,
+      lightIntensity: 13, castFlash: 0.06, impactFlash: 0.2, impactShake: 0.65, rumble: 0.03,
+    },
+    // 7 Shockwave: a ring of dust and heat bursts out where it hits.
+    {
+      range: 16, cooldown: 0.8, speed: 20, arc: 2.5, lifetime: 2.0, fadeTime: 1.4,
+      radius: 0.65, trailWidth: 0.55, trailSpan: 5.5, chunkCount: 13,
+      fissureRadius: 3.6, fissureArms: 3, fissureLife: 5.5, shockRadius: 4.5,
+      scorchRadius: 2.3, scorchLife: 7.5,
+      emberRate: 160, sparkRate: 85, smokeRate: 26, burstSize: 3.0, burstIntensity: 0.95,
+      burstEmbers: 200, burstSparks: 140, burstDebris: 65, burstSmoke: 26,
+      lightIntensity: 14, castFlash: 0.07, impactFlash: 0.24, impactShake: 0.8, rumble: 0.035,
+    },
+    // 8 Heavy: a bigger rock on a higher arc, a deeper crater, longer cracks.
+    {
+      range: 17, cooldown: 0.8, arc: 2.6, lifetime: 2.2, fadeTime: 1.5,
+      radius: 0.75, trailWidth: 0.62, trailSpan: 6.3, chunkCount: 16,
+      fissureRadius: 4.4, fissureArms: 4, fissureLife: 6, shockRadius: 5.2,
+      emberRate: 170, sparkRate: 100, smokeRate: 30, burstSize: 3.3,
+      burstEmbers: 230, burstSparks: 160, burstDebris: 80, burstSmoke: 30,
+      lightIntensity: 15, impactFlash: 0.27, impactShake: 0.9,
+    },
+    // 9 Quake: the ground shakes, the fire trail at full length.
+    {
+      range: 18, cooldown: 0.9,
+      fissureRadius: 4.8, fissureArms: 5, shockRadius: 5.6,
+      burstEmbers: 250, burstSparks: 170, burstDebris: 85, burstSmoke: 33,
+    },
+    // 10 Cinder Fall (full): exactly `settings.meteor`.
+    {},
+  ],
 };
 
 /** Highest level of a spell (0 if it has no levels). */

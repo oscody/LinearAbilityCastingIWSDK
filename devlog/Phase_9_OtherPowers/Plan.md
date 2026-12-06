@@ -285,3 +285,23 @@ Ray 0-3 (flash, charge orb, hot spot, coils), Lance 4 (held), Nova 5-10
   arc made the release fire a second cast on top of the held one (the
   release checked the new level's form). Fixed: what is held decides. Spam at
   L0/L5/L10: never more than one beam on screen.
+
+**L-M (Meteor levels): done 2026-12-06.** `LEVELS.meteor` (11 rows) as
+sketched: Ember 0-3 (pop, fire tail of embers and sparks, scorch + smoke,
+ember spray), Boulder 4 (a real rock on a high arc, the chunks skid on),
+Meteor 5-10 (fire trail + two cracks, crater smoke, shockwave ring, heavy,
+quake, full).
+- New: `fireTrail: false` (level-only) keeps the ray-marched fire off below
+  level 5, so the low levels never pay for it; zero-size cracks, ring and
+  scorch are skipped; `GroundFissures.spawn` takes `arms` (it read
+  `settings.meteor` directly, so a level couldn't change it);
+  `visibleDuration` (cooldown from when it has gone).
+- The old "spells without levels" test used meteor as its example; it now
+  uses a made-up block, since every ported spell has levels.
+- Quest, 2 casts per level at each level's range: **11.1-11.4 ms, at most 1
+  frame over 25 per cast** (the landing frame at L4/6/8/9), 0 shaders
+  compiled. Pictures: `quest-meteor-L0.jpg` (small glowing rock),
+  `-L4.jpg` (chunks round the landing), `-L5.jpg` (the fire trail).
+- Spam at L0/L5/L10: never more than one meteor on screen. **Cooldown at
+  L10 is now 5.0 s from the cast** (the crater burns and withdraws for ~4 s;
+  source cooldown 0.9 from the cast): for the owner to judge.

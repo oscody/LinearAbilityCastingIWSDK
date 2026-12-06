@@ -46,9 +46,16 @@ test('every override names a real ice setting, and no level is shorter than the 
 });
 
 test('spells without levels read their settings block', () => {
-  assert.equal(maxLevel('meteor'), 0);
-  assert.equal(minLevel('meteor'), 0);
-  assert.equal(levelValue('meteor', 0, 'cooldown'), settings.meteor.cooldown);
+  // Phase 9: every ported spell has levels now; a block with no rows still falls back.
+  settings.__unlevelled = { cooldown: 0.7 };
+  try {
+    assert.equal(maxLevel('__unlevelled'), 0);
+    assert.equal(minLevel('__unlevelled'), 0);
+    assert.equal(levelOverrides('__unlevelled', 0), null);
+    assert.equal(levelValue('__unlevelled', 0, 'cooldown'), 0.7);
+  } finally {
+    delete settings.__unlevelled;
+  }
 });
 
 test('the shard ladder adds one thing per level', () => {
@@ -125,5 +132,37 @@ test('beam follows its ladder: Ray 0-3, a held Lance at 4, Nova 5-10, one new pa
     assert.ok(v(l, 'radius') >= v(l - 1, 'radius'), `radius ${l}`);
     assert.ok(v(l, 'cooldown') >= v(l - 1, 'cooldown'), `cooldown ${l}`);
     if (l !== 4 && l !== 5) assert.ok(v(l, 'range') > v(l - 1, 'range'), `range ${l}`);
+  }
+});
+
+// Phase 9: meteor ladder (devlog/Phase_6_OtherSpells/concept/meteor): Ember 0-3, Boulder 4, Meteor 5-10.
+test('meteor ladder: 0-10, the top is exactly settings.meteor, every key is real', () => {
+  assert.equal(maxLevel('meteor'), 10);
+  assert.equal(levelOverrides('meteor', 10), null);
+  for (const [i, row] of LEVELS.meteor.entries()) {
+    for (const key of Object.keys(row)) assert.ok(key === 'fireTrail' || key in settings.meteor, `level ${i}: unknown key ${key}`);
+    assert.ok(levelValue('meteor', i, 'range') > levelValue('meteor', i, 'minRange'), `level ${i}`);
+  }
+});
+
+test('meteor follows its ladder: no fire volume below 5, chunks from 4, cracks from 5, ring from 7', () => {
+  const v = (l, k) => levelValue('meteor', l, k);
+  for (let l = 0; l <= 4; l++) assert.equal(v(l, 'fireTrail'), false, `fire at ${l}`);
+  for (let l = 5; l <= 10; l++) assert.notEqual(v(l, 'fireTrail'), false, `no fire at ${l}`);
+  for (let l = 0; l <= 3; l++) assert.equal(v(l, 'chunkCount'), 0, `chunks at ${l}`);
+  assert.ok(v(4, 'chunkCount') > 0);
+  for (let l = 0; l <= 4; l++) assert.equal(v(l, 'fissureRadius'), 0, `cracks at ${l}`);
+  assert.ok(v(5, 'fissureRadius') > 0);
+  for (let l = 0; l <= 6; l++) assert.equal(v(l, 'shockRadius'), 0, `ring at ${l}`);
+  assert.ok(v(7, 'shockRadius') > 0);
+  assert.equal(v(1, 'scorchIntensity'), 0); // the scorch at 2
+  assert.ok(v(2, 'scorchIntensity') > 0);
+  assert.equal(v(0, 'emberRate'), 0); // the fire tail at 1
+  assert.ok(v(1, 'emberRate') > 0);
+  for (let l = 1; l <= 10; l++) {
+    assert.ok(v(l, 'radius') >= v(l - 1, 'radius'), `rock ${l}`);
+    assert.ok(v(l, 'range') > v(l - 1, 'range'), `range ${l}`);
+    assert.ok(v(l, 'cooldown') >= v(l - 1, 'cooldown'), `cooldown ${l}`);
+    assert.ok(v(l, 'fissureArms') >= v(l - 1, 'fissureArms') || v(l - 1, 'fissureRadius') === 0, `arms ${l}`);
   }
 });

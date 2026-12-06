@@ -330,6 +330,17 @@ export class MeteorAbility extends Ability {
     return Math.max(0.2, this.config.fadeTime);
   }
 
+  /**
+   * PORT NOTE (Phase 9 levels): seconds the cast stays on screen (flight,
+   * burn, withdraw), so the aim system starts the cooldown when it has gone:
+   * one player never has two of their own spells up at once (owner rule).
+   * The flight is measured along the floor line, as `advance()` moves it.
+   */
+  get visibleDuration() {
+    const travel = this.length / Math.max(1, this.config.speed * settings.global.speed);
+    return travel + this.impactDuration + this.fadeDuration;
+  }
+
   /** Fire gutters where ice glints — a fast, uneven guttering. */
   lightShimmer() {
     const c = this.config;
@@ -710,7 +721,9 @@ export class MeteorAbility extends Ability {
     const clear = Math.min(head, Math.max(0, c.trailClear ?? 0) / Math.max(0.1, this.length));
     const tail = Math.max(clear, saturate(head - span * (1 - burn)));
 
-    const visible = (head - tail) * this.length > 0.06;
+    // PORT NOTE (Phase 9 levels): `fireTrail: false` (level-only) keeps the
+    // ray-marched fire off: the ember and the boulder (levels 0-4) fly without it.
+    const visible = c.fireTrail !== false && (head - tail) * this.length > 0.06;
     this.trailMesh.visible = visible;
     if (!visible) {
       this.ribbon.clear();
@@ -1029,7 +1042,8 @@ export class MeteorAbility extends Ability {
     });
 
     /* the ring that snaps outward across the floor */
-    this.ctx.decals.spawn(DecalType.SHOCKWAVE, _impact, {
+    // PORT NOTE (Phase 9 levels): a zero size skips a part (low levels).
+    if (c.shockRadius > 0) this.ctx.decals.spawn(DecalType.SHOCKWAVE, _impact, {
       radius: c.shockRadius * g.explosionIntensity,
       life: 0.65,
       width: 0.07,
@@ -1043,13 +1057,14 @@ export class MeteorAbility extends Ability {
      * grown network of ribbons with basalt heaved up along its lips. See
      * `effects/GroundFissures.js`.
      */
-    this.ctx.fissures.spawn(_impact, {
+    if (c.fissureRadius > 0) this.ctx.fissures.spawn(_impact, {
       radius: c.fissureRadius * g.explosionIntensity,
-      life: c.fissureLife
+      life: c.fissureLife,
+      arms: c.fissureArms
     });
 
     /* a burnt patch under the lot */
-    this.ctx.decals.spawn(DecalType.SCORCH, _impact, {
+    if (c.scorchIntensity > 0) this.ctx.decals.spawn(DecalType.SCORCH, _impact, {
       radius: c.scorchRadius * g.explosionIntensity,
       life: c.scorchLife,
       intensity: c.scorchIntensity,
