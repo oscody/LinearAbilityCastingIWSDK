@@ -359,3 +359,11 @@ Clouds overhead are optional: only if level 10 has time left in the budget.
 - Test harness note: after a page reload the Quest browser sometimes stays in
   2D and `launchXR` hangs; entering VR through `questthunder.mjs` works.
 - Picture: `images/quest-thunder-v2-arc-L4.jpg`.
+
+**Pass D (Storm 5-6): done.** No code: rows 5 and 6 are the old ground bolt
+re-laddered (3 filaments and burns at 5; 6 filaments, scorch and motes at 6).
+- Quest, 5 bolts at 10 m: **L5 11.1 ms, L6 11.2 ms**, 0 frames over 25 ms, no
+  new shaders. Pictures: `images/quest-thunder-v2-storm-L5.jpg`, `-L6.jpg`.
+- Owner question (not changed): Storm still leaves the source's fixed "hand"
+  point (1.28 m up, 0.5 m ahead), while Spark and Arc now leave the real hand.
+  Firing Storm from the real hand too would be a small change.
