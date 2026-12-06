@@ -38,7 +38,7 @@ import { groundHeightAt } from '../arena/layout.js';
  * bottom of this file only runs with `?debug=cycle`.
  */
 /** Spells built and compiled at start (ice is upgraded on its first cast instead). */
-const WARMED = ['thunder', 'beam', 'meteor'];
+const WARMED = ['thunder', 'beam', 'meteor', 'snare'];
 
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
@@ -132,7 +132,7 @@ export class CastSystem extends createSystem({}) {
 
     this.abilities = new AbilityManager(this.ctx);
 
-    // Build thunder, beam and meteor now and compile their shaders, so the first cast
+    // Build thunder, beam, meteor and snare now and compile their shaders, so the first cast
     // can't hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2
     // material is upgraded on its first cast, which would compile it twice.
     for (const element of WARMED) {

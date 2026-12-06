@@ -184,3 +184,16 @@ from the far end of the line), and the cast gets the hand pose through
   and drawn in the VR warm-up with the arrow.
 - Quest (aim switched to snare by script, held 10 m ahead): the circle shows
   on the floor, the arrow doesn't, 90 FPS (`quest-zone-aim.jpg`).
+
+**S1 (Snare port): done 2026-12-06.** `SnareAbility` + `SnareMaterial` from
+the source, aimed with the circle (Z0):
+- The leash (the source's own "streak") leaves the real hand (`setPose`)
+  and clings to the real ground; the trap's centre and field sit on the
+  ground at the target (`floorY`), not at y = 0.
+- Soft fade off without a depth texture (cage + 4 particle systems); cage
+  and field drawn once (`forceSinglePass`); `this.config` everywhere (the
+  materials take it through their state); warmed at start (`prepareWarm`
+  fades it out).
+- Quest: cage, rim arcs and field (`quest-snare-port.jpg`), the leash
+  racing from the hand (`quest-snare-leash.jpg`). No errors.
+- Speed as ported: 3 casts at 10 m, **13.7 / 14.1 ms, 0 frames over 25**.
