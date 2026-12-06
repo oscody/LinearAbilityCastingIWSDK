@@ -702,7 +702,8 @@ export const settings = {
     trailDensity: 2.09,
     trailSoot: 1.42, // absorption — how much the cool gas occludes
     trailCoreClarity: 0.54, // extinction left in the hottest gas (low = white blob)
-    trailSteps: 35, // raymarch samples per pixel (quality ↔ cost)
+    trailSteps: 16, // raymarch samples per pixel (quality ↔ cost). PORT NOTE (Phase 9): source 35 (Quest cost)
+    trailClear: 3.0, // PORT NOTE (Phase 9): no fire trail within this many metres of the hand (Quest cost: the hull filled the view)
     trailGlow: 3.06,
     trailOpacity: 0.96,
     trailTailFade: 0.71, // fraction of the trail that has already burnt out
@@ -769,11 +770,12 @@ export const settings = {
     colorSparkB: '#ffd27a',
     colorSparkC: '#ff6a12',
     colorSparkD: '#3d1103',
-    smokeRate: 70, // the trail and the column off the crater
+    smokeRate: 35, // the trail and the column off the crater. PORT NOTE (Phase 9): source 70 at opacity 0.12; half the puffs, about twice as opaque (Quest cost)
+    smokeClear: 3.0, // PORT NOTE (Phase 9): no trail smoke this close to the hand, metres (Quest cost)
     smokeSize: 1.1,
     smokeSpeed: 1.2,
     smokeLifetime: 3.0,
-    smokeOpacity: 0.12,
+    smokeOpacity: 0.22,
     smokeRise: 0.9,
     colorSmokeA: '#6b503f',
     colorSmokeB: '#3b2c25',
@@ -835,7 +837,7 @@ export const settings = {
     burstEmbers: 260, // extra embers thrown at the impact
     burstSparks: 180,
     burstDebris: 90,
-    burstSmoke: 70,
+    burstSmoke: 35, // PORT NOTE (Phase 9): source 70 (see smokeRate)
     impactShake: 1.0,
     shakeDuration: 1.1,
     impactFlash: 0.3,

@@ -240,6 +240,8 @@ export class CastSystem extends createSystem({}) {
       this.decals.spawn(DecalType.SHOCKWAVE, this.origin, quiet);
       this.decals.spawn(DecalType.DUSTRING, this.origin, quiet); // beam (Phase 9)
       this.decals.spawn(DecalType.CRACK, this.origin, quiet); // meteor (Phase 9)
+      // Meteor's molten cracks, 1 m under the floor: drawn (so compiled), not seen.
+      this.fissures.spawn(this.origin, { life: 0.3, radius: 0.2, height: -1 });
       this.bursts.spawn(BurstMode.STORM, this.origin, { radius: 0.2, endRadius: 0.2, life: 0.3, intensity: 0, opacity: 0 });
     } else if (this.xrWarmFrames === 0) {
       // The warmed instances went back to the pool, so a cast in these first

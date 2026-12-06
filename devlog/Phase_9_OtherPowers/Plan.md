@@ -147,3 +147,26 @@ from the source (`three` → `@iwsdk/core`), plus port notes:
   (`quest-meteor-port.jpg`); 0 shaders compiled during casts (107 → 107).
 - **Too slow:** 3 casts 10 m ahead, 3 s windows: **37.1 and 34.8 ms mean,
   209 and 229 frames over 25 ms**.
+
+**M2 (Meteor speed loop): done 2026-12-06. Goal met twice: 12.2 / 12.5 ms,
+0 / 2 frames over 25 ms** (3 casts 10 m ahead, 3 s windows; from 34.8-37.1).
+
+| Pass | Change | Cast mean |
+|---|---|---|
+| hunt | hide smoke → 15.4; others ±1 | 36 |
+| 1 | smoke: `cheapSmoke`, none within `smokeClear` 3 m of the hand, half the puffs (`smokeRate` 70 → 35, `burstSmoke` 70 → 35) at about twice the opacity (.12 → .22) | 15.9-16.9, ~11 frames over 25 per cast |
+| hunt 2 | every part hidden: still a ~100 ms frame. Logged frames: **every frame while the rock flies was ~100 ms**. The `.trailMesh` hide had done nothing (the spell sets its visibility each frame); hiding the fire by `material.visible`: **11.6 ms in flight, 0 over 25** | |
+| 2 | fire trail never within `trailClear` 3 m of the hand (its hull is a ~7 m wide camera-facing strip: at your face every pixel ray-marched the volume), and `trailSteps` 35 → 16 | **12.2, 12.5** |
+
+Live trials (in-flight mean): 35 steps 56-66 ms; octaves 3: no gain; 14
+steps: 33-48; clear 2 m: 18.6; clear 4 m: 15.2; clear 4 + 20 steps: 14.1;
+**clear 3 + 16 steps: 13.4-14.5**; clear 3 + 20: 14.8-15.7.
+(`scripts/perf/meteor-flight.js` via `scripts/perf/qrun.mjs`.)
+
+- Also: first-cast compiles gone (fissure passes now drawn 1 m under the
+  floor in the VR warm-up): 104 → 104 programs.
+- Spot checks: thunder L10 at 24 m 11.4 ms, beam 13.8 ms, 0 over 25.
+- Look: `quest-meteor-after-speed.jpg` vs `quest-meteor-port.jpg`. **Look
+  changes for the owner:** the fire starts 3 m from your hand (the rock's
+  first 3 m have no flame behind it; the launch flash covers it), it is a bit
+  grainier (16 samples), and the smoke is fewer, denser puffs.

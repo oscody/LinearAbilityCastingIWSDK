@@ -60,6 +60,7 @@ const _spin = new Quaternion();
 /** PORT NOTE: the camera in world space (IWSDK's `camera.position` is local to the player). */
 const _camWorld = new Vector3();
 const _arcEnd = new Vector3();
+const _back2 = new Vector3();
 
 /**
  * PORT NOTE (Phase 9): each particle system's soft edge, in metres (the
@@ -286,6 +287,7 @@ export class MeteorAbility extends Ability {
       shape: ParticleShape.SMOKE,
       additive: false,
       curl: true,
+      cheapSmoke: true, // PORT NOTE: one noise octave on the Quest (Phase 9 M2, as thunder/beam)
       softFade: 1.2
     });
     this.smoke.uniforms.uDrag.value = 1.7;
@@ -701,7 +703,12 @@ export class MeteorAbility extends Ability {
     const head = this.phase === AbilityPhase.TRAVEL ? this.u : 1;
     const span = Math.max(0.05, c.trailSpan) / Math.max(0.1, this.length);
     // Once the rock is gone the tail eats its way up to the head.
-    const tail = saturate(head - span * (1 - burn));
+    // PORT NOTE (Phase 9 M2): and it never reaches back within `trailClear`
+    // metres of the hand. The hull is a ~7 m wide camera-facing strip; at your
+    // face it covered the whole view, every pixel ray-marching the fire
+    // (~60 ms a frame on the Quest while the rock flew).
+    const clear = Math.min(head, Math.max(0, c.trailClear ?? 0) / Math.max(0.1, this.length));
+    const tail = Math.max(clear, saturate(head - span * (1 - burn)));
 
     const visible = (head - tail) * this.length > 0.06;
     this.trailMesh.visible = visible;
@@ -891,7 +898,13 @@ export class MeteorAbility extends Ability {
     }
 
     const smokeCount = Math.round(this.smokeEmitter.tick(dt, c.smokeRate) * g.particleCount);
-    if (smokeCount > 0) {
+    // PORT NOTE (Phase 9 M2): no trail smoke within `smokeClear` of the hand.
+    // Puffs there grow ~4 m wide round your head: most of the cast's cost on
+    // the Quest (VR_BEST_PRACTICES 1.18), and barely seen.
+    this._launchPoint(_back2);
+    this._arcPoint(this.u, _pos);
+    const clearOfHand = _pos.distanceToSquared(_back2) >= (c.smokeClear ?? 0) ** 2;
+    if (smokeCount > 0 && clearOfHand) {
       this._arcPoint(lerp(this._lastU, this.u, Math.random()), _pos);
       _emit.position = _pos;
       _emit.radius = radius * 1.1;
