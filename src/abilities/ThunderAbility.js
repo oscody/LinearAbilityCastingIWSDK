@@ -570,7 +570,9 @@ export class ThunderAbility extends Ability {
     if (bolt.pop <= 0) return;
     const c = this.config;
     const g = settings.global;
-    if (bolt.grounded) {
+    // Sky strikes land on the main bolt's line, which is already burnt: their
+    // own decals were invisible extra overdraw (~2 ms at level 9 on the Quest).
+    if (bolt.grounded && !bolt.shake) {
       _extraA.set(bolt.to.x, 0, bolt.to.z);
       this.ctx.decals.spawn(DecalType.ARC, _extraA, {
         radius: c.arcRadius * 1.6 * bolt.pop,

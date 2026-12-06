@@ -224,15 +224,26 @@ const DECAL_FRAGMENT = /* glsl */ `
       // not a burn. Sampling in 2D and warping the lookup lets the filaments
       // meander and fork the way current actually does. uWidth is how finely it
       // splits.
-      float warp = fbm3(vec3(c * 1.7, uSeed * 3.0)) * 0.5;
-      float fil = ridged(vec3(c * (2.4 + uWidth * 4.0) + warp, uSeed * 11.0), 4);
-      float veins = smoothstep(0.70, 0.96, fil);
-
+      //
+      // PORT NOTE (Phase 6, thunder v2): 5 noise lookups per pixel instead of
+      // 11 (one octave for the warp and the edge, three for the veins), and the
+      // veins are skipped outside the ragged front. Big overlapping burns were
+      // ~2.2 ms of a level-10 cast on the Quest.
       // A ragged front that opens outward, so the mark spreads from the strike
       // rather than appearing whole.
       float grow = pow(uAge, 0.35);
-      float edge = d + fbm3(vec3(c * 2.2, uSeed * 5.0)) * 0.25;
+      float edge = d + snoise(vec3(c * 2.2, uSeed * 5.0)) * 0.25;
       float front = smoothstep(grow, grow * 0.15, edge);
+      if (front * fadeOut * uIntensity < 0.004) discard;
+
+      float warp = snoise(vec3(c * 1.7, uSeed * 3.0)) * 0.5;
+      // Three octaves of the shared ridged() (which always runs four).
+      vec3 rp = vec3(c * (2.4 + uWidth * 4.0) + warp, uSeed * 11.0);
+      float fil = 0.5 * (1.0 - abs(snoise(rp)));
+      rp *= 2.06; fil += 0.25 * (1.0 - abs(snoise(rp)));
+      rp *= 2.06; fil += 0.125 * (1.0 - abs(snoise(rp)));
+      fil += 0.0625 * 0.5; // the missing octave's average, so veins keep their threshold
+      float veins = smoothstep(0.70, 0.96, fil);
       float hot = veins * front * (1.0 - smoothstep(0.0, 0.45, uAge));
 
       alpha = clamp(veins * front * 1.1, 0.0, 1.0) * fadeOut;

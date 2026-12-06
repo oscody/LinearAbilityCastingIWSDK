@@ -383,3 +383,20 @@ re-laddered (3 filaments and burns at 5; 6 filaments, scorch and motes at 6).
 - Test harness: after a reload the page reloads itself once more a few seconds
   later (and drops out of VR), so wait ~10 s before testing.
 - Picture: `images/quest-thunder-v2-sky-L7.jpg`.
+
+**Pass F (Rolling storm 9-10 + speed): done.**
+- First numbers: L9 13.6-13.8 ms (casts up to 14.8), L10 13.3-13.6.
+- Hide one part at a time (L9): flash, sparks: no change; smoke −1.2 ms;
+  **all decals −2.5 ms**. By decal type (L10): electric burn (ARC) −2.2 ms,
+  scorch and ring ~0. Fewer burns (`arcRate` 0.6) did not help: the cost is
+  per pixel, not per burn.
+- Fixes: (1) sky strikes no longer add their own burn + scorch (they land on
+  the already-burnt line; small gain); (2) the ARC decal shader does 5 noise
+  lookups per pixel instead of 11 and discards pixels outside the burn's edge
+  before the vein noise (the shared `ridged()` always ran 4 octaves).
+  Lesson 1.18 extended.
+- Quest, 5 casts at 10 m, twice each: **L9 12.3 / 12.5 ms, L10 13.0 / 12.6 ms**
+  (goal ≤ 13.9 met twice), at most 2 frames over 25 ms in 5 casts, no new
+  shaders. The burns look the same.
+- Picture: `images/quest-thunder-v2-storm-L10.jpg` (hand bolt, sky strikes,
+  ring, burns).
