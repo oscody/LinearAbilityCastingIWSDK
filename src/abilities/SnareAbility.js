@@ -187,6 +187,7 @@ export class SnareAbility extends Ability {
       shape: ParticleShape.SMOKE,
       additive: false,
       curl: true,
+      cheapSmoke: true, // PORT NOTE: one noise octave on the Quest (Phase 9 S2, as the others)
       softFade: 1.1
     });
     this.smoke.uniforms.uDrag.value = 1.8;

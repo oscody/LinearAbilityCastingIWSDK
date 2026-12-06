@@ -197,3 +197,11 @@ the source, aimed with the circle (Z0):
 - Quest: cage, rim arcs and field (`quest-snare-port.jpg`), the leash
   racing from the hand (`quest-snare-leash.jpg`). No errors.
 - Speed as ported: 3 casts at 10 m, **13.7 / 14.1 ms, 0 frames over 25**.
+
+**S2 (Snare speed): done 2026-12-06. 11.2 / 11.1 ms, 0 frames over 25**
+(3 casts at 10 m, fresh page, 0 shaders compiled during casts).
+- Hunt: hiding smoke → 11.1 (idle); cage −0.6, decals −0.9, field and
+  particles ~0.
+- One change: `cheapSmoke` on snare's smoke, as on the other three.
+  Smoke only, the cage and field are untouched; **owner to check the smoke
+  worn** (as for thunder).
