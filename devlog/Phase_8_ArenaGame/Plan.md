@@ -127,3 +127,20 @@ real layout and seed in headless Chromium).
 - Fixed while making it: lintels floated (now rest on the gateposts, south one
   fallen); dark gap between floor edge and wall (paved to the wall); floor
   tile repeated visibly from above (vertex-colour patches).
+
+**A0 approved by the owner (2026-12-06): "start building it".**
+
+**A1 (painted floor): done 2026-12-06.** `floor.ts` paves a ring mesh out to
+the wall (`PAVED_RADIUS` 28.9 m) with world UVs and vertex-colour patches
+(`PAVING` in `layout.ts`); `palette.ts` makes the painted `DataTexture`
+(sRGB, mipmaps, anisotropy 4). New setting `paintedFloorTint` (white)
+replaces `floorColor` for the floor, which would have darkened the paint to
+near black.
+- Quest: painting takes **0.84 s** at 1024 px (0.21 s at 512), once at page
+  load. Fine at load; never paint during play.
+- Quest cost, thunder L10 at 24 m, painted vs plain, 3x interleaved:
+  11.3 / 11.5 / 11.5 vs 11.3 / 11.3 / 11.2 ms: **about +0.15 ms** (limit 0.5).
+- Looks darker than the Mac preview (game lighting is dimmer): tune in A6.
+  Picture: `quest-A1-floor.jpg`.
+- Trap: the first Quest reload didn't happen (`qreload` reported "ready" from
+  the old page). Check the page's uptime (`performance.now()`) after a reload.

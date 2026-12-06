@@ -92,6 +92,52 @@ export function groundHeightAt(x: number, z: number): number {
 /** Ground under everything: reaches the back of the cliffs, so nothing floats. */
 export const GROUND_RADIUS = CLIFF.radius + CLIFF.thickness;
 
+/**
+ * Phase 8 makeover: the courtyard wall ring, just outside the pillar ring and
+ * inside the cliffs. Gaps at the gates. Battlements on top, some broken.
+ */
+export const WALL = {
+  radius: 29.5,
+  thickness: 1.2,
+  height: 2.6,
+  /** Length of one wall segment along the ring. */
+  segment: 2.4,
+  ruinedChance: 0.18,
+  ruinedMinHeight: 0.45,
+  ruinedMaxHeight: 0.75,
+  merlonWidth: 0.75,
+  merlonMinHeight: 0.55,
+  merlonMaxHeight: 0.9,
+  merlonMissingChance: 0.22,
+  buttressEvery: 4,
+  /** Extra clearance either side of a gate corridor (the gateposts' width). */
+  gateMargin: 1.2,
+} as const;
+
+/**
+ * The paving runs up to the wall's inner face. Look only: the fight still aims
+ * out to `FLOOR_RADIUS`.
+ */
+export const PAVED_RADIUS = WALL.radius - WALL.thickness / 2;
+
+/** Soft light/dark patches on the paving (vertex colours), so the tile doesn't read as a grid. */
+export const PAVING = {
+  /** Vertex rings across the paving (about 1.5 m apart) and segments round it. */
+  rings: 20,
+  segments: 128,
+  /** Size of the big and the small patches, metres. */
+  patchSize: 7,
+  detailSize: 3,
+  /** Brightness range: base + spread x noise. */
+  base: 0.72,
+  spread: 0.5,
+  /** Paving beyond the fight radius is a little darker. */
+  beyondFight: 0.85,
+  /** Darker band along the wall: its width (m) and how dark it gets at the wall. */
+  wallBand: 2.5,
+  wallDark: 0.8,
+} as const;
+
 /** Thickness of the invisible collider's ground slab (VR_BEST_PRACTICES 5.5). */
 export const COLLIDER_THICKNESS = 0.2;
 

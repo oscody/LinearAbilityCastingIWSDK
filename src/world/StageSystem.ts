@@ -60,7 +60,7 @@ export class StageSystem extends createSystem({}) {
 
     // Floor. Shared by the arena floor (and the old board), so mutating the
     // shared prototype material is the intended path (see `arena/palette.ts`).
-    floorMaterial.color.copy(getColor(env.floorColor));
+    floorMaterial.color.copy(getColor(env.paintedFloorTint));
     floorMaterial.roughness = env.floorRoughness;
 
     // Direction *toward* the key light, mirrored from the stage's sun angles so

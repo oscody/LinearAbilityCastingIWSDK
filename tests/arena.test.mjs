@@ -15,6 +15,7 @@ const {
   ARENA_SEED,
   CLIFF,
   FLOOR_RADIUS,
+  PAVED_RADIUS,
   GATES,
   GATE_HALF_WIDTH,
   GROUND_RADIUS,
@@ -136,10 +137,13 @@ function dropOn(mesh, x, z) {
   return hits.length ? hits[0] : null;
 }
 
-test('the visible floor is a disc of FLOOR_RADIUS at y = 0, facing up', () => {
+test('the visible floor is paved out to the wall (PAVED_RADIUS) at y = 0, facing up, textured', () => {
   const floor = buildArena().getObjectByName('Arena floor');
   const box = floor.geometry.boundingBox;
-  assert.ok(Math.abs(box.max.x - FLOOR_RADIUS) < 1e-5 && Math.abs(box.min.z + FLOOR_RADIUS) < 1e-5);
+  assert.ok(PAVED_RADIUS > FLOOR_RADIUS, 'paving reaches past the fight radius');
+  assert.ok(Math.abs(box.max.x - PAVED_RADIUS) < 1e-5 && Math.abs(box.min.z + PAVED_RADIUS) < 1e-5);
+  assert.ok(floor.material.map, 'painted texture');
+  assert.ok(floor.geometry.getAttribute('color'), 'vertex-colour patches');
   assert.ok(Math.abs(box.min.y) < 1e-9 && Math.abs(box.max.y) < 1e-9, 'flat at y = 0');
   assert.equal(floor.material.side, FrontSide);
   const hit = dropOn(floor, 3, 4);

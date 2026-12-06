@@ -1762,6 +1762,9 @@ export const settings = {
     shadowBias: -0.0008,
     shadowRadius: 2.2,
     floorColor: '#191f27',
+    // Phase 8: multiplies the painted flagstones (arena/textures.ts). White =
+    // the colours as painted; darken here to grade the whole floor.
+    paintedFloorTint: '#ffffff',
     floorTint: '#232b35',
     floorRoughness: 0.88,
     floorSheen: 0.34,
