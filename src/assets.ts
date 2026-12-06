@@ -6,12 +6,21 @@
  */
 
 import { AssetType, defineAssets } from '@iwsdk/core';
+import arena from './scene-assets/arena.scene-asset.js';
+import arenaCollider from './scene-assets/arena-collider.scene-asset.js';
 import groundBoard from './scene-assets/ground-board.scene-asset.js';
 
 const publicAssetUrl = (filePath: string): string =>
   `${import.meta.env.BASE_URL}${filePath.replace(/^\/+/u, '')}`;
 
 export default defineAssets({
+  /** Phase 7 graybox arena (visible, merged) and its invisible walk collider. */
+  arena,
+  'arena-collider': arenaCollider,
+  /**
+   * The old 8 m board. No longer placed in the scene; kept registered so the
+   * Quest board-vs-arena comparison (Phase 7 plan, step 6) is a scene swap.
+   */
   'ground-board': groundBoard,
 
   /**

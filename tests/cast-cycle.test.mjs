@@ -14,7 +14,9 @@ const js = ts.transpileModule(`class Harness { ${members} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const frame = { uTime: { value: 0 } };
-const Harness = new Function('frame', `${js}; return Harness;`)(frame);
+// `debugCast` puts the origin on the ground under the player (arena/layout.ts).
+const groundHeightAt = () => 0;
+const Harness = new Function('frame', 'groundHeightAt', `${js}; return Harness;`)(frame, groundHeightAt);
 
 function setup() {
   const harness = new Harness();

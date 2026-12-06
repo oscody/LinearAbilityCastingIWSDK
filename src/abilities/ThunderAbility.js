@@ -314,7 +314,7 @@ export class ThunderAbility extends Ability {
       .copy(this.origin)
       .addScaledVector(this.direction, c.handForward)
       .addScaledVector(this.side, c.handSide);
-    out.y = c.handHeight;
+    out.y = c.handHeight + this.casterY; // above the ground the caster stands on
     return out;
   }
 
@@ -342,7 +342,8 @@ export class ThunderAbility extends Ability {
   _axisPoint(s, out) {
     const t = saturate(s);
     // PORT NOTE (Phase 6): a plain lerp between the two ends, so it also holds
-    // for a posed (hand-fired) bolt. Identical to the source's version otherwise.
+    // for a posed (hand-fired) bolt. Identical to the source's version otherwise,
+    // including Phase 7's lift by `casterY` (it is in `_handPoint`).
     out.lerpVectors(this._handPoint(_axisA), this._impactPoint(_axisB), t);
     out.y += this.config.sag * Math.sin(t * Math.PI);
     return out;
@@ -359,7 +360,8 @@ export class ThunderAbility extends Ability {
     if (!pose) return;
     this._poseHand.copy(pose.hand);
     this._poseTarget.copy(pose.target);
-    this._grounded = pose.target.y < 0.3;
+    // On the ground (the arena floor or the raised platform), not in the air.
+    this._grounded = pose.target.y < this.floorY(pose.target.x, pose.target.z) + 0.05;
   }
 
   /**
@@ -398,7 +400,7 @@ export class ThunderAbility extends Ability {
       this._arcTimer = 0.25;
       this._arcLast.copy(_pos);
       if (this._grounded) {
-        _target.set(_pos.x, 0, _pos.z);
+        _target.set(_pos.x, this.floorY(_pos.x, _pos.z), _pos.z);
         this.ctx.decals.spawn(DecalType.ARC, _target, {
           radius: c.arcRadius * randRange(0.8, 1.2),
           life: c.arcLife,
@@ -573,7 +575,7 @@ export class ThunderAbility extends Ability {
     // Sky strikes land on the main bolt's line, which is already burnt: their
     // own decals were invisible extra overdraw (~2 ms at level 9 on the Quest).
     if (bolt.grounded && !bolt.shake) {
-      _extraA.set(bolt.to.x, 0, bolt.to.z);
+      _extraA.set(bolt.to.x, this.floorY(bolt.to.x, bolt.to.z), bolt.to.z);
       this.ctx.decals.spawn(DecalType.ARC, _extraA, {
         radius: c.arcRadius * 1.6 * bolt.pop,
         life: c.arcLife,
@@ -816,7 +818,8 @@ export class ThunderAbility extends Ability {
     const smokeCount = Math.round(this.smokeEmitter.tick(dt, c.smokeRate * scale) * g.particleCount);
     if (smokeCount > 0) {
       // Smoke comes off the *floor*, not the bolt — it is the scorch burning.
-      this.pointAt(Math.random() * reach, _pos).setY(0.15);
+      this.pointAt(Math.random() * reach, _pos);
+      _pos.y = this.floorY(_pos.x, _pos.z) + 0.15;
       _emit.position = _pos;
       _emit.radius = c.scorchRadius * 2.5;
       _emit.direction = _dir.set(0, 1, 0);
@@ -834,7 +837,8 @@ export class ThunderAbility extends Ability {
 
     const debrisCount = Math.round(this.debrisEmitter.tick(dt, c.debrisRate * scale) * g.particleCount);
     if (debrisCount > 0) {
-      this.pointAt(Math.random() * reach, _pos).setY(0.06);
+      this.pointAt(Math.random() * reach, _pos);
+      _pos.y = this.floorY(_pos.x, _pos.z) + 0.06;
       _emit.position = _pos;
       _emit.radius = c.scorchRadius * 1.8;
       _emit.direction = _dir.copy(this.direction).multiplyScalar(0.3).setY(1).normalize();
@@ -1004,11 +1008,12 @@ export class ThunderAbility extends Ability {
 
     // Chain (level 3): the spark jumps on along the floor, spot to spot.
     const hops = this._grounded ? Math.round(c.chain ?? 0) : 0;
-    _extraA.set(_target.x, 0, _target.z);
+    _extraA.set(_target.x, this.floorY(_target.x, _target.z), _target.z);
     for (let i = 0; i < hops; i++) {
       _extraB.copy(_extraA)
         .addScaledVector(this.direction, randRange(1.4, 2.0))
         .addScaledVector(this.side, randRange(-0.9, 0.9));
+      _extraB.y = this.floorY(_extraB.x, _extraB.z);
       this._queueExtra(_extraA, _extraB, 0.05 + i * 0.12, {
         grow: 0.05, life: 0.14, fadeOut: 0.2,
         sag: 0.55, spread: 0.04, strands: 1, pop: 0.8 - i * 0.2, grounded: true
@@ -1024,7 +1029,7 @@ export class ThunderAbility extends Ability {
       const s = strikes === 1 ? 1 : lerp(0.3, 1, i / (strikes - 1));
       this.pointAt(s, _extraB);
       if (!last) _extraB.addScaledVector(this.side, randRange(-0.6, 0.6));
-      _extraB.y = 0;
+      _extraB.y = this.floorY(_extraB.x, _extraB.z);
       _extraA.copy(_extraB)
         .addScaledVector(this.side, randRange(-1.5, 1.5))
         .addScaledVector(this.direction, randRange(-1, 1));

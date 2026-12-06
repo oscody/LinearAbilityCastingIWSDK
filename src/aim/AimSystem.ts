@@ -42,6 +42,7 @@ import { settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
+import { groundHeightAt } from '../arena/layout.js';
 
 
 /** A held thunder Arc, as AimSystem drives it (see ThunderAbility). */
@@ -257,7 +258,10 @@ export class AimSystem extends createSystem({}) {
     this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
 
     this.camera.getWorldPosition(this.origin);
-    this.origin.y = 0;
+    // The caster's feet: the ground under the head, so a cast from the raised
+    // platform starts on its top, not inside it. The landing side stays on the
+    // floor plane (y = 0) in `aimTarget`.
+    this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
 
     this.hasHit = false;
     const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
@@ -410,8 +414,17 @@ export class AimSystem extends createSystem({}) {
     pose.hand.copy(hand);
     const t = dir.y < -1e-3 ? -hand.y / dir.y : Infinity;
     pose.target.copy(hand).addScaledVector(dir, Math.min(t, range));
-    if (t <= range) pose.target.y = 0;
-    this.poseOrigin.set(hand.x, 0, hand.z);
+    if (t <= range) {
+      pose.target.y = 0;
+      // Phase 7: aimed at the raised platform, stop on its top, not inside it.
+      const top = groundHeightAt(pose.target.x, pose.target.z);
+      if (top > 0) {
+        pose.target.copy(hand).addScaledVector(dir, (top - hand.y) / dir.y);
+        pose.target.y = groundHeightAt(pose.target.x, pose.target.z);
+      }
+    }
+    // The caster's feet: the ground under the hand (the platform top, or 0).
+    this.poseOrigin.set(hand.x, groundHeightAt(hand.x, hand.z), hand.z);
     this.poseDir.set(pose.target.x - hand.x, 0, pose.target.z - hand.z);
     this.poseDistance = Math.max(0.1, this.poseDir.length());
     if (this.poseDir.lengthSq() < 1e-6) this.poseDir.set(dir.x, 0, dir.z);

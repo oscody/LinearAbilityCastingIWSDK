@@ -1,0 +1,326 @@
+/**
+ * The arena plan as numbers (devlog/Phase_7_Arena/Plan.md). Every builder, the
+ * collider, and later the enemy spawner read from here, so scenery, walking and
+ * gates always agree. Keep every radius here and nowhere else: the later 50 m
+ * enlargement should be mostly a change to this file.
+ *
+ * Coordinates: +Y up, floor top at y = 0 (the aim plane, `src/aim/AimSystem.ts`).
+ * Compass angles: 0 = north = -Z (the way the player faces at spawn),
+ * PI/2 = east = +X. See `compassToXZ`.
+ *
+ * Deterministic: the same seed always gives the same arena, in both the editor
+ * and the runtime realm (VR_BEST_PRACTICES 4.13).
+ */
+
+import { makeRandom, range } from './util.js';
+
+/** Seed for everything random in the arena. Change it for a different arena. */
+export const ARENA_SEED = 20261206;
+
+// ---------------------------------------------------------------------------
+// Radii (meters)
+// ---------------------------------------------------------------------------
+
+/** Flat, clear fighting floor. Thunder's range is 24 m. */
+export const FLOOR_RADIUS = 24;
+
+/** Centre platform, the spawn point. A low frustum so it can be walked onto. */
+export const PLATFORM = {
+  /** Radius of the flat top. */
+  radius: 1.5,
+  /** Height of the top above the floor; the player spawns standing here. */
+  height: 0.3,
+  /** Radius at the floor: wider than the top, so the edge is a ramp, not a step. */
+  footRadius: 2.1,
+  segments: 24,
+} as const;
+
+/** The ring of broken pillars and rubble that frames the fighting floor. */
+export const PILLAR_RING = {
+  /** Inner edge of the ring; nothing in it reaches inside this. */
+  inner: 24,
+  /** Outer edge of the ring. */
+  outer: 28,
+} as const;
+
+/** The low cliff wall that closes the world. */
+export const CLIFF = {
+  /** Inner face of the wall. */
+  radius: 32,
+  /** Depth of each slab, outward from the inner face. */
+  thickness: 3,
+  minHeight: 2.6,
+  maxHeight: 4.6,
+  /** Slabs around the ring; they overlap a little so the wall reads as solid. */
+  segments: 40,
+  /** Max random lean (radians) of a slab, toward or away from the centre. */
+  maxLean: 0.12,
+} as const;
+
+/**
+ * Raised ground the player can stand on, as round frustums: a flat top of
+ * `radius` at `height`, sloping down to the floor at `footRadius`. The visible
+ * mesh and the collider use the same numbers. Add more spots here and
+ * `groundHeightAt` follows.
+ */
+export const RAISED_GROUND: ReadonlyArray<{
+  x: number;
+  z: number;
+  radius: number;
+  footRadius: number;
+  height: number;
+}> = [{ x: 0, z: 0, radius: PLATFORM.radius, footRadius: PLATFORM.footRadius, height: PLATFORM.height }];
+
+/**
+ * Height of the walkable ground at (x, z): `PLATFORM.height` on the platform
+ * top, a straight ramp down its sloped side, 0 on the open floor. Pure and
+ * allocation-free, so systems can call it every frame.
+ */
+export function groundHeightAt(x: number, z: number): number {
+  let y = 0;
+  for (const spot of RAISED_GROUND) {
+    const r = Math.hypot(x - spot.x, z - spot.z);
+    if (r >= spot.footRadius) continue;
+    const h = r <= spot.radius
+      ? spot.height
+      : (spot.height * (spot.footRadius - r)) / (spot.footRadius - spot.radius);
+    if (h > y) y = h;
+  }
+  return y;
+}
+
+/** Ground under everything: reaches the back of the cliffs, so nothing floats. */
+export const GROUND_RADIUS = CLIFF.radius + CLIFF.thickness;
+
+/** Thickness of the invisible collider's ground slab (VR_BEST_PRACTICES 5.5). */
+export const COLLIDER_THICKNESS = 0.2;
+
+/** Radial segments of the floor discs. */
+export const FLOOR_SEGMENTS = 96;
+
+// ---------------------------------------------------------------------------
+// Gates
+// ---------------------------------------------------------------------------
+
+/** Four gaps in the pillar ring: N, E, S, W. The enemy spawner reads these. */
+export const GATES = [
+  { name: 'N', angle: 0 },
+  { name: 'E', angle: Math.PI / 2 },
+  { name: 'S', angle: Math.PI },
+  { name: 'W', angle: (3 * Math.PI) / 2 },
+] as const;
+
+/** Half the width of each gate's clear corridor. */
+export const GATE_HALF_WIDTH = 3;
+
+// ---------------------------------------------------------------------------
+// Pillars and rubble
+// ---------------------------------------------------------------------------
+
+export const PILLAR = {
+  /** Pillars between each pair of neighbouring gates (4 arcs, so 4x this). */
+  perArc: 3,
+  radius: 0.55,
+  /** Radial segments; low, it is a graybox. */
+  segments: 8,
+  minHeight: 3.4,
+  maxHeight: 4.8,
+  /** Chance a pillar is broken: shorter and leaning. */
+  brokenChance: 0.45,
+  brokenMinHeight: 0.9,
+  brokenMaxHeight: 2.4,
+  /** Max lean of a broken pillar (radians). */
+  maxTilt: 0.18,
+  /** Square plinth under every pillar: width as a multiple of the radius, and height. */
+  plinthScale: 2.8,
+  plinthHeight: 0.3,
+} as const;
+
+/** Taller square posts on either side of each gate, so the gaps read as gates. */
+export const GATEPOST = {
+  halfSize: 0.6,
+  height: 5.6,
+  /** Extra clearance between the corridor edge and the post. */
+  margin: 0.3,
+} as const;
+
+export const RUBBLE = {
+  minPerPillar: 1,
+  maxPerPillar: 3,
+  /** Distance from the pillar centre. */
+  minOffset: 1.0,
+  maxOffset: 2.4,
+  minSize: 0.3,
+  maxSize: 0.9,
+  minHeight: 0.15,
+  maxHeight: 0.5,
+} as const;
+
+/** Height of the invisible blockers that stand in for pillars and posts. */
+export const BLOCKER_HEIGHT = 3;
+
+// ---------------------------------------------------------------------------
+// Generated layout
+// ---------------------------------------------------------------------------
+
+export interface PillarSpec {
+  x: number;
+  z: number;
+  height: number;
+  broken: boolean;
+  /** Lean about the X and Z axes (radians). */
+  tiltX: number;
+  tiltZ: number;
+  yaw: number;
+  /** Radius of a circle on the floor that contains the whole pillar and plinth. */
+  footprint: number;
+}
+
+export interface BoxSpec {
+  x: number;
+  z: number;
+  /** Width (local X), height, depth (local Z). */
+  size: [number, number, number];
+  yaw: number;
+  footprint: number;
+}
+
+export interface CliffSpec {
+  /** Compass angle of the slab's centre. */
+  angle: number;
+  height: number;
+  /** Arc length covered, including overlap. */
+  width: number;
+  lean: number;
+}
+
+export interface ArenaLayout {
+  pillars: PillarSpec[];
+  gateposts: BoxSpec[];
+  rubble: BoxSpec[];
+  cliffs: CliffSpec[];
+}
+
+/** Point at compass `angle` and `radius` on the floor: [x, z]. */
+export function compassToXZ(angle: number, radius: number): [number, number] {
+  return [Math.sin(angle) * radius, -Math.cos(angle) * radius];
+}
+
+/**
+ * How far a floor circle at (x, z) with radius `footprint` stays clear of every
+ * gate corridor. Negative means it pokes into a gate. A corridor runs from the
+ * centre out through the gate, `GATE_HALF_WIDTH` either side of its axis.
+ */
+export function gateClearance(x: number, z: number, footprint: number): number {
+  let clearance = Infinity;
+  for (const gate of GATES) {
+    const [gx, gz] = compassToXZ(gate.angle, 1);
+    const along = x * gx + z * gz;
+    if (along <= 0) continue; // behind the centre: the other side's corridor
+    const lateral = Math.abs(x * gz - z * gx);
+    clearance = Math.min(clearance, lateral - GATE_HALF_WIDTH - footprint);
+  }
+  return clearance;
+}
+
+/** Angle from a gate's axis that keeps a footprint clear of it, at `radius`. */
+function gateHalfAngle(radius: number, footprint: number): number {
+  return Math.asin(Math.min(1, (GATE_HALF_WIDTH + footprint) / radius));
+}
+
+/** Build the arena's layout from a seed. Pure and deterministic. */
+export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
+  const rand = makeRandom(seed);
+  const pillars: PillarSpec[] = [];
+  const gateposts: BoxSpec[] = [];
+  const rubble: BoxSpec[] = [];
+  const cliffs: CliffSpec[] = [];
+
+  const ringMid = (PILLAR_RING.inner + PILLAR_RING.outer) / 2;
+  const postFootprint = GATEPOST.halfSize * Math.SQRT2;
+  const plinthHalf = (PILLAR.radius * PILLAR.plinthScale) / 2;
+
+  // Gateposts: one on each side of every gate, on the middle of the ring.
+  for (const gate of GATES) {
+    const half = gateHalfAngle(ringMid, postFootprint + GATEPOST.margin);
+    for (const side of [-1, 1]) {
+      const angle = gate.angle + side * half;
+      const [x, z] = compassToXZ(angle, ringMid);
+      gateposts.push({
+        x,
+        z,
+        size: [GATEPOST.halfSize * 2, GATEPOST.height, GATEPOST.halfSize * 2],
+        yaw: -angle,
+        footprint: postFootprint,
+      });
+    }
+  }
+
+  // Pillars: spread along each arc between neighbouring gates, clear of the posts.
+  for (let g = 0; g < GATES.length; g++) {
+    const start = GATES[g].angle;
+    const end = g + 1 < GATES.length ? GATES[g + 1].angle : GATES[0].angle + Math.PI * 2;
+    for (let k = 0; k < PILLAR.perArc; k++) {
+      const broken = rand() < PILLAR.brokenChance;
+      const height = broken
+        ? range(rand, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
+        : range(rand, PILLAR.minHeight, PILLAR.maxHeight);
+      const tilt = broken ? range(rand, 0, PILLAR.maxTilt) : 0;
+      const tiltDir = rand() * Math.PI * 2;
+      const lean = height * Math.sin(tilt);
+      const footprint = Math.max(plinthHalf * Math.SQRT2, PILLAR.radius + lean);
+      // Keep the whole footprint inside the ring.
+      const radius = range(rand, PILLAR_RING.inner + footprint, PILLAR_RING.outer - footprint);
+      // Free arc at this radius: clear of both gate corridors and their posts.
+      const keepOut = gateHalfAngle(radius, footprint + postFootprint * 2 + GATEPOST.margin);
+      const a0 = start + keepOut;
+      const a1 = end - keepOut;
+      const slot = (a1 - a0) / PILLAR.perArc;
+      const angle = a0 + slot * (k + 0.5 + range(rand, -0.3, 0.3));
+      const [x, z] = compassToXZ(angle, radius);
+      pillars.push({
+        x,
+        z,
+        height,
+        broken,
+        tiltX: Math.cos(tiltDir) * tilt,
+        tiltZ: Math.sin(tiltDir) * tilt,
+        yaw: rand() * Math.PI * 2,
+        footprint,
+      });
+    }
+  }
+
+  // Rubble: a few low boxes beside each pillar, kept in the ring and out of gates.
+  for (const p of pillars) {
+    const n = RUBBLE.minPerPillar + Math.floor(rand() * (RUBBLE.maxPerPillar - RUBBLE.minPerPillar + 1));
+    for (let i = 0; i < n; i++) {
+      const w = range(rand, RUBBLE.minSize, RUBBLE.maxSize);
+      const d = range(rand, RUBBLE.minSize, RUBBLE.maxSize);
+      const h = range(rand, RUBBLE.minHeight, RUBBLE.maxHeight);
+      const dir = rand() * Math.PI * 2;
+      const off = range(rand, RUBBLE.minOffset, RUBBLE.maxOffset);
+      const yaw = rand() * Math.PI * 2;
+      const x = p.x + Math.cos(dir) * off;
+      const z = p.z + Math.sin(dir) * off;
+      const footprint = Math.hypot(w, d) / 2;
+      const r = Math.hypot(x, z);
+      if (r - footprint < PILLAR_RING.inner || r + footprint > PILLAR_RING.outer) continue;
+      if (gateClearance(x, z, footprint) < 0) continue;
+      rubble.push({ x, z, size: [w, h, d], yaw, footprint });
+    }
+  }
+
+  // Cliffs: overlapping slabs all the way round. Arc length at the inner face.
+  const step = (Math.PI * 2) / CLIFF.segments;
+  for (let i = 0; i < CLIFF.segments; i++) {
+    cliffs.push({
+      angle: i * step + range(rand, -0.15, 0.15) * step,
+      height: range(rand, CLIFF.minHeight, CLIFF.maxHeight),
+      width: CLIFF.radius * step * range(rand, 1.15, 1.35),
+      lean: range(rand, -CLIFF.maxLean, CLIFF.maxLean),
+    });
+  }
+
+  return { pillars, gateposts, rubble, cliffs };
+}

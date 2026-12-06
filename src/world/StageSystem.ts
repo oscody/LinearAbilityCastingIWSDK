@@ -8,7 +8,7 @@
 import { AssetManager, createSystem, Texture, Vector3 } from '@iwsdk/core';
 import { DustMotes } from './DustMotes.js';
 import { LAYER } from '../core/Layers.js';
-import { boardMaterial } from '../scene-assets/ground-board.scene-asset.js';
+import { floorMaterial } from '../arena/palette.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
@@ -58,10 +58,10 @@ export class StageSystem extends createSystem({}) {
   update(delta: number): void {
     const env = settings.environment;
 
-    // Floor. One placement, so mutating the shared prototype material is the
-    // intended path (see the scene-asset module).
-    boardMaterial.color.copy(getColor(env.floorColor));
-    boardMaterial.roughness = env.floorRoughness;
+    // Floor. Shared by the arena floor (and the old board), so mutating the
+    // shared prototype material is the intended path (see `arena/palette.ts`).
+    floorMaterial.color.copy(getColor(env.floorColor));
+    floorMaterial.roughness = env.floorRoughness;
 
     // Direction *toward* the key light, mirrored from the stage's sun angles so
     // shaders that fake a normal agree with the lit meshes.

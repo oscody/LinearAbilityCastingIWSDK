@@ -55,6 +55,8 @@ export class Ability {
 
     /** Where the cast came from, on the floor. */
     this.origin = new Vector3();
+    /** Ground height under the caster's feet (the platform top, or 0). */
+    this.casterY = 0;
     /** Unit heading, flat. */
     this.direction = new Vector3(0, 0, 1);
     /** Unit lateral, `direction × up`. */
@@ -173,12 +175,15 @@ export class Ability {
   /**
    * Begin a cast.
    *
-   * @param {THREE.Vector3} origin     on the floor
+   * @param {THREE.Vector3} origin     the caster's feet; `y` is the ground they stand on
    * @param {THREE.Vector3} direction  unit, flat
    * @param {number} distance          metres
    */
   spawn(origin, direction, distance) {
     this.refreshConfig();
+    // The cast line itself stays on the floor plane (y = 0), where it lands;
+    // only effects at the caster's end lift by `casterY` / `floorY()`.
+    this.casterY = origin.y || 0;
     this.origin.set(origin.x, 0, origin.z);
     this.direction.copy(direction).setY(0).normalize();
     this.side.crossVectors(this.direction, _up).normalize();
@@ -197,6 +202,16 @@ export class Ability {
 
     this.group.visible = true;
     this.onSpawn();
+  }
+
+  /**
+   * Ground height at (x, z) for effects that sit "on the floor": the raised
+   * platform near the caster, 0 out on the arena. Falls back to 0 when the
+   * context has no ground lookup.
+   */
+  floorY(x, z) {
+    const ground = this.ctx.groundHeightAt;
+    return ground ? ground(x, z) : 0;
   }
 
   /** A point on the cast line. `s` is 0..1 along it. */
