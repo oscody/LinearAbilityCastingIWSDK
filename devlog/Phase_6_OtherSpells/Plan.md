@@ -70,3 +70,27 @@ that is the owner's call.
 **Still to check on the Quest:** how it looks worn, frame time while a bolt is out,
 and whether the bolt starting at a fixed point (1.28 m up, 0.55 m in front of
 your feet, as in the source) feels right, or should leave from your real hand.
+
+### Quest check (2026-12-06)
+
+Loaded over USB (`https://localhost:8081/?bench=off&vfx=v2&work=cache`), cast by
+script (`debugHold`), headset unworn.
+
+- **Works:** B switches to thunder; the panel reads `THUNDER READY`, then counts
+  down. The bolt, sparks, floor burns and ground ring all show
+  (`images/quest-thunder-bolt.jpg`; two bolts there, the first still fading).
+- **No new shaders compiled during casts** (63 programs before and after), so
+  building thunder at start works.
+- **Too slow.** Frame time between XR frames, aimed 10 m ahead, 1.2 s window per bolt:
+
+  | Window | Mean | p95 | Worst | Frames over 25 ms |
+  |---|---|---|---|---|
+  | Idle | 11.6 ms | 14.4 | 19.1 | 0 |
+  | Bolt 1 | 15.0 ms | 20.0 | 23.7 | 0 |
+  | Bolt 2 | 22.7 ms | 31.5 | 39.9 | 12 |
+  | Bolt 3 | 22.6 ms | 33.6 | 43.6 | 13 |
+
+  The 90 Hz budget is 11.1 ms (72 Hz: 13.9 ms). A bolt roughly doubles frame time.
+  Not yet known which part costs most: the bolt's wide glow (9 filaments x 2 passes,
+  starting 0.55 m in front of the face, so it covers a lot of screen), the smoke
+  (large, non-additive), or the sparks. Next: hide one part at a time and re-measure.
