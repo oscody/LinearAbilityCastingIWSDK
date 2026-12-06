@@ -305,3 +305,20 @@ quake, full).
 - Spam at L0/L5/L10: never more than one meteor on screen. **Cooldown at
   L10 is now 5.0 s from the cast** (the crater burns and withdraws for ~4 s;
   source cooldown 0.9 from the cast): for the owner to judge.
+
+**L-S (Snare levels): done 2026-12-06.** `LEVELS.snare` (11 rows) as
+sketched: Mark 0-3 (burnt circle, leash, live rim, thin spire), Tether 4
+(tendrils to the rim), Cage 5-10 (cage, updraft, charged floor, snap +
+shock rings, storm cage, full). The circle grows 1.4 → 4.4 m (`zoneRadius`,
+which the circle aim already reads per level).
+- New: `snapOvershoot` and `burstSmoke` (level-only, source 0.16 and 40),
+  no ring at `shockRadius: 0`, no leash burns at `trailRate: 0`,
+  `visibleDuration` (cooldown from when it has gone).
+- Quest, 2 casts per level: **11.1 ms at every level, 0 frames over 25, 0
+  shaders compiled** (the snare is cheap since S2). Pictures:
+  `quest-snare-L0.jpg` (small circle, behind the HUD), `-L4.jpg` (ring, thin
+  column, tendrils), `-L8.jpg` (tall cage, veins).
+- Unlike the sketch, the real "cage" is a funnel opening upward (the
+  source's column flare), not a dome over the circle.
+- Spam at L0/L5/L10: one trap on screen at most. Cooldown at L10 is now 4.9
+  s from the cast (on screen ~3.5 s + the source's 1.4).

@@ -234,6 +234,16 @@ export class SnareAbility extends Ability {
     return Math.max(0.05, this.config.fadeTime);
   }
 
+  /**
+   * PORT NOTE (Phase 9 levels): seconds the trap stays on screen, so the aim
+   * system starts the cooldown when it has gone (owner rule: never two of
+   * your own spells up at once).
+   */
+  get visibleDuration() {
+    const travel = this.length / Math.max(1, this.config.speed * settings.global.speed);
+    return travel + this.impactDuration + this.fadeDuration;
+  }
+
   /** A cage gutters where ice glints — a hard, quantised stutter. */
   lightShimmer() {
     const c = this.config;
@@ -308,7 +318,9 @@ export class SnareAbility extends Ability {
     const snap = Math.max(0.01, this.config.snapTime);
     const t = saturate(this._openTime / snap);
     const bump = Math.sin(Math.PI * Math.pow(t, 1.7));
-    return Easing.outCubic(t) * (1 + 0.16 * bump);
+    // PORT NOTE (Phase 9 levels): the overshoot is `snapOvershoot` (level-only,
+    // source 0.16); the low levels open without the snap.
+    return Easing.outCubic(t) * (1 + (this.config.snapOvershoot ?? 0.16) * bump);
   }
 
   _climbAmount() {
@@ -537,7 +549,7 @@ export class SnareAbility extends Ability {
     // Burns paid out per metre of travel, jittered off the line so they do not
     // read as a dotted trail.
     const step = 1 / Math.max(0.05, c.trailRate);
-    while (this.front - this._burnDistance >= step) {
+    while (c.trailRate > 0 && this.front - this._burnDistance >= step) {
       this._burnDistance += step;
       const s = saturate(this._burnDistance / this.length);
       this.pointAt(s, _pos);
@@ -781,7 +793,8 @@ export class SnareAbility extends Ability {
     });
 
     /* the ring that snaps outward across the floor, past the boundary */
-    this.ctx.decals.spawn(DecalType.SHOCKWAVE, _pos, {
+    // PORT NOTE (Phase 9 levels): no ring at the low levels.
+    if (c.shockRadius > 0) this.ctx.decals.spawn(DecalType.SHOCKWAVE, _pos, {
       radius: c.shockRadius * g.explosionIntensity,
       life: 0.65,
       width: 0.05,
@@ -850,7 +863,7 @@ export class SnareAbility extends Ability {
     _emit.size = 1.4;
     _emit.life = c.smokeLifetime * 1.2;
     _emit.spin = 0.5;
-    this.smoke.emit(Math.round(40 * g.particleCount), _emit);
+    this.smoke.emit(Math.round((c.burstSmoke ?? 40) * g.particleCount), _emit);
 
     this.ctx.shake.add(
       c.impactShake * g.explosionIntensity * g.cameraShake,

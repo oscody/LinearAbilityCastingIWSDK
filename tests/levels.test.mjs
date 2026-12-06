@@ -166,3 +166,33 @@ test('meteor follows its ladder: no fire volume below 5, chunks from 4, cracks f
     assert.ok(v(l, 'fissureArms') >= v(l - 1, 'fissureArms') || v(l - 1, 'fissureRadius') === 0, `arms ${l}`);
   }
 });
+
+// Phase 9: snare ladder (devlog/Phase_6_OtherSpells/concept/snare): Mark 0-3, Tether 4, Cage 5-10.
+test('snare ladder: 0-10, the top is exactly settings.snare, every key is real', () => {
+  assert.equal(maxLevel('snare'), 10);
+  assert.equal(levelOverrides('snare', 10), null);
+  for (const [i, row] of LEVELS.snare.entries()) {
+    for (const key of Object.keys(row)) assert.ok(key === 'snapOvershoot' || key === 'burstSmoke' || key in settings.snare, `level ${i}: unknown key ${key}`);
+  }
+});
+
+test('snare follows its ladder: leash 1, rim arcs 2, column 3, tendrils 4, cage 5, updraft 6, veins 7, snap 8', () => {
+  const v = (l, k) => levelValue('snare', l, k);
+  assert.equal(v(0, 'leashStrands'), 0); assert.ok(v(1, 'leashStrands') > 0);
+  assert.equal(v(1, 'rimArcs'), 0); assert.ok(v(2, 'rimArcs') > 0);
+  assert.equal(v(2, 'strands'), 0); assert.ok(v(3, 'strands') > 0);
+  assert.equal(v(3, 'tendrils'), 0); assert.ok(v(4, 'tendrils') > 0);
+  assert.equal(v(4, 'columnFlare'), 0); assert.ok(v(5, 'columnFlare') > 0);
+  assert.equal(v(5, 'updraftRate'), 0); assert.ok(v(6, 'updraftRate') > 0);
+  assert.equal(v(6, 'fieldVeins'), 0); assert.ok(v(7, 'fieldVeins') > 0);
+  for (let l = 0; l <= 7; l++) assert.ok(v(l, 'shockRadius') === 0 && v(l, 'snapOvershoot') === 0, `snap at ${l}`);
+  assert.ok(v(8, 'shockRadius') > 0 && (v(8, 'snapOvershoot') ?? 0.16) > 0);
+  for (let l = 1; l <= 10; l++) {
+    assert.ok(v(l, 'zoneRadius') > v(l - 1, 'zoneRadius'), `circle ${l}`);
+    assert.ok(v(l, 'range') > v(l - 1, 'range'), `range ${l}`);
+    assert.ok(v(l, 'cooldown') >= v(l - 1, 'cooldown'), `cooldown ${l}`);
+    assert.ok(v(l, 'strands') >= v(l - 1, 'strands'), `strands ${l}`);
+  }
+  // The circle always fits: the cast reaches at least its own radius.
+  for (let l = 0; l <= 10; l++) assert.ok(v(l, 'range') > v(l, 'zoneRadius') * 1.5, `reach ${l}`);
+});

@@ -399,6 +399,111 @@ export const LEVELS = {
     // 10 Cinder Fall (full): exactly `settings.meteor`.
     {},
   ],
+
+  // Snare (Voltaic Snare), Phase 9, circle-aimed. Ladder: devlog/Phase_6_OtherSpells/concept/snare
+  //   Mark   0-3  a burnt circle, the leash, arcs round the rim, a thin column
+  //   Tether 4    tendrils from the column to the rim
+  //   Cage   5-10 the full cage, updraft, charged floor, the snap, storm cage, all
+  // `zoneRadius` sizes the circle (the aim reads it per level). Level-only keys:
+  // `snapOvershoot` (source 0.16), `burstSmoke` (source 40). `shockRadius: 0`,
+  // `trailRate: 0` skip the ring and the leash burns. Cooldowns count from when
+  // the trap has gone (`visibleDuration`).
+  snare: [
+    // 0 Brand: a burnt circle of current on the floor, sparks round its edge.
+    {
+      range: 8, cooldown: 0.2, zoneRadius: 1.4, lifetime: 1.0, fadeTime: 0.4, snapOvershoot: 0,
+      leashStrands: 0, trailRate: 0, strands: 0, tendrils: 0, rimArcs: 0,
+      fieldFill: 0.3, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 0.4, fieldBoundaryGlow: 1.8,
+      arcRate: 1.5, arcRadius: 0.5, sparkRate: 40, updraftRate: 0, smokeRate: 0, debrisRate: 0, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, scorchRadius: 1.0, burstSize: 0.8, burstSparks: 20, burstDebris: 0, burstSmoke: 0,
+      lightIntensity: 5, castFlash: 0.02, impactFlash: 0.04, impactShake: 0.1, holdShake: 0, rumble: 0,
+    },
+    // 1 Leash: a leash of current races from your hand along the floor and plants it.
+    {
+      range: 10, cooldown: 0.25, zoneRadius: 1.8, lifetime: 1.2, fadeTime: 0.45, snapOvershoot: 0,
+      leashStrands: 1, trailRate: 0.6, strands: 0, tendrils: 0, rimArcs: 0,
+      fieldFill: 0.3, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 0.4, fieldBoundaryGlow: 2.0,
+      arcRate: 1.8, arcRadius: 0.6, sparkRate: 50, updraftRate: 0, smokeRate: 0, debrisRate: 0, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, scorchRadius: 1.2, burstSize: 0.9, burstSparks: 30, burstDebris: 0, burstSmoke: 0,
+      lightIntensity: 6, castFlash: 0.03, impactFlash: 0.05, impactShake: 0.12, holdShake: 0, rumble: 0,
+    },
+    // 2 Live rim: arcs crawl round the rim.
+    {
+      range: 11, cooldown: 0.3, zoneRadius: 2.2, lifetime: 1.4, fadeTime: 0.5, snapOvershoot: 0,
+      leashStrands: 1, trailRate: 0.7, strands: 0, tendrils: 0, rimArcs: 5,
+      fieldFill: 0.32, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 0.5, fieldBoundaryGlow: 2.2,
+      arcRate: 2.2, arcRadius: 0.7, sparkRate: 70, updraftRate: 0, smokeRate: 0, debrisRate: 0, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, scorchRadius: 1.3, burstSize: 1.1, burstSparks: 45, burstDebris: 5, burstSmoke: 0,
+      lightIntensity: 8, castFlash: 0.04, impactFlash: 0.07, impactShake: 0.18, holdShake: 0.01, rumble: 0,
+    },
+    // 3 Spire: a thin column of current rises from the middle.
+    {
+      range: 12, cooldown: 0.4, zoneRadius: 2.5, lifetime: 1.6, fadeTime: 0.55, snapOvershoot: 0,
+      leashStrands: 2, trailRate: 0.8, strands: 2, height: 2.6, columnSpread: 0.08, columnFlare: 0, columnWidth: 1.2,
+      tendrils: 0, rimArcs: 6,
+      fieldFill: 0.35, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 0.7, fieldBoundaryGlow: 2.3,
+      arcRate: 2.6, arcRadius: 0.8, sparkRate: 100, updraftRate: 0, smokeRate: 0, debrisRate: 4, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, scorchRadius: 1.4, burstSize: 1.3, burstSparks: 60, burstDebris: 10, burstSmoke: 4,
+      lightIntensity: 10, castFlash: 0.05, impactFlash: 0.09, impactShake: 0.25, holdShake: 0.015, rumble: 0.005,
+    },
+    // 4 Tether (evolution): tendrils lash from the column out to the rim.
+    {
+      range: 13, cooldown: 0.5, zoneRadius: 2.8, lifetime: 1.9, fadeTime: 0.6, snapOvershoot: 0,
+      leashStrands: 2, trailRate: 0.9, strands: 3, height: 3.2, columnSpread: 0.1, columnFlare: 0, columnWidth: 1.4,
+      tendrils: 8, rimArcs: 7,
+      fieldFill: 0.4, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 0.9, fieldBoundaryGlow: 2.4,
+      arcRate: 3.0, arcRadius: 0.9, sparkRate: 140, updraftRate: 0, smokeRate: 0, debrisRate: 8, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, scorchRadius: 1.4, burstSize: 1.6, burstSparks: 80, burstDebris: 20, burstSmoke: 8,
+      lightIntensity: 12, castFlash: 0.06, impactFlash: 0.12, impactShake: 0.35, holdShake: 0.025, rumble: 0.01,
+    },
+    // 5-10 Cage (evolution).
+    // 5 Cage: filaments arch from the top of the column down to the rim, re-striking.
+    {
+      range: 14, cooldown: 0.6, zoneRadius: 3.2, lifetime: 2.0, fadeTime: 0.65, snapOvershoot: 0,
+      leashStrands: 3, trailRate: 1.0, strands: 9, height: 5.5, columnSpread: 0.2, columnFlare: 0.45,
+      tendrils: 12, rimArcs: 9,
+      fieldFill: 0.45, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 1.0, fieldBoundaryGlow: 2.6,
+      arcRate: 3.5, arcRadius: 1.0, sparkRate: 190, updraftRate: 0, smokeRate: 20, debrisRate: 14, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, burstSize: 2.0, burstSparks: 110, burstDebris: 30, burstSmoke: 14,
+      lightIntensity: 15, castFlash: 0.07, impactFlash: 0.15, impactShake: 0.5, holdShake: 0.035, rumble: 0.012,
+    },
+    // 6 Updraft: the air inside is pulled up into the pillar.
+    {
+      range: 15, cooldown: 0.7, zoneRadius: 3.4, lifetime: 2.2, fadeTime: 0.7, snapOvershoot: 0,
+      strands: 10, height: 6.5, columnSpread: 0.22, columnFlare: 0.5, tendrils: 14, rimArcs: 10,
+      fieldFill: 0.48, fieldVeins: 0, fieldRings: 0, fieldSpokes: 0, fieldCore: 1.1, fieldBoundaryGlow: 2.7,
+      arcRate: 4.0, arcRadius: 1.05, sparkRate: 220, updraftRate: 150, smokeRate: 35, debrisRate: 18, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, burstSize: 2.2, burstSparks: 130, burstDebris: 38, burstSmoke: 20,
+      lightIntensity: 17, castFlash: 0.07, impactFlash: 0.17, impactShake: 0.55, holdShake: 0.045, rumble: 0.015,
+    },
+    // 7 Charged floor: the floor inside glows, veins of current through it.
+    {
+      range: 16, cooldown: 0.8, zoneRadius: 3.8, lifetime: 2.3, fadeTime: 0.7, snapOvershoot: 0,
+      strands: 11, height: 7.2, columnSpread: 0.23, columnFlare: 0.55, tendrils: 16, rimArcs: 11,
+      fieldVeins: 2.98, fieldRings: 2.4, fieldSpokes: 12,
+      arcRate: 4.4, arcRadius: 1.1, sparkRate: 250, updraftRate: 175, smokeRate: 50, debrisRate: 22, pulseRate: 0, ringRate: 0,
+      shockRadius: 0, burstSize: 2.4, burstSparks: 150, burstDebris: 45, burstSmoke: 26,
+      lightIntensity: 19, castFlash: 0.08, impactFlash: 0.2, impactShake: 0.65, holdShake: 0.05, rumble: 0.018,
+    },
+    // 8 Snap: the ring slams out past its edge and pulls back; shock rings.
+    {
+      range: 18, cooldown: 0.9, zoneRadius: 4.0, lifetime: 2.4, fadeTime: 0.72,
+      strands: 12, height: 8.0, tendrils: 17, rimArcs: 12, fieldSpokes: 16,
+      sparkRate: 280, updraftRate: 190, smokeRate: 60, debrisRate: 26, pulseRate: 1.0, ringRate: 1.0,
+      shockRadius: 6.0, burstSize: 2.6, burstSparks: 175, burstDebris: 52, burstSmoke: 32,
+      lightIntensity: 21, impactFlash: 0.23, impactShake: 0.75, holdShake: 0.06, rumble: 0.02,
+    },
+    // 9 Storm cage: bigger and brighter, more filaments.
+    {
+      range: 19, cooldown: 1.1, zoneRadius: 4.2, lifetime: 2.5,
+      strands: 14, height: 8.8, tendrils: 19, rimArcs: 13,
+      sparkRate: 300, updraftRate: 200, smokeRate: 65, debrisRate: 28, pulseRate: 1.3, ringRate: 1.2,
+      shockRadius: 6.5, burstSparks: 190, burstDebris: 56, burstSmoke: 36,
+      lightIntensity: 23, impactFlash: 0.25, impactShake: 0.8,
+    },
+    // 10 Voltaic Snare (full): exactly `settings.snare`.
+    {},
+  ],
 };
 
 /** Highest level of a spell (0 if it has no levels). */
