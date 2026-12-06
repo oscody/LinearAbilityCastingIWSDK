@@ -152,6 +152,7 @@ export class ThunderAbility extends Ability {
       shape: ParticleShape.SMOKE,
       additive: false,
       curl: true,
+      cheapSmoke: true, // PORT NOTE: one noise octave on the Quest (Phase 6 step 2)
       softFade: 1.1
     });
     this.smoke.uniforms.uDrag.value = 1.8;

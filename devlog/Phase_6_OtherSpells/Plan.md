@@ -161,3 +161,35 @@ forms yet (ice had Shard and Frost); thunder levels only change settings.
 - X / Y already change the level of whichever spell is selected; the panel
   shows `THUNDER L5` once thunder has levels.
 - Check on the Quest: levels 0, 5 and 10 look right, and none is slower than 10.
+
+### Loop log
+
+Each row is the mean frame time over five bolt windows (1.2 s each), on the Quest,
+aimed 10 m ahead. "Over 25" = frames over 25 ms across all five bolts.
+
+**Pass 1, part hunt (2026-12-06).** Baseline twice: 21.7 / 20.6 ms (idle 11.1).
+Then one part hidden per run:
+
+| Hidden | Bolt mean | Over 25 |
+|---|---|---|
+| nothing (baseline) | 21.7 / 20.6 | 53 / 43 |
+| bolt glow pass | 21.5 | 50 |
+| bolt core pass | 19.6 | 37 |
+| sparks | 21.4 | 49 |
+| motes | 22.6 | 73 |
+| **smoke** | **12.6** | **3** |
+| debris | 21.3 | 46 |
+| floor burns + scorches | 17.3 | 9 |
+| burst spheres | 19.8 | 29 |
+| screen flash | 19.8 | 45 |
+
+**The smoke is almost the whole cost.** It is faint (6% opacity) but each puff is
+a quad up to ~2.4 m wide, about 110 alive at once, and every pixel of every puff runs
+three layers of 3D noise (`fbm3`). Floor burns are second (~4 ms).
+
+Also: the first run compiled 7 shader programs during the casts (56 → 63), so
+building thunder at start misses some parts. A first-bolt hitch; fix in a later pass.
+
+**Pass 1 fix:** `cheapSmoke` option in `ParticleSystem` (one noise octave instead
+of three), used by thunder's smoke only. Ice's mist is unchanged.
+Result: **13.9 / 14.1 ms** (over 25: 15 / 14). Look check pending.

@@ -66,6 +66,7 @@ export class ParticleSystem {
    * @param {boolean} [options.stretch]            velocity-aligned stretching
    * @param {boolean} [options.swirl]              orbit around a travelling anchor
    * @param {boolean} [options.lit]                cheap directional shading (debris/leaves)
+   * @param {boolean} [options.cheapSmoke]         PORT NOTE: SMOKE with one noise octave, not three
    */
   constructor({
     name,
@@ -76,7 +77,8 @@ export class ParticleSystem {
     stretch = false,
     swirl = false,
     lit = false,
-    softFade = 0.6
+    softFade = 0.6,
+    cheapSmoke = false
   }) {
     this.name = name;
     this.capacity = capacity;
@@ -115,6 +117,7 @@ export class ParticleSystem {
     if (stretch) defines.USE_STRETCH = '';
     if (swirl) defines.USE_SWIRL = '';
     if (lit) defines.USE_LIT = '';
+    if (cheapSmoke) defines.CHEAP_SMOKE = '';
 
     this.material = new ShaderMaterial({
       defines,
@@ -513,7 +516,13 @@ const PARTICLE_FRAGMENT = /* glsl */ `
       return smoothstep(1.0, 0.0, d);
 
     #elif SHAPE == 1                     // SMOKE
-      float n = fbm3(vec3(c * 1.6, vSeed * 21.0 + uTime * 0.25));
+      #ifdef CHEAP_SMOKE
+        // PORT NOTE (Quest): one octave instead of fbm3's three. Faint, huge
+        // smoke puffs made this noise the single biggest cost of a thunder bolt.
+        float n = snoise(vec3(c * 1.6, vSeed * 21.0 + uTime * 0.25)) * 0.6;
+      #else
+        float n = fbm3(vec3(c * 1.6, vSeed * 21.0 + uTime * 0.25));
+      #endif
       return smoothstep(1.0, 0.05, d + n * 0.42) * 0.9;
 
     #elif SHAPE == 2                     // STREAK
