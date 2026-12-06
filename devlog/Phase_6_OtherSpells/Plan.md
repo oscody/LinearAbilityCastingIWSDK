@@ -209,3 +209,13 @@ arrow and line in `AimSystem`). Two traps on the way:
 
 Result: **no programs compiled during casts** (64 → 64 on the first run). Bolt mean
 14.1 / 14.0 ms, over 25 ms: 14 / 9 (about 2-3 per bolt). Goal not met yet.
+
+**Pass 3: what was left (2026-12-06).** Part hunt again, one run each: hiding floor
+burns → 11.9 ms, hiding burst spheres → 12.2 ms, everything else ~14 (no change).
+The burst spheres are **invisible today** (they fade by the missing depth texture,
+like the mist), yet cost ~2 ms a bolt. Fix: `BurstSystem.spawn` skips bursts while
+no scene depth texture exists. Nothing visible changes, for ice either (its bursts
+were invisible too), and they come back by themselves with the texture.
+
+Result: **12.6 / 12.5 ms, 0 frames over 25 ms** (two runs). **Step 2 goal met
+twice.** From 21.7 / 20.6 ms at the start.
