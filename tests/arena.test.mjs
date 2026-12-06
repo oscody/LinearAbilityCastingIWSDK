@@ -207,7 +207,7 @@ test('the collider walls the player in at the cliffs and blocks the pillars', ()
   assert.ok(gateHits[0].distance > PILLAR_RING.outer, 'nothing blocks a gate before the cliffs');
 });
 
-test('budget: at most 5 draw calls and 20k triangles, no shadows cast', (t) => {
+test('budget (Phase 8 makeover): at most 8 draw calls and 30k triangles, no shadows cast', (t) => {
   const arena = buildArena();
   let drawCalls = 0;
   let triangles = 0;
@@ -226,8 +226,8 @@ test('budget: at most 5 draw calls and 20k triangles, no shadows cast', (t) => {
   const colliderTris = c.index.count / 3;
   t.diagnostic(`arena: ${drawCalls} draw calls, ${triangles} triangles, ${materials.size} materials`);
   t.diagnostic(`collider (never drawn): ${colliderTris} triangles`);
-  assert.ok(drawCalls <= 5, `${drawCalls} draw calls`);
-  assert.ok(triangles <= 20000, `${triangles} triangles`);
+  assert.ok(drawCalls <= 8, `${drawCalls} draw calls`);
+  assert.ok(triangles <= 30000, `${triangles} triangles`);
   assert.equal(drawCalls, materials.size, 'one mesh per material');
 });
 

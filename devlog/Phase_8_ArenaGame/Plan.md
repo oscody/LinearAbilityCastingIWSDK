@@ -144,3 +144,34 @@ near black.
   Picture: `quest-A1-floor.jpg`.
 - Trap: the first Quest reload didn't happen (`qreload` reported "ready" from
   the old page). Check the page's uptime (`performance.now()`) after a reload.
+
+**A2-A6 (stone, wall, pillars, braziers, ring, sky): done 2026-12-06.**
+- `Batch` now carries UVs and vertex colours, with world box-UVs
+  (`uv: 'box'`) and the fake contact shadow (`ao`, `STONE_AO`).
+- New: `walls.ts` (wall segments, battlements, buttresses, ruined ones),
+  `braziers.ts` (stands, coals, flames, floor glow, blockers), cover pillars
+  and gate arches in `pillars.ts`, centre ring in `platform.ts`. All numbers
+  in `layout.ts` (`WALL`, `COVER`, `BRAZIER`, `CENTRE_RING`, `LINTEL`,
+  `PILLAR_PARTS`, `STONE_AO`); the new parts use their own random stream so
+  the Phase 7 pillars and rubble didn't move.
+- Collider: walls, cover pillars and braziers block the player; the gates
+  stay open.
+- Sky: a faint dusk band on the horizon (`DomeGradient.equator`).
+- Built arena: **6 draw calls, 11,484 triangles** (limits 8 / 30,000);
+  collider 1,896 triangles (never drawn). Budget test raised to 8 / 30k.
+- Bugs found on the Quest: flames stood still (the scene clones the arena and
+  the clone drops `onBeforeRender`: now a shared `flameTime` uniform advanced
+  by `StageSystem`); the centre ring was far too bright (dimmed twice).
+
+**A7 (Quest check): done except the owner's walk, 2026-12-06.**
+- Frame time, thunder L10 at 24 m, makeover parts shown vs hidden (3x
+  interleaved): **11.5 / 11.6 / 11.7 shown vs 12.4 / 12.4 / 12.7 hidden**. The
+  makeover makes frames cheaper (the wall hides the sky and cliffs).
+- Ice L10 at 15 m, same A/B: 18.0 / 18.0 shown vs 17.9 / 17.5 hidden: no
+  difference. The 18 ms is the test stacking four glaciers 3 s apart with the
+  cooldown cleared (12 s in the game); a single cast is 11.7-12.7 ms. Watch
+  this for 2-player duels.
+- Pictures: `quest-makeover-N.jpg`, `-NE.jpg`, `-S-gate.jpg` (fallen arch),
+  `-brazier.jpg`.
+- **Still to do: the owner walks it with the thumbstick** (wall, cover
+  pillars and braziers should stop you; the gates should not).

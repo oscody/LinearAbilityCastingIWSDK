@@ -202,6 +202,74 @@ export const RUBBLE = {
   maxHeight: 0.5,
 } as const;
 
+/**
+ * Phase 8: pillars out on the fighting floor, as cover. Two rings, set off
+ * the gate axes so they stay out of the gate lanes (tested).
+ */
+export const COVER = {
+  rings: [
+    { radius: 10, angles: [45, 135, 225, 315] },
+    { radius: 17, angles: [22.5, 112.5, 202.5, 292.5] },
+  ],
+  /** Cover pillars are a little stouter than the ring's. */
+  scale: 1.25,
+  brokenChance: 0.35,
+} as const;
+
+/** Phase 8: fire braziers on the floor between the gates (no real light). */
+export const BRAZIER = {
+  radius: 21,
+  angles: [67.5, 157.5, 247.5, 337.5],
+  height: 1.5,
+  bowlRadius: 0.62,
+  /** Warm glow disc on the floor round each one. */
+  glowRadius: 3.6,
+  /** Blocker for the collider. */
+  footprint: 0.8,
+} as const;
+
+/** Phase 8: the glowing ring round the platform and the marks pointing at the gates. */
+export const CENTRE_RING = {
+  inner: 2.45,
+  outer: 2.6,
+  markRadius: 3.2,
+  markLength: 0.9,
+  markWidth: 0.12,
+} as const;
+
+/** Phase 8: stone arches across the gates, resting on the gateposts. */
+export const LINTEL = {
+  height: 0.7,
+  /** The gate (index in `GATES`) whose lintel has fallen. */
+  fallenGate: 2,
+  /** The fallen one lies in two pieces (fractions of the span), spread and turned. */
+  fallenPieces: [0.55, 0.4],
+  fallenSpread: 0.3,
+  fallenTurn: 0.3,
+  fallenRoll: 0.08,
+} as const;
+
+/** Phase 8: the parts of a pillar, bottom to top (metres, before `COVER.scale`). */
+export const PILLAR_PARTS = {
+  baseHeight: 0.35,
+  baseTop: 1.2,
+  baseBottom: 1.35,
+  shaftTop: 0.9,
+  collarHeight: 0.18,
+  collarRadius: 1.08,
+  capitalHeight: 0.32,
+  capitalWidth: 2.4,
+  /** Glowing rune band: height, radius, and where on the shaft (0..1). */
+  runeHeight: 0.08,
+  runeRadius: 0.93,
+  runeAt: 0.62,
+  /** How far a broken top's edge drops, at most. */
+  jagged: 0.45,
+} as const;
+
+/** Phase 8: fake contact shadow at the foot of stone (vertex colour). */
+export const STONE_AO = { depth: 1.2, min: 0.45 } as const;
+
 /** Height of the invisible blockers that stand in for pillars and posts. */
 export const BLOCKER_HEIGHT = 3;
 
@@ -231,6 +299,18 @@ export interface BoxSpec {
   footprint: number;
 }
 
+/** One courtyard wall segment, centred on `angle` round the ring. */
+export interface WallSpec {
+  angle: number;
+  /** Arc length along the ring. */
+  length: number;
+  height: number;
+  ruined: boolean;
+  /** Battlements on top: offset along the segment and height. */
+  merlons: Array<{ offset: number; height: number }>;
+  buttress: boolean;
+}
+
 export interface CliffSpec {
   /** Compass angle of the slab's centre. */
   angle: number;
@@ -245,6 +325,10 @@ export interface ArenaLayout {
   gateposts: BoxSpec[];
   rubble: BoxSpec[];
   cliffs: CliffSpec[];
+  /** Phase 8 makeover. */
+  walls: WallSpec[];
+  cover: PillarSpec[];
+  braziers: Array<{ x: number; z: number }>;
 }
 
 /** Point at compass `angle` and `radius` on the floor: [x, z]. */
@@ -368,5 +452,58 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
     });
   }
 
-  return { pillars, gateposts, rubble, cliffs };
+  // --- Phase 8 makeover. Its own random stream, so the parts above stay put. ---
+  const rand8 = makeRandom(seed + 8);
+
+  // Courtyard wall: equal segments round the ring, skipping the gate lanes.
+  const walls: WallSpec[] = [];
+  const count = Math.round((2 * Math.PI * WALL.radius) / WALL.segment);
+  const length = (2 * Math.PI * WALL.radius) / count;
+  const merlonOffset = length / 4;
+  for (let i = 0; i < count; i++) {
+    const angle = ((i + 0.5) / count) * Math.PI * 2;
+    const [x, z] = compassToXZ(angle, WALL.radius);
+    if (gateClearance(x, z, WALL.gateMargin) < 0) continue;
+    const ruined = rand8() < WALL.ruinedChance;
+    const height = ruined
+      ? WALL.height * range(rand8, WALL.ruinedMinHeight, WALL.ruinedMaxHeight)
+      : WALL.height;
+    const merlons: WallSpec['merlons'] = [];
+    if (!ruined) {
+      for (const offset of [-merlonOffset, merlonOffset]) {
+        if (rand8() < WALL.merlonMissingChance) continue;
+        merlons.push({ offset, height: range(rand8, WALL.merlonMinHeight, WALL.merlonMaxHeight) });
+      }
+    }
+    walls.push({ angle, length, height, ruined, merlons, buttress: !ruined && i % WALL.buttressEvery === 0 });
+  }
+
+  // Cover pillars on the floor.
+  const cover: PillarSpec[] = [];
+  const coverFoot = PILLAR.radius * PILLAR.plinthScale * COVER.scale * Math.SQRT1_2;
+  for (const ring of COVER.rings) {
+    for (const deg of ring.angles) {
+      const [x, z] = compassToXZ((deg * Math.PI) / 180, ring.radius);
+      const broken = rand8() < COVER.brokenChance;
+      cover.push({
+        x,
+        z,
+        height: broken
+          ? range(rand8, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
+          : range(rand8, PILLAR.minHeight, PILLAR.maxHeight),
+        broken,
+        tiltX: 0,
+        tiltZ: 0,
+        yaw: rand8() * Math.PI * 2,
+        footprint: coverFoot,
+      });
+    }
+  }
+
+  const braziers = BRAZIER.angles.map((deg) => {
+    const [x, z] = compassToXZ((deg * Math.PI) / 180, BRAZIER.radius);
+    return { x, z };
+  });
+
+  return { pillars, gateposts, rubble, cliffs, walls, cover, braziers };
 }

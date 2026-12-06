@@ -14,7 +14,9 @@ import { CylinderGeometry, BoxGeometry, Matrix4, Mesh } from '@iwsdk/core';
 import { cliffBlockers } from '../arena/cliffs.js';
 import { arenaLayout, COLLIDER_THICKNESS, FLOOR_SEGMENTS, GROUND_RADIUS } from '../arena/layout.js';
 import { colliderMaterial } from '../arena/palette.js';
+import { brazierBlockers } from '../arena/braziers.js';
 import { pillarBlockers } from '../arena/pillars.js';
+import { wallBlockers } from '../arena/walls.js';
 import { platformGeometry } from '../arena/platform.js';
 import { freeze, mergeIndexed } from '../arena/util.js';
 
@@ -30,6 +32,8 @@ export function buildArenaCollider(seed?: number): Mesh {
     { geometry: platformGeometry(), matrix: identity },
     ...pillarBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
     ...cliffBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
+    ...wallBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
+    ...brazierBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
   ];
 
   const collider = new Mesh(mergeIndexed(parts), colliderMaterial);

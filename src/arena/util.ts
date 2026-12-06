@@ -122,27 +122,92 @@ export function freeze(object: Object3D): void {
 // Batch: many transformed geometries per material, merged into one mesh each.
 // ---------------------------------------------------------------------------
 
-/** Non-indexed copy with only position + normal, so every part concatenates. */
+/**
+ * How a part is dressed when it joins a batch (Phase 8 makeover).
+ * - `uv: 'box'`: world-space box projection, `uvMetres` per texture tile, so
+ *   stone blocks are the same size on every face of every part. `'keep'`
+ *   (default) keeps the part's own UVs (or zeros).
+ * - `ao`: fake contact shadow in the vertex colour, darkest at the floor
+ *   (`min`) and fading out `depth` metres up (VR_BEST_PRACTICES 2.7).
+ * - `color`: a flat vertex colour (multiplied by `ao` if both are given).
+ */
+export interface BatchStyle {
+  uv?: 'keep' | 'box';
+  uvMetres?: number;
+  ao?: { depth: number; min: number };
+  color?: readonly [number, number, number];
+}
+
+/** Non-indexed copy with position, normal and uv only, so every part concatenates. */
 function normalizeGeometry(g: BufferGeometry): BufferGeometry {
   const ng = g.index ? g.toNonIndexed() : g.clone();
   for (const name of Object.keys(ng.attributes)) {
-    if (name !== 'position' && name !== 'normal') ng.deleteAttribute(name);
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') ng.deleteAttribute(name);
   }
   if (!ng.getAttribute('normal')) ng.computeVertexNormals();
   ng.clearGroups();
   return ng;
 }
 
-/** Concatenate non-indexed position + normal geometries. */
+/** World-space box UVs: project each vertex along its normal's main axis. */
+export function boxUV(g: BufferGeometry, metres: number): void {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const ax = Math.abs(nor.getX(i));
+    const ay = Math.abs(nor.getY(i));
+    const az = Math.abs(nor.getZ(i));
+    let u: number;
+    let v: number;
+    if (ay >= ax && ay >= az) {
+      u = pos.getX(i);
+      v = pos.getZ(i);
+    } else if (ax >= az) {
+      u = pos.getZ(i);
+      v = pos.getY(i);
+    } else {
+      u = pos.getX(i);
+      v = pos.getY(i);
+    }
+    uv[i * 2] = u / metres;
+    uv[i * 2 + 1] = v / metres;
+  }
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+}
+
+/** Vertex colours from a style: flat colour times the floor-contact darkening. */
+function styleColors(g: BufferGeometry, style: BatchStyle): void {
+  const pos = g.getAttribute('position');
+  const c = style.color ?? [1, 1, 1];
+  const col = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    let k = 1;
+    if (style.ao) {
+      const t = Math.min(1, Math.max(0, pos.getY(i) / style.ao.depth));
+      k = style.ao.min + (1 - style.ao.min) * t;
+    }
+    col[i * 3] = c[0] * k;
+    col[i * 3 + 1] = c[1] * k;
+    col[i * 3 + 2] = c[2] * k;
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3));
+}
+
+/** Concatenate non-indexed position + normal + uv + color geometries. */
 function concatGeometries(parts: BufferGeometry[]): BufferGeometry {
   let count = 0;
   for (const p of parts) count += p.getAttribute('position').count;
   const position = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2);
+  const color = new Float32Array(count * 3);
   let offset = 0;
   for (const p of parts) {
     const pos = p.getAttribute('position');
     const nor = p.getAttribute('normal');
+    const tex = p.getAttribute('uv');
+    const col = p.getAttribute('color');
     for (let i = 0; i < pos.count; i++) {
       const o = (offset + i) * 3;
       position[o] = pos.getX(i);
@@ -151,12 +216,21 @@ function concatGeometries(parts: BufferGeometry[]): BufferGeometry {
       normal[o] = nor.getX(i);
       normal[o + 1] = nor.getY(i);
       normal[o + 2] = nor.getZ(i);
+      if (tex) {
+        uv[(offset + i) * 2] = tex.getX(i);
+        uv[(offset + i) * 2 + 1] = tex.getY(i);
+      }
+      color[o] = col.getX(i);
+      color[o + 1] = col.getY(i);
+      color[o + 2] = col.getZ(i);
     }
     offset += pos.count;
   }
   const merged = new BufferGeometry();
   merged.setAttribute('position', new BufferAttribute(position, 3));
   merged.setAttribute('normal', new BufferAttribute(normal, 3));
+  merged.setAttribute('uv', new BufferAttribute(uv, 2));
+  merged.setAttribute('color', new BufferAttribute(color, 3));
   return merged;
 }
 
@@ -169,9 +243,11 @@ export class Batch {
   private entries = new Map<Material, BatchEntry>();
 
   /** Add a copy of `geom`, moved by `matrix`, to `material`'s merged mesh. */
-  add(geom: BufferGeometry, material: Material, matrix?: Matrix4): void {
+  add(geom: BufferGeometry, material: Material, matrix?: Matrix4, style: BatchStyle = {}): void {
     const g = normalizeGeometry(geom);
     if (matrix) g.applyMatrix4(matrix);
+    if (style.uv === 'box') boxUV(g, style.uvMetres ?? 1);
+    styleColors(g, style);
     let e = this.entries.get(material);
     if (!e) {
       e = { material, geoms: [] };
@@ -187,8 +263,9 @@ export class Batch {
     pos: readonly [number, number, number],
     rot: readonly [number, number, number] = [0, 0, 0],
     scale: readonly [number, number, number] | number = 1,
+    style: BatchStyle = {},
   ): void {
-    this.add(geom, material, composeMatrix(pos, rot, scale));
+    this.add(geom, material, composeMatrix(pos, rot, scale), style);
   }
 
   /** One mesh per material, in insertion order, with frozen matrices. */
