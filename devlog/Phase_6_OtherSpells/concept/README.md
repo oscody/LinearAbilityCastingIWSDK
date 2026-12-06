@@ -20,7 +20,7 @@ sketches come before the levels.
 | Spell | Aim | Concept | Status |
 | --- | --- | --- | --- |
 | Ice | line | `../../Phase_5_SpellLevels/concept/v2` | built |
-| Thunder | line | `thunder/` (v1, built) · `thunder/v2/` (Spark → Arc → Storm) | v1 built; **v2 proposed**, owner to pick |
+| Thunder | line | `thunder/` (v1) · `thunder/v2/` (Spark → Arc → Storm) | **v2 built** and checked on the Quest (Plan step 4) |
 | Beam | line | `beam/` (to draw) | proposed below |
 | Meteor | line | `meteor/` (to draw) | proposed below |
 | Snare | circle | `snare/` (to draw) | proposed below; needs the circle aim first |

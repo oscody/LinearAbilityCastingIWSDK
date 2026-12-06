@@ -400,3 +400,28 @@ re-laddered (3 filaments and burns at 5; 6 filaments, scorch and motes at 6).
   shaders. The burns look the same.
 - Picture: `images/quest-thunder-v2-storm-L10.jpg` (hand bolt, sky strikes,
   ring, burns).
+
+**Pass G (full Quest sweep + bug hunt): done. Step 4 complete.**
+- First sweep was invalid: a screenshot freeze from pass F was still on, so
+  no spell updated (everything "11 ms", ice "20 ms" from frozen leftovers).
+  `thunderperf.mjs` now undoes any freeze before measuring.
+- Quest, 5 casts per level, one session (5 m for 0-4, 10 m for 5-10):
+
+  | Level | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | ms | 11.1 | 11.1 | 11.1 | 11.1 | 11.5 | 11.1 | 11.2 | 12.1 | 13.1 | 12.9 | 13.9 / 12.8 / 13.2 |
+  | over 25 ms | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 / 0 / 0 |
+
+  Level 10 is under 13.9 ms in all three runs, but the margin is thin when it
+  is cast every 3 s (casts get slower one after another, 11.8 -> 13.9: the
+  smoke and sparks of earlier casts still in the air). One cast alone:
+  11.8-12.3 ms. One shader compiled once on an early cast in one session; not
+  reproduced, no slow frame.
+- Bug hunt (`questbugs.mjs`): 8 casts of 9/10 with no cooldown 0.2 s apart;
+  all 11 levels back to back; switch to ice mid-cast; a held Arc retired by
+  two other casts while held (lets go, cooldown starts); Arc held past 2 s
+  (no restart). Afterwards: nothing active, no visible thunder groups or extra
+  bolts, nothing queued, **0 errors**.
+- Ice unchanged: L0 11.1 ms, L10 13.2 / 13.3 ms (was 13.5-14.0).
+- Owner to try worn: the feel of each form (Spark aim, Arc hold and sweep,
+  sky strikes), and whether the hum while holding the Arc is welcome.

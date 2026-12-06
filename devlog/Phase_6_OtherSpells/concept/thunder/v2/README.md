@@ -42,5 +42,6 @@ Every new piece reuses the lightning shader and the floor burns that already run
 at 12.5 ms, so the speed risk is low, except the rolling storm (several bolts at
 once), which needs its own Quest check.
 
-**Status: proposal.** Nothing here is built. v1 (the built ladder) stays until the
-owner picks.
+**Status: built** (owner said yes, 2026-12-06): see `../../../Plan.md` step 4.
+Differences from the sketches: Storm fires from the real hand too (owner's
+call); no clouds overhead; ranges are Spark 6-9 m, Arc 7 m, Storm 12-24 m.
