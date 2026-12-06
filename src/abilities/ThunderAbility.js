@@ -31,6 +31,17 @@ const SPARK_BATCHES = 6;
  * Applied only while a scene depth texture exists: without one (today, D2) the
  * soft edge hides every particle, so they use 0 = no soft edge instead.
  */
+/**
+ * PORT NOTE (Phase 6, v2 ladder): short extra bolts per cast -- the fork's
+ * second spark, the chain's hops and the storm's sky strikes. Each slot is its
+ * own small ribbon (glow + core, same shader: no new programs) and is only
+ * drawn while in use. Three is enough: strikes roll one after another.
+ */
+const EXTRA_SLOTS = 3;
+const EXTRA_STRANDS = 4;
+/** Up to this many queued extra bolts per cast (more than slots: they take turns). */
+const EXTRA_QUEUE = 8;
+
 const SOFT_FADE = { sparks: 0.25, motes: 0.4, smoke: 1.1, debris: 0.25 };
 
 const _emit = {};
@@ -40,6 +51,8 @@ const _origin = new Vector3();
 const _target = new Vector3();
 const _axisA = new Vector3();
 const _axisB = new Vector3();
+const _extraA = new Vector3();
+const _extraB = new Vector3();
 
 /**
  * THUNDER — a bolt thrown from the hand along the aimed line.
@@ -96,6 +109,38 @@ export class ThunderAbility extends Ability {
       this.group.add(mesh);
       this.meshes.push(mesh);
     }
+
+    // Extra bolts (fork, chain hops, sky strikes): slots that draw, and a queue
+    // of bolts waiting for one. All allocated here, none per cast.
+    this.extraSlots = [];
+    for (let i = 0; i < EXTRA_SLOTS; i++) {
+      const geometry = createBoltRibbonGeometry(NODES, EXTRA_STRANDS);
+      const materials = [createLightningMaterial(BoltPass.GLOW), createLightningMaterial(BoltPass.CORE)];
+      const meshes = materials.map((material, index) => {
+        const mesh = new Mesh(geometry, material);
+        mesh.frustumCulled = false;
+        mesh.matrixAutoUpdate = false;
+        mesh.layers.set(LAYER.VFX);
+        mesh.renderOrder = 11 + index * 2;
+        mesh.visible = false;
+        this.group.add(mesh);
+        return mesh;
+      });
+      this.extraSlots.push({
+        geometry, materials, meshes, bolt: null,
+        state: { origin: new Vector3(), target: new Vector3(), side: new Vector3(), progress: 0, fade: 1, seed: 0, strands: 1, config: null }
+      });
+    }
+    this.extraQueue = [];
+    for (let i = 0; i < EXTRA_QUEUE; i++) {
+      this.extraQueue.push({
+        used: false, slot: null, start: 0, grow: 0.05, life: 0.2, fadeOut: 0.2,
+        from: new Vector3(), to: new Vector3(), sag: 0, spread: 0.05, strands: 1,
+        seed: 0, popped: false, pop: 1, grounded: true
+      });
+    }
+    /** Seconds after impact the last extra bolt is gone; the cast lives that long. */
+    this._extraEnd = 0;
 
     /** Re-rolled per cast so no two bolts draw the same shape. */
     this._seed = 0;
@@ -196,16 +241,36 @@ export class ThunderAbility extends Ability {
 
   get instanceCount() {
     // Two passes over the same filaments.
-    return this._strandCount * this.meshes.length;
+    let extra = 0;
+    for (const slot of this.extraSlots) if (slot.meshes[0].visible) extra += slot.geometry.instanceCount * 2;
+    return this._strandCount * this.meshes.length + extra;
   }
 
   /** The bolt holds after it lands, then blows out. */
   get impactDuration() {
+    // PORT NOTE (Phase 6): held open until the last extra bolt has gone; the
+    // main bolt keeps its own timing (`_mainFade`).
+    return Math.max(this._mainHold, this._extraEnd);
+  }
+
+  /** Seconds the main bolt holds after it lands. */
+  get _mainHold() {
     return Math.max(0.05, this.config.lifetime * settings.global.lifetime);
   }
 
+  /** 1 while the main bolt holds, then down to 0 over `fadeTime` (the source's curve). */
+  _mainFade() {
+    if (this.phase === AbilityPhase.TRAVEL) return 1;
+    const since = this.phase === AbilityPhase.IMPACT ? this.impactTime : this.impactDuration + this.fadeTime;
+    const over = since - this._mainHold;
+    return over <= 0 ? 1 : 1 - Easing.inCubic(saturate(over / Math.max(0.05, this.config.fadeTime)));
+  }
+
   get fadeDuration() {
-    return Math.max(0.05, this.config.fadeTime);
+    // PORT NOTE (Phase 6): if the extras held the cast open past the main
+    // bolt's own fade, there is nothing left to fade.
+    const left = this._mainHold + this.config.fadeTime - this.impactDuration;
+    return Math.max(0.05, left);
   }
 
   /** Lightning gutters where ice glints — a hard, quantised stutter. */
@@ -297,8 +362,151 @@ export class ThunderAbility extends Ability {
     // The one thing a cast captures. Everything else is resolved per frame.
     this._seed = Math.random() * 100;
 
+    this._resetExtras();
     this._syncUniforms(1);
     this._muzzleFx();
+
+    // Fork (level 2): a second spark from the hand, beside the first.
+    const c = this.config;
+    if ((c.fork ?? 0) > 0) {
+      this._handPoint(_extraA);
+      this._impactPoint(_extraB);
+      const flat = Math.hypot(_extraB.x - _extraA.x, _extraB.z - _extraA.z);
+      const sideways = (Math.random() < 0.5 ? -1 : 1) * flat * 0.22;
+      _extraB.addScaledVector(this.side, sideways).addScaledVector(this.direction, -flat * 0.12);
+      const travel = flat / Math.max(1, c.speed * settings.global.speed);
+      this._queueExtra(_extraA, _extraB, 0, {
+        grow: Math.max(0.03, travel), life: this._mainHold, fadeOut: c.fadeTime,
+        sag: 0, spread: c.spread, strands: c.strands, pop: 0.7, grounded: this._grounded
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Extra bolts (Phase 6 v2): fork, chain hops, sky strikes              */
+  /* ------------------------------------------------------------------ */
+
+  _resetExtras() {
+    for (const bolt of this.extraQueue) { bolt.used = false; bolt.slot = null; }
+    for (const slot of this.extraSlots) {
+      slot.bolt = null;
+      slot.geometry.instanceCount = 1;
+      for (const mesh of slot.meshes) mesh.visible = false;
+    }
+    this._extraEnd = 0;
+  }
+
+  /**
+   * Queue an extra bolt from `from` to `to`, starting `delay` seconds after
+   * now. Timings are in seconds; `pop` scales the hit at `to` (0 = none).
+   */
+  _queueExtra(from, to, delay, o) {
+    const bolt = this.extraQueue.find((b) => !b.used);
+    if (!bolt) return;
+    bolt.used = true;
+    bolt.slot = null;
+    bolt.popped = false;
+    bolt.start = this.age + delay;
+    bolt.from.copy(from);
+    bolt.to.copy(to);
+    bolt.grow = o.grow; bolt.life = o.life; bolt.fadeOut = o.fadeOut;
+    bolt.sag = o.sag; bolt.spread = o.spread; bolt.strands = o.strands;
+    bolt.pop = o.pop; bolt.grounded = o.grounded;
+    bolt.seed = Math.random() * 100;
+    // Keep the cast alive until it is gone (seconds after impact).
+    const end = bolt.start + bolt.grow + bolt.life + bolt.fadeOut;
+    const impactAge = this.phase === AbilityPhase.TRAVEL ? this.age + (this.length - this.front) / Math.max(1, this.config.speed * settings.global.speed) : this.age - this.impactTime;
+    this._extraEnd = Math.max(this._extraEnd, end - impactAge);
+  }
+
+  /** Draw, pop and retire the queued extra bolts. */
+  _updateExtras() {
+    const c = this.config;
+    for (const bolt of this.extraQueue) {
+      if (!bolt.used) continue;
+      const local = this.age - bolt.start;
+      if (local < 0) continue;
+      const total = bolt.grow + bolt.life + bolt.fadeOut;
+      if (local >= total) {
+        if (bolt.slot) { for (const mesh of bolt.slot.meshes) mesh.visible = false; bolt.slot.bolt = null; }
+        bolt.used = false;
+        bolt.slot = null;
+        continue;
+      }
+      if (!bolt.slot) {
+        bolt.slot = this.extraSlots.find((slot) => !slot.bolt) ?? null;
+        if (!bolt.slot) continue; // all busy: wait for one (it starts a little late)
+        bolt.slot.bolt = bolt;
+      }
+      const progress = saturate(local / Math.max(0.001, bolt.grow));
+      if (progress >= 1 && !bolt.popped) { bolt.popped = true; this._extraPop(bolt); }
+      const over = local - bolt.grow - bolt.life;
+      const fade = over <= 0 ? 1 : 1 - Easing.inCubic(saturate(over / Math.max(0.01, bolt.fadeOut)));
+
+      const slot = bolt.slot;
+      const st = slot.state;
+      st.origin.copy(bolt.from);
+      st.target.copy(bolt.to);
+      st.side.copy(this.side);
+      st.progress = progress;
+      st.fade = fade;
+      st.seed = bolt.seed;
+      st.strands = Math.max(1, Math.min(EXTRA_STRANDS, Math.round(bolt.strands)));
+      st.config = c;
+      slot.geometry.instanceCount = st.strands;
+      for (const material of slot.materials) {
+        material.userData.sync(st);
+        material.uniforms.uSag.value = bolt.sag;
+        material.uniforms.uSpread.value = bolt.spread;
+        material.uniforms.uSpreadNear.value = Math.min(c.spreadNear, bolt.spread);
+      }
+      for (const mesh of slot.meshes) mesh.visible = true;
+    }
+  }
+
+  /** The hit where an extra bolt lands: sparks, a burn, a light punch. */
+  _extraPop(bolt) {
+    if (bolt.pop <= 0) return;
+    const c = this.config;
+    const g = settings.global;
+    if (bolt.grounded) {
+      _extraA.set(bolt.to.x, 0, bolt.to.z);
+      this.ctx.decals.spawn(DecalType.ARC, _extraA, {
+        radius: c.arcRadius * 1.6 * bolt.pop,
+        life: c.arcLife,
+        width: c.arcBranches,
+        intensity: c.arcIntensity,
+        colorA: getColor(c.colorEmber),
+        colorB: getColor(c.colorArc)
+      });
+      if (c.scorchIntensity > 0) {
+        this.ctx.decals.spawn(DecalType.SCORCH, _extraA, {
+          radius: c.scorchRadius * 2 * bolt.pop,
+          life: c.scorchLife,
+          intensity: c.scorchIntensity,
+          colorA: getColor(c.colorScorch),
+          colorB: getColor(c.colorEmber),
+          height: 0.015
+        });
+      }
+    }
+    _emit.position = bolt.to;
+    _emit.radius = 0.2;
+    _emit.direction = _dir.set(0, 1, 0);
+    _emit.speed = c.sparkSpeed * 2;
+    _emit.speedVariance = 0.85;
+    _emit.spread = 1.0;
+    _emit.inherit = null;
+    _emit.anchor = null;
+    _emit.size = 0.2;
+    _emit.sizeVariance = 0.8;
+    _emit.life = c.sparkLifetime * 1.3;
+    _emit.lifeVariance = 0.6;
+    _emit.spin = 0;
+    _emit.tint = null;
+    _emit.time = frame.uTime.value;
+    this.sparks.emit(Math.round(c.burstSparks * 0.6 * bolt.pop * g.particleCount), _emit);
+    this.lightBoost += c.lightIntensity * 0.6 * bolt.pop * g.explosionIntensity;
   }
 
   /* ------------------------------------------------------------------ */
@@ -581,6 +789,7 @@ export class ThunderAbility extends Ability {
 
     this._boltFx(dt, 1);
     this._groundFx();
+    this._updateExtras();
 
     this.ctx.shake.rumble(this.config.rumble * settings.global.cameraShake, dt);
   }
@@ -682,29 +891,51 @@ export class ThunderAbility extends Ability {
     );
     this.ctx.flash.trigger(getColor(c.colorFlash), c.impactFlash * g.explosionIntensity);
     this.lightBoost = c.lightIntensity * 1.5 * g.explosionIntensity;
+
+    // Chain (level 3): the spark jumps on along the floor, spot to spot.
+    const hops = this._grounded ? Math.round(c.chain ?? 0) : 0;
+    _extraA.set(_target.x, 0, _target.z);
+    for (let i = 0; i < hops; i++) {
+      _extraB.copy(_extraA)
+        .addScaledVector(this.direction, randRange(1.4, 2.0))
+        .addScaledVector(this.side, randRange(-0.9, 0.9));
+      this._queueExtra(_extraA, _extraB, 0.05 + i * 0.12, {
+        grow: 0.05, life: 0.14, fadeOut: 0.2,
+        sag: 0.55, spread: 0.04, strands: 1, pop: 0.8 - i * 0.2, grounded: true
+      });
+      _extraA.copy(_extraB);
+    }
   }
 
   onFade(dt, t) {
     // `t` runs 0..1 while the bolt holds, then 1..2 while it blows out. The
     // blow-out is cubic so the bolt hangs on and then goes, rather than dimming.
-    const fade = t <= 1 ? 1 : 1 - Easing.inCubic(saturate(t - 1));
+    // PORT NOTE (Phase 6): the main bolt's own timeline, not the phase's (the
+    // phase may be held open for extra bolts). Same curve as the source's.
+    const fade = this._mainFade();
     this._syncUniforms(fade);
+    this._updateExtras();
 
     // The light stays at the impact point once the front has arrived.
     this._axisPoint(1, this.position);
 
     // Thinned as it dies: a bolt that is guttering out is not still shedding at
     // full rate, but it does keep throwing sparks until it lets go.
-    this._boltFx(dt, fade * (t <= 1 ? 0.6 : 0.35));
+    this._boltFx(dt, fade * (fade >= 1 ? 0.6 : 0.35));
   }
 
   onDestroy() {
+    this._resetExtras();
     this._strandCount = 1;
     this.geometry.instanceCount = 1;
     for (const material of this.boltMaterials) material.uniforms.uFade.value = 0;
   }
 
   dispose() {
+    for (const slot of this.extraSlots) {
+      slot.geometry.dispose();
+      for (const material of slot.materials) material.dispose();
+    }
     this.geometry.dispose();
     for (const material of this.boltMaterials) material.dispose();
     super.dispose();

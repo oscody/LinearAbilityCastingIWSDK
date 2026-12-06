@@ -98,6 +98,9 @@ export class Ability {
     const over = levelOverrides(this.element, this.level ?? maxLevel(this.element));
     if (!over) { this._config = base; return; }
     const merged = (this._merged ??= {});
+    // A level-only key (thunder's `fork`, `chain`) that the previous level set
+    // and this one doesn't would otherwise stay in the reused object.
+    for (const key in merged) if (!(key in base) && !(key in over)) delete merged[key];
     for (const key in base) merged[key] = base[key];
     for (const key in over) merged[key] = over[key];
     this._config = merged;

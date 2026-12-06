@@ -325,3 +325,16 @@ Clouds overhead are optional: only if level 10 has time left in the budget.
 - Watch in pass G: once, a frozen first cast had its group hidden and a hand
   7 m away; not reproduced (the headset had been moved, maybe a real pinch).
 - Picture: `images/quest-thunder-v2-spark-L1.jpg`.
+
+**Pass B (extra bolts + Fork 2 + Chain 3): done.**
+- 3 extra bolt slots per thunder cast (own small ribbon, glow + core, same
+  shader: still 63 programs) and a queue of up to 8 bolts that take turns.
+  The cast stays alive until its last extra bolt has gone; the main bolt
+  keeps its own hold-and-fade timing (`_mainFade`).
+- Fork: a second spark from the hand, beside the first. Chain: two hops arc
+  along the floor from the hit, each with a burn and sparks.
+- Bug found and fixed: level 3 still forked. The reused merged settings kept
+  level 2's `fork` key (lesson 4.16, `Ability.refreshConfig`).
+- Quest, 5 casts at 5 m: **L2 11.2 ms** (1 frame over 25 ms in 5 casts),
+  **L3 11.1 ms** (0), no new shaders.
+- Pictures: `images/quest-thunder-v2-fork-L2.jpg`, `quest-thunder-v2-chain-L3.jpg`.
