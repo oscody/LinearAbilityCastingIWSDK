@@ -18,9 +18,15 @@ live in `src/config/settings.js`.
   streak from the hand to show where.
 - **Glacier stays its own spell and keeps its name** (ice levels 5-10 are also
   called Glacier; that's accepted).
-- **Sketches: all 4 at once.** The loop ports and speeds up all four, then
-  draws all four concept sets and **stops once** for the owner's OK. Levels are
-  built after that, in a second loop, with no more stops.
+- ~~Sketches: all 4 at once, then stop for the owner's OK.~~ **Changed
+  (2026-12-06, owner away): "run while I'm gone and not stop until it
+  completes all the spells".** The loop draws the sketches (ladders growing
+  through forms, per the owner rule) and goes straight on to build every
+  level of every spell. The owner reviews everything at the end; any ladder
+  can still be redone then.
+- **Never stop early:** if a spell hits its escape (speed loop stuck, or a
+  port that won't run), log it, list it for the owner, and move to the next
+  spell or pass.
 
 ## Loop 1 (this loop): port + speed, then sketches
 
@@ -56,14 +62,18 @@ only look-changing fixes remain: log it, move on to the next spell, and list it
 for the owner. The whole loop stops and reports if a port can't be made to
 work at all (e.g. a shader that won't run on the Quest) after 3 tries.
 
-**Stop:** when pass K is done (all four concept sets drawn) or the whole-loop
-escape hits. Then report to the owner in simple terms.
+After K the same loop continues with Loop 2 (no stop).
 
-## Loop 2 (after the owner's OK): levels
+## Loop 2 (same loop, straight after K): levels
 
-Per spell: levels 0-10 from the approved ladder (`levels.js` + tests), every
-level checked on the Quest (look + frame time), bug hunt (spam, switch spell
-mid-cast, cooldowns), like Thunder pass G.
+Passes L-B, L-M, L-S, L-G (one spell each, can take several iterations):
+levels 0-10 from the sketched ladder (`levels.js` + tests), every level
+checked on the Quest (look + frame time: level 10 ≤ 13.9 ms mean, ≤ 2 frames
+over 25 ms per cast), bug hunt (spam, switch spell mid-cast, cooldowns), like
+Thunder pass G.
+
+**Stop:** only when all four spells' levels are done (or each has hit its
+escape and been written up). Then report to the owner in simple terms.
 
 ## Log
 
