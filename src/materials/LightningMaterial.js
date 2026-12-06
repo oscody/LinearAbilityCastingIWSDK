@@ -188,6 +188,13 @@ const BOLT_VERTEX = /* glsl */ `
     halfWidth *= mix(1.0, uWidthTip, pow(clamp(t, 0.0, 1.0), max(uWidthCurve, 0.01)));
     halfWidth *= mix(uCoreWidth, 1.0, radial);
     halfWidth *= flash * uFade;
+    // PORT NOTE (Phase 6): a segment pointing (nearly) at the eye has no stable
+    // facing, and its ribbon twists into wide wedges. Thin it out instead. Only
+    // matters for a bolt fired from the hand, which runs away from the viewer.
+    halfWidth *= smoothstep(0.03, 0.2, bl);
+    // ...and taper the first 30 cm, so the glow grows out of the hand instead of
+    // starting as a flat, square-cut end right in front of the eye.
+    halfWidth *= smoothstep(0.0, 0.3 / span, t);
 
     // World space throughout: the ability's group is an identity transform, and
     // going through modelMatrix would only invite it to drift.

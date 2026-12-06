@@ -4,6 +4,7 @@ import { settings } from '../src/config/settings.js';
 import { LEVELS, isBuilt, levelOverrides, levelValue, maxLevel, minLevel } from '../src/config/levels.js';
 
 const LEVEL_ONLY = new Set(['form', 'shard', 'spray']);
+const THUNDER_LEVEL_ONLY = new Set(['form', 'fork', 'chain']);
 
 const built = () => Array.from({ length: maxLevel('ice') + 1 }, (_, l) => l).filter(l => isBuilt('ice', l));
 
@@ -62,15 +63,28 @@ test('thunder ladder: 0-10, the top is exactly settings.thunder, every key is re
   assert.equal(minLevel('thunder'), 0);
   assert.equal(levelOverrides('thunder', 10), null);
   for (const [i, row] of LEVELS.thunder.entries()) {
-    for (const key of Object.keys(row)) assert.ok(key in settings.thunder, `level ${i}: unknown key ${key}`);
+    for (const key of Object.keys(row)) assert.ok(THUNDER_LEVEL_ONLY.has(key) || key in settings.thunder, `level ${i}: unknown key ${key}`);
     assert.ok(levelValue('thunder', i, 'range') > levelValue('thunder', i, 'minRange'), `level ${i}`);
   }
 });
 
-test('thunder grows with level: range up, filaments and cooldown never down', () => {
+test('thunder follows the v2 ladder: Spark 0-3, Arc 4, Storm 5-10', () => {
+  const form = l => levelValue('thunder', l, 'form');
+  assert.deepEqual([0, 1, 2, 3].map(form), ['spark', 'spark', 'spark', 'spark']);
+  assert.equal(form(4), 'arc');
+  for (let l = 5; l <= 10; l++) assert.equal(form(l), undefined, `storm at ${l}`);
+  assert.equal(levelValue('thunder', 2, 'fork'), 1);
+  assert.equal(levelValue('thunder', 3, 'chain'), 2);
+  // Sky strikes start at 7, roll at 9-10.
+  assert.deepEqual([5, 6, 7, 8, 9, 10].map(l => levelValue('thunder', l, 'skyStrikes')), [0, 0, 1, 1, 4, 5]);
+  for (let l = 0; l <= 6; l++) assert.equal(levelValue('thunder', l, 'skyStrikes'), 0, `sky at ${l}`);
+});
+
+test('thunder grows with level: range up within a form, filaments and cooldown never down', () => {
   for (let l = 1; l <= 10; l++) {
     const v = k => [levelValue('thunder', l - 1, k), levelValue('thunder', l, k)];
-    const [r0, r1] = v('range'); assert.ok(r0 < r1, `range ${l - 1}->${l}`);
+    const [f0, f1] = v('form');
+    const [r0, r1] = v('range'); if (f0 === f1) assert.ok(r0 <= r1, `range ${l - 1}->${l}`);
     const [s0, s1] = v('strands'); assert.ok(s0 <= s1, `strands ${l - 1}->${l}`);
     const [c0, c1] = v('cooldown'); assert.ok(c0 <= c1, `cooldown ${l - 1}->${l}`);
   }

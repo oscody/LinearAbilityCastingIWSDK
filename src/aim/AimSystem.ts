@@ -126,6 +126,11 @@ export class AimSystem extends createSystem({}) {
   private stateHit!: Float32Array;
   private stateOrigin!: Float32Array;
   private xrWarmFrames = 0;
+  /** Thunder's Spark/Arc: the real hand and where its ray lands (Phase 6 v2). */
+  private handPose!: { hand: Vector3; target: Vector3 };
+  private poseOrigin!: Vector3;
+  private poseDir!: Vector3;
+  private poseDistance = 0;
 
   init(): void {
     this.origin = new Vector3();
@@ -133,6 +138,9 @@ export class AimSystem extends createSystem({}) {
     this.direction = new Vector3(0, 0, 1);
     this.rayOrigin = new Vector3();
     this.rayDir = new Vector3();
+    this.handPose = { hand: new Vector3(), target: new Vector3() };
+    this.poseOrigin = new Vector3();
+    this.poseDir = new Vector3();
     this.shownOrigin = new Vector3();
     this.shownDirection = new Vector3(0, 0, 1);
     this.handOrigin = new Vector3();
@@ -304,8 +312,10 @@ export class AimSystem extends createSystem({}) {
       this.handOrigin.copy(this.rayOrigin);
       this.handDir.copy(this.rayDir);
     }
-    // Shard and Frost forms come from the hand, aimed where it points.
-    const shardForm = this.form === 'shard' || this.form === 'frost';
+    // Shard and Frost (ice) and Spark and Arc (thunder) come from the hand,
+    // aimed where it points.
+    const form = this.form;
+    const shardForm = form === 'shard' || form === 'frost' || form === 'spark' || form === 'arc';
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
@@ -372,6 +382,25 @@ export class AimSystem extends createSystem({}) {
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
   }
 
+  /**
+   * A bolt from the hand (thunder Spark/Arc): ends where the hand's ray meets
+   * the floor within `range`, else `range` along the ray, in the air. Fills
+   * `handPose`, plus the floor line under it (`poseOrigin`, `poseDir`).
+   */
+  private aimHandPose(hand: Vector3, dir: Vector3, range: number): void {
+    const pose = this.handPose;
+    pose.hand.copy(hand);
+    const t = dir.y < -1e-3 ? -hand.y / dir.y : Infinity;
+    pose.target.copy(hand).addScaledVector(dir, Math.min(t, range));
+    if (t <= range) pose.target.y = 0;
+    this.poseOrigin.set(hand.x, 0, hand.z);
+    this.poseDir.set(pose.target.x - hand.x, 0, pose.target.z - hand.z);
+    this.poseDistance = Math.max(0.1, this.poseDir.length());
+    if (this.poseDir.lengthSq() < 1e-6) this.poseDir.set(dir.x, 0, dir.z);
+    if (this.poseDir.lengthSq() < 1e-6) this.poseDir.set(0, 0, -1);
+    this.poseDir.normalize();
+  }
+
   /** The aimed spell's cooldown at its level (read each time, so edits apply). */
   private cooldownSeconds(): number {
     return Math.max(0, levelValue(this.element, this.level, 'cooldown'));
@@ -390,11 +419,15 @@ export class AimSystem extends createSystem({}) {
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const spray = levelValue(this.element, this.level, 'spray') as SprayOptions | undefined;
       const range = this.rangeConfig.range;
+      const handBolt = this.form === 'spark' || this.form === 'arc';
+      if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
       const spawned = shard && this.shardSystem
         ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
         : spray && this.shardSystem
           ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
-          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element);
+          : handBolt
+            ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
+            : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element);
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

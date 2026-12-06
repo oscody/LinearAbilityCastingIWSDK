@@ -182,8 +182,11 @@ export class CastSystem extends createSystem({}) {
    * Phase 4, plus which spell (default: the manager's selected one) and level.
    * Returns the spawned ability (or null), so callers can read its timing.
    */
-  cast(origin: Vector3, direction: Vector3, distance: number, level?: number, element?: string): { visibleDuration?: number } | null {
-    const spawned = this.abilities.cast(origin, direction, distance, element, level);
+  cast(
+    origin: Vector3, direction: Vector3, distance: number, level?: number, element?: string,
+    pose?: { hand: Vector3; target: Vector3 } | null,
+  ): { visibleDuration?: number } | null {
+    const spawned = this.abilities.cast(origin, direction, distance, element, level, pose ?? null);
     // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
     // and applied before the crystals' first render, so no extra compile.
     if (V2_ENABLED) {

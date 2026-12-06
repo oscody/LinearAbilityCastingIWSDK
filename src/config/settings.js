@@ -411,6 +411,9 @@ export const settings = {
     fadeTime: 0.5, // seconds it takes to blow out
     cooldown: 0.5,
     castAnim: 'cast2', // which clip in `CAST_ANIMATIONS` the body throws
+    // PORT NOTE (Phase 6, v2 ladder): bolts called down from the sky along the
+    // line after it lands, nearest first; the last one hits the end point.
+    skyStrikes: 5,
 
     /* --- where the bolt leaves the caster --- */
     // The beam starts at the hand, not at the feet, so these are measured from

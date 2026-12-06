@@ -9,7 +9,11 @@ import { settings } from './settings.js';
  *   Shard   0-3  one shard, shatter on hit, two shards, frost trail
  *   Frost   4    a spray from the hand that ices the floor
  *   Glacier 5-10 first pillar, a few, the wave, shockwave, (shards return), all
- * Thunder 0-10 (Phase 6) adds filaments, reach and one effect per level.
+ * Thunder follows the owner's v2 ladder (devlog/Phase_6_OtherSpells/concept/thunder/v2):
+ *   Spark 0-3  zap, crackle, fork, chain -- from the hand where it points
+ *   Arc   4    a live wire held from the hand
+ *   Storm 5-10 the ground bolt, heavier, sky strike, thunderclap, rolling storm, all
+ * Thunder's `form`, `fork` and `chain` are level-only keys too.
  * Rows that are `null` are not built yet and can't be selected. `form` and
  * `shard` / `spray` are level-only keys (not in `settings.ice`).
  *
@@ -100,72 +104,85 @@ export const LEVELS = {
   // (devlog/Phase_6_OtherSpells/Plan.md, step 3). Burst spheres are skipped while
   // there is no scene depth texture, so burstSize etc. are not laddered yet.
   thunder: [
-    // 0 Spark: one thin filament, small floor burns, nothing else.
+    // v2 ladder (devlog/Phase_6_OtherSpells/concept/thunder/v2): Spark -> Arc -> Storm.
+    // 0-3 Spark: a short bolt from the real hand to where it points (aimed like ice's shard).
+    // 0 Zap: one thin spark.
     {
-      range: 10, cooldown: 0.3, strands: 1, spread: 0.1, spreadNear: 0.02, width: 0.018, glow: 1.6,
+      form: 'spark', range: 6, cooldown: 0.3, speed: 80, lifetime: 0.15, fadeTime: 0.2,
+      strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.03, spreadNear: 0.01, width: 0.014, glow: 1.4,
+      sparkRate: 20, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.05, arcRadius: 0.5, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
+      burstSparks: 14, burstDebris: 0, lightIntensity: 6, impactFlash: 0.03, castFlash: 0.02, impactShake: 0.1, rumble: 0,
+    },
+    // 1 Crackle: hits harder -- a burn mark and a spray of sparks where it lands.
+    {
+      form: 'spark', range: 7, cooldown: 0.3, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.04, spreadNear: 0.01, width: 0.018, glow: 1.6,
       sparkRate: 40, moteRate: 0, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.5, arcRadius: 0.8, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
-      burstSparks: 20, burstDebris: 0, lightIntensity: 8, impactFlash: 0.05, castFlash: 0.03, impactShake: 0.2,
+      arcRate: 0.05, arcRadius: 0.8, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
+      burstSparks: 45, burstDebris: 0, lightIntensity: 9, impactFlash: 0.06, castFlash: 0.03, impactShake: 0.2, rumble: 0,
     },
-    // 1 Jolt: two filaments, sparks along the bolt.
+    // 2 Fork: the spark splits and hits two spots.
     {
-      range: 11, cooldown: 0.3, strands: 2, spread: 0.2, width: 0.02, glow: 1.8,
-      sparkRate: 100, moteRate: 0, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.6, arcRadius: 1.0, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
-      burstSparks: 40, burstDebris: 0, lightIntensity: 11, impactFlash: 0.08, castFlash: 0.04, impactShake: 0.3,
+      form: 'spark', fork: 1, range: 7, cooldown: 0.35, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.04, spreadNear: 0.01, width: 0.018, glow: 1.6,
+      sparkRate: 40, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.05, arcRadius: 0.8, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
+      burstSparks: 45, burstDebris: 0, lightIntensity: 10, impactFlash: 0.07, castFlash: 0.03, impactShake: 0.25, rumble: 0,
     },
-    // 2 Fork: three filaments that fan out at the end.
+    // 3 Chain: after it hits, it jumps on to a second and a third spot.
     {
-      range: 12, cooldown: 0.35, strands: 3, spread: 0.45, width: 0.02, glow: 1.9,
+      form: 'spark', chain: 2, range: 9, cooldown: 0.4, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      strands: 2, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.06, spreadNear: 0.01, width: 0.019, glow: 1.7,
+      sparkRate: 50, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.05, arcRadius: 0.9, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
+      burstSparks: 50, burstDebris: 0, lightIntensity: 11, impactFlash: 0.08, castFlash: 0.03, impactShake: 0.3, rumble: 0,
+    },
+    // 4 Arc (evolution): a live wire held between the hand and the floor; sweep it.
+    {
+      form: 'arc', range: 7, cooldown: 0.5, speed: 80, lifetime: 2.0, fadeTime: 0.3,
+      strands: 2, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.12, spreadNear: 0.02, width: 0.02, glow: 1.8,
+      sparkRate: 80, moteRate: 20, smokeRate: 0, debrisRate: 0,
+      arcRate: 2.0, arcRadius: 0.9, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
+      burstSparks: 30, burstDebris: 0, lightIntensity: 12, impactFlash: 0.05, castFlash: 0.04, impactShake: 0.2, rumble: 0.05,
+    },
+    // 5-10 Storm (evolution): the ground bolt, then lightning from the sky.
+    // 5 Storm Lance: today's bolt along the ground, three filaments.
+    {
+      range: 12, cooldown: 0.5, strands: 3, spread: 0.45, width: 0.02, glow: 1.9,
       sparkRate: 120, moteRate: 0, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.65, arcRadius: 1.1, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
+      arcRate: 0.65, arcRadius: 1.1, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
       burstSparks: 60, burstDebris: 0, lightIntensity: 13, impactFlash: 0.1, castFlash: 0.05, impactShake: 0.35,
     },
-    // 3 Arc: four filaments; the floor now keeps dark scorch marks.
+    // 6 Heavier: six filaments, scorch stays, motes hang in the air.
     {
-      range: 14, cooldown: 0.4, strands: 4, spread: 0.55, width: 0.022, glow: 2.0,
-      sparkRate: 150, moteRate: 0, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.75, arcRadius: 1.2, scorchIntensity: 0.3, scorchRadius: 0.4, shockRadius: NO_SHOCKWAVE,
-      burstSparks: 80, burstDebris: 0, lightIntensity: 15, impactFlash: 0.12, castFlash: 0.06, impactShake: 0.4,
-    },
-    // 4 Charged: five filaments; glowing motes hang in the air.
-    {
-      range: 15, cooldown: 0.4, strands: 5, spread: 0.6, width: 0.023, glow: 2.1,
-      sparkRate: 170, moteRate: 50, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.8, arcRadius: 1.3, scorchIntensity: 0.35, shockRadius: NO_SHOCKWAVE,
+      range: 14, cooldown: 0.5, strands: 6, spread: 0.65, glow: 2.1,
+      sparkRate: 180, moteRate: 60, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.8, arcRadius: 1.3, scorchIntensity: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
       burstSparks: 100, burstDebris: 0, lightIntensity: 17, impactFlash: 0.15, castFlash: 0.07, impactShake: 0.5,
     },
-    // 5 Storm Lance: six filaments, more sparks at the strike.
+    // 7 Sky strike: a bolt from the sky slams the end point.
     {
-      range: 16, cooldown: 0.45, strands: 6, spread: 0.65, glow: 2.2,
-      sparkRate: 190, moteRate: 60, smokeRate: 0, debrisRate: 0,
-      arcRate: 0.85, arcRadius: 1.4, scorchIntensity: 0.4, shockRadius: NO_SHOCKWAVE,
-      burstSparks: 120, burstDebris: 0, lightIntensity: 19, impactFlash: 0.18, castFlash: 0.08, impactShake: 0.55,
+      range: 16, cooldown: 0.5, strands: 6, spread: 0.65,
+      sparkRate: 200, moteRate: 70, smokeRate: 30, debrisRate: 0,
+      arcRate: 0.85, arcRadius: 1.4, scorchIntensity: 0.4, shockRadius: NO_SHOCKWAVE, skyStrikes: 1,
+      burstSparks: 130, burstDebris: 0, lightIntensity: 20, impactFlash: 0.2, castFlash: 0.08, impactShake: 0.6,
     },
-    // 6: seven filaments; smoke rises off the scorched floor.
+    // 8 Thunderclap: + the shockwave ring where it lands, debris.
     {
-      range: 18, cooldown: 0.45, strands: 7, spread: 0.7,
-      sparkRate: 210, moteRate: 70, smokeRate: 30, debrisRate: 0,
-      shockRadius: NO_SHOCKWAVE,
-      burstSparks: 140, burstDebris: 0, lightIntensity: 21, impactFlash: 0.2, impactShake: 0.6,
+      range: 18, cooldown: 0.5, strands: 7, spread: 0.7,
+      sparkRate: 215, moteRate: 80, smokeRate: 40, debrisRate: 16,
+      shockRadius: 5.5, skyStrikes: 1,
+      burstSparks: 150, burstDebris: 30, lightIntensity: 23, impactFlash: 0.23, impactShake: 0.65,
     },
-    // 7: eight filaments; chips kicked off the floor.
+    // 9 Rolling storm: sky strikes rain down one after another along the line.
     {
       range: 20, cooldown: 0.5, strands: 8,
-      sparkRate: 220, moteRate: 80, smokeRate: 40, debrisRate: 16,
-      shockRadius: NO_SHOCKWAVE,
-      burstSparks: 150, burstDebris: 30, lightIntensity: 23, impactFlash: 0.22, impactShake: 0.65,
-    },
-    // 8: + the shockwave ring at the end.
-    {
-      range: 21, cooldown: 0.5, strands: 8,
-      sparkRate: 230, moteRate: 85, smokeRate: 45, debrisRate: 20,
-      shockRadius: 5.5,
+      sparkRate: 225, moteRate: 85, smokeRate: 45, debrisRate: 20,
+      shockRadius: 6.0, skyStrikes: 4,
       burstSparks: 160, burstDebris: 35, lightIntensity: 24, impactFlash: 0.25, impactShake: 0.7,
     },
-    // 9: nine filaments, a wider ring, nearly full power.
-    { range: 22, shockRadius: 6.0, lightIntensity: 25, impactFlash: 0.26 },
-    // 10 Storm Lance (full): exactly `settings.thunder`.
+    // 10 The storm (full): exactly `settings.thunder`.
     {},
   ],
 };

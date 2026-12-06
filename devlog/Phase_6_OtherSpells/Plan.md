@@ -306,3 +306,22 @@ between any two points, so every v2 form is the same bolt pointed differently.
 **Escape:** if a piece can't reach its goal after 3 passes, log why, leave it
 out (row stays like v1) and tell the owner, rather than looping forever.
 Clouds overhead are optional: only if level 10 has time left in the budget.
+
+### Step 4 loop log
+
+**Pass A (hand pose + Spark 0-1): done.**
+- The whole v2 ladder is now the data in `levels.js` (rows 2-10 carry `fork`,
+  `chain`, `skyStrikes` for later passes); new setting `skyStrikes: 5`; 39 tests pass.
+- `ThunderAbility.setPose()`: Spark fires from the real hand to where its ray
+  meets the floor (or `range` along it, in the air: no floor marks then).
+  `_axisPoint` is now a plain lerp between the ends (same as the shader).
+- Aim: Spark/Arc use the hand line like ice's shard; always legal.
+- Bugs found on the Quest and fixed: (1) big blue wedges near the hand where the
+  bolt points away from the eye; (2) a flat square glow bar at the hand. Shader:
+  thin edge-on segments, taper the first 30 cm (lesson 2.11). Spark kinks
+  calmed (`jitter 0.18`, `pinch 0.3`) so it reads as a clean zap close up.
+- Quest, 5 sparks at 5 m: **L0 11.1 ms, L1 11.1 ms** (the 90 fps cap), 0 frames
+  over 25 ms, no new shaders (63 → 63).
+- Watch in pass G: once, a frozen first cast had its group hidden and a hand
+  7 m away; not reproduced (the headset had been moved, maybe a real pinch).
+- Picture: `images/quest-thunder-v2-spark-L1.jpg`.

@@ -38,6 +38,8 @@ const _pos = new Vector3();
 const _dir = new Vector3();
 const _origin = new Vector3();
 const _target = new Vector3();
+const _axisA = new Vector3();
+const _axisB = new Vector3();
 
 /**
  * THUNDER — a bolt thrown from the hand along the aimed line.
@@ -100,6 +102,14 @@ export class ThunderAbility extends Ability {
     this._strandCount = 1;
     /** Metres of front travel already paid out in ground burns. */
     this._burnDistance = 0;
+
+    // PORT NOTE (Phase 6, v2 ladder): Spark and Arc fire from the real hand to
+    // a 3D point instead of the fixed hand offsets over the floor line.
+    this._posed = false;
+    this._poseHand = new Vector3();
+    this._poseTarget = new Vector3();
+    /** False when a posed spark ends in the air: no floor marks under it. */
+    this._grounded = true;
 
     // Scratch state handed to both materials each frame. One object, reused —
     // syncing the bolt allocates nothing.
@@ -220,6 +230,7 @@ export class ThunderAbility extends Ability {
    * here rather than baked into the cast.
    */
   _handPoint(out) {
+    if (this._posed) return out.copy(this._poseHand);
     const c = this.config;
     out
       .copy(this.origin)
@@ -231,6 +242,7 @@ export class ThunderAbility extends Ability {
 
   /** Where it lands. */
   _impactPoint(out) {
+    if (this._posed) return out.copy(this._poseTarget);
     this.pointAt(1, out);
     out.y = this.config.endHeight;
     return out;
@@ -244,14 +256,25 @@ export class ThunderAbility extends Ability {
    * GPU actually draws instead of near it.
    */
   _axisPoint(s, out) {
-    const c = this.config;
     const t = saturate(s);
-    out
-      .copy(this.origin)
-      .addScaledVector(this.direction, lerp(c.handForward, this.length, t))
-      .addScaledVector(this.side, c.handSide * (1 - t));
-    out.y = lerp(c.handHeight, c.endHeight, t) + c.sag * Math.sin(t * Math.PI);
+    // PORT NOTE (Phase 6): a plain lerp between the two ends, so it also holds
+    // for a posed (hand-fired) bolt. Identical to the source's version otherwise.
+    out.lerpVectors(this._handPoint(_axisA), this._impactPoint(_axisB), t);
+    out.y += this.config.sag * Math.sin(t * Math.PI);
     return out;
+  }
+
+  /**
+   * PORT NOTE (Phase 6): aim the next cast from a real hand (Spark, Arc).
+   * Called by AbilityManager before `spawn()`; `null` = the source's bolt.
+   * @param {{hand: Vector3, target: Vector3}|null} pose
+   */
+  setPose(pose) {
+    this._posed = !!pose;
+    if (!pose) return;
+    this._poseHand.copy(pose.hand);
+    this._poseTarget.copy(pose.target);
+    this._grounded = pose.target.y < 0.3;
   }
 
   /** Half-width of the bundle at `s`, metres — how far sparks may be thrown. */
@@ -512,6 +535,7 @@ export class ThunderAbility extends Ability {
 
   /** Burns laid on the floor as the strike front passes over it. */
   _groundFx() {
+    if (!this._grounded) return;
     const c = this.config;
     const step = 1 / Math.max(0.05, c.arcRate);
 
@@ -585,6 +609,8 @@ export class ThunderAbility extends Ability {
 
     /* the ring that snaps outward across the floor */
     this.pointAt(1, _target);
+    // PORT NOTE (Phase 6): a spark that ends in the air leaves no floor marks.
+    if (this._grounded) {
     this.ctx.decals.spawn(DecalType.SHOCKWAVE, _target, {
       radius: c.shockRadius * g.explosionIntensity,
       life: 0.6,
@@ -611,6 +637,7 @@ export class ThunderAbility extends Ability {
       colorB: getColor(c.colorEmber),
       height: 0.015
     });
+    }
 
     /* sparks and chips blown out of the strike */
     _emit.position = _pos;
@@ -645,7 +672,8 @@ export class ThunderAbility extends Ability {
     _emit.size = 1.5;
     _emit.life = c.smokeLifetime * 1.3;
     _emit.spin = 0.5;
-    this.smoke.emit(Math.round(45 * g.particleCount), _emit);
+    // PORT NOTE (Phase 6): no puff on levels without smoke (a spark is clean).
+    if (c.smokeRate > 0) this.smoke.emit(Math.round(45 * g.particleCount), _emit);
 
     this.ctx.shake.add(
       c.impactShake * g.explosionIntensity * g.cameraShake,

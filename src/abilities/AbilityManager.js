@@ -92,9 +92,11 @@ export class AbilityManager {
    * @param {number} distance          metres
    * @param {string} [element]
    * @param {number} [level]           spell level; omitted = the top level
+   * @param {{hand: THREE.Vector3, target: THREE.Vector3}|null} [pose]  fire from a
+   *   real hand to a 3D point (thunder's Spark and Arc); copied, not kept
    * @returns {import('./Ability.js').Ability|null}
    */
-  cast(origin, direction, distance, element = this.selected, level) {
+  cast(origin, direction, distance, element = this.selected, level, pose = null) {
     if (!ABILITY_TYPES[element]) return null;
 
     // Retire the oldest cast rather than letting the scene grow without bound.
@@ -106,6 +108,7 @@ export class AbilityManager {
 
     const ability = this.pools.get(element).acquire();
     ability.level = level; // undefined = the top level (the plain settings block)
+    ability.setPose?.(pose);
     ability.spawn(origin, direction, distance);
     this.active.push(ability);
     return ability;
