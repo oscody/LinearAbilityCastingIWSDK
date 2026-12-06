@@ -59,8 +59,9 @@ same-session A/B (VR_BEST_PRACTICES 1.20).
 
 **Escape:** a spell's speed loop stops after 8 passes with no progress, or when
 only look-changing fixes remain: log it, move on to the next spell, and list it
-for the owner. The whole loop stops and reports if a port can't be made to
-work at all (e.g. a shader that won't run on the Quest) after 3 tries.
+for the owner. If a port can't be made to work at all (e.g. a shader that
+won't run on the Quest) after 3 tries, that spell is written up and skipped;
+the loop goes on with the next one.
 
 After K the same loop continues with Loop 2 (no stop).
 
