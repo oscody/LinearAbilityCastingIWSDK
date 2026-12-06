@@ -246,3 +246,20 @@ small particles cost little.
 - **Look changes for the owner:** less, smaller cold mist, none at your feet;
   fewer frost patches along the path and round the blades. Crown unchanged
   (`quest-glacier-after-speed.jpg`).
+
+**K (concept sketches): done 2026-12-06.** In
+`devlog/Phase_6_OtherSpells/concept/<spell>/`, each with a sketch per level,
+`overview.png`, its script and a README (ladder table, ranges, what each
+level would take to build). The four scripts share `concept/sketch-lib.mjs`
+(the Thunder v2 look). Every ladder grows through three forms with the
+evolution at 4-5; level 10 is the ported spell.
+- **Beam:** Ray (0-3) → Lance (4, held and swept: new code, like Thunder's
+  live wire) → Nova (5-10).
+- **Meteor:** Ember (0-3, no fire volume: cheap) → Boulder (4, chunks skid
+  on: new) → Meteor (5-10). A second meteor is left as an idea, not a level.
+- **Snare:** Mark (0-3) → Tether (4) → Cage (5-10); all parts exist.
+- **Glacier:** Rime (0-3, frost then thorns) → Wall (4, rises as a wave) →
+  Crown (5-10); all parts exist.
+- Not approved yet: the owner asked the loop not to stop, so Loop 2 builds
+  these ladders as drawn. Anything the owner changes later is a settings edit
+  in `levels.js` (or new code for the held lance and the chunks).

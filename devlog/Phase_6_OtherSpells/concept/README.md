@@ -21,12 +21,16 @@ sketches come before the levels.
 | --- | --- | --- | --- |
 | Ice | line | `../../Phase_5_SpellLevels/concept/v2` | built |
 | Thunder | line | `thunder/` (v1) · `thunder/v2/` (Spark → Arc → Storm) | **v2 built** and checked on the Quest (Plan step 4) |
-| Beam | line | `beam/` (to draw) | proposed below |
-| Meteor | line | `meteor/` (to draw) | proposed below |
-| Snare | circle | `snare/` (to draw) | proposed below; needs the circle aim first |
-| Glacier | circle | `glacier/` (to draw) | proposed below; owner decision first |
+| Beam | line | `beam/` (Ray → Lance → Nova) | ported + fast (Phase 9); **sketches drawn, waiting for the owner** |
+| Meteor | line | `meteor/` (Ember → Boulder → Meteor) | ported + fast (Phase 9); **sketches drawn, waiting for the owner** |
+| Snare | circle | `snare/` (Mark → Tether → Cage) | ported + fast (Phase 9); **sketches drawn, waiting for the owner** |
+| Glacier | circle | `glacier/` (Rime → Wall → Crown) | ported + fast (Phase 9), separate from ice; **sketches drawn, waiting for the owner** |
 
 ## Proposed ladders (first drafts, owner to change)
+
+**Superseded (Phase 9, 2026-12-06):** the ladders drawn in each spell's folder
+replace these drafts. The drafts are kept below for the record. All four
+sketch scripts share `sketch-lib.mjs`.
 
 Each level adds one thing you can see, and like ice (and thunder v2) the ladder
 should **grow through forms** with an evolution around 4-5, not only get bigger.
