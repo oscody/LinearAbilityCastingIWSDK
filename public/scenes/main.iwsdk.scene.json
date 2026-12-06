@@ -4,28 +4,28 @@
   "components": {
     "com.iwsdk.components.DomeGradient": {
       "sky": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.0045,
+        0.0068,
+        0.0108,
         1
       ],
       "equator": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.0045,
+        0.0068,
+        0.0108,
         1
       ],
       "ground": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.0045,
+        0.0068,
+        0.0108,
         1
       ],
       "intensity": 1
     },
     "com.iwsdk.components.IBLTexture": {
       "src": "stage-hdr",
-      "intensity": 0.32,
+      "intensity": 0.26,
       "rotation": [
         0,
         0,
