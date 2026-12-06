@@ -205,3 +205,16 @@ the source, aimed with the circle (Z0):
 - One change: `cheapSmoke` on snare's smoke, as on the other three.
   Smoke only, the cage and field are untouched; **owner to check the smoke
   worn** (as for thunder).
+
+**G1 (Glacier port): done 2026-12-06.** `GlacierAbility`, `GlacierMaterial`,
+`FrostFieldMaterial` from the source, on the circle aim:
+- Crown centre, frost field and curtain on the real ground (`floorY`);
+  launch flash from the real hand (`setPose`); the frost front that races
+  from the caster along the floor is the "streak".
+- Soft fade off without a depth texture (curtain + 4 particle systems);
+  field and curtain drawn once; `this.config` everywhere; warmed at start
+  (`prepareWarm`: one tiny crystal of each shape under the floor).
+- Quest: the crown of crystals, frost along the path
+  (`quest-glacier-port.jpg`), no errors, 0 shaders compiled during casts.
+- **Too slow:** 3 casts at 10 m, 4.5 s windows: **42.5 / 42.3 ms, ~95
+  frames over 25 per cast**.
