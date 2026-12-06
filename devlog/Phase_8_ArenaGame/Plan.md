@@ -57,11 +57,16 @@ whole arena. Owner approves before A1. Plus one editor render of the arena
 from the platform (`scene_render_file`).
 
 **A1. Painted flagstone floor.** `src/arena/textures.ts`:
-- Slabs in rings around the platform (so the floor points to the centre),
-  each slab a slightly different grey-brown, mossy dark-green joints, a few
+- Slabs of 1-2 cells on a 0.5 m grid (a 4 m tile; rings round the platform
+  were dropped: a tiling texture can't follow circles), each slab a slightly
+  different grey, mossy dark-green joints, a few
   cracks and chips, light top edge and dark bottom edge painted in.
-- Repeats seamlessly (tiled across the 24 m disc, about 2-3 m per tile), with
-  mipmaps and anisotropy so far slabs don't shimmer.
+- Repeats seamlessly, with mipmaps and anisotropy so far slabs don't shimmer.
+- Paved right up to the wall (look only; the fight still aims to 24 m). Soft
+  light/dark patches in the floor's vertex colours (a ring mesh, ~1.5 m
+  apart) so the 4 m tile doesn't read as a grid from above.
+- Measure the paint time on the Quest (0.37 s per texture on the Mac). If it
+  is too slow, paint at 512 px or spread it over frames.
 - Burns, frost and scorch still read clearly on it (spells stay the
   brightest thing, VR_BEST_PRACTICES 2.2): check with a screenshot.
 - Tests: same seed gives the same texture (hash); the texture tiles (left
@@ -85,8 +90,8 @@ same places.
 
 **A5. Braziers.** 4 braziers (stand, bowl, embers) between the gates. Flame:
 a few crossed quads with an animated flame shader (additive, small). Warm
-glow: a soft orange circle painted into the floor around each brazier, no
-PointLight. Check the flame shader cost (it is small on screen).
+glow: a soft additive orange disc on the floor round each brazier (all 4 in
+one mesh; it can't be painted into a tiling texture), no PointLight. Check the flame shader cost (it is small on screen).
 
 **A6. Centre ring and finishing.** A faint glowing ring around the platform;
 darker corners baked into vertex colours where pillars and walls meet the
@@ -109,4 +114,16 @@ plus painted joints in vertex colours, and tell the owner.
 
 ## Log
 
-(empty)
+**A0 (look sheet): done 2026-12-06, waiting for the owner's OK.**
+`lookdev/overview.png`, made by `lookdev/make-look-sheet.mjs` (paints the
+textures with `src/arena/textures.ts`, renders `lookdev/preview.html` on the
+real layout and seed in headless Chromium).
+- Textures are the real code (tests: `tests/arena-textures.test.mjs`, same
+  seed same pixels, no seam). 0.37 s and 0.33 s to paint at 1024 px on the Mac.
+- Preview: 6,720 triangles; 14 draw calls as drawn, ~7 once the glowing parts
+  share one material.
+- Proposed cover pillars (4 at 10 m, 4 at 17 m) stay 2.5 m clear of the gate
+  lanes; braziers (21 m, between gates) 4.2 m clear.
+- Fixed while making it: lintels floated (now rest on the gateposts, south one
+  fallen); dark gap between floor edge and wall (paved to the wall); floor
+  tile repeated visibly from above (vertex-colour patches).
