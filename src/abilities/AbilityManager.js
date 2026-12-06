@@ -1,6 +1,7 @@
 import { IceAbility } from './IceAbility.js';
 import { ThunderAbility } from './ThunderAbility.js';
 import { BeamAbility } from './BeamAbility.js';
+import { MeteorAbility } from './MeteorAbility.js';
 import { ELEMENTS } from '../config/settings.js';
 import { ObjectPool } from '../utils/ObjectPool.js';
 
@@ -14,7 +15,8 @@ import { ObjectPool } from '../utils/ObjectPool.js';
 const ABILITY_TYPES = {
   ice: IceAbility,
   thunder: ThunderAbility,
-  beam: BeamAbility
+  beam: BeamAbility,
+  meteor: MeteorAbility
 };
 
 /** The spells that exist so far, in `ELEMENTS` order (the source's slot order). */

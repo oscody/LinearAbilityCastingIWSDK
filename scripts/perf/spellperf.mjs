@@ -1,5 +1,5 @@
 // usage: spellperf.mjs <element> [hide,list] [casts=4] [level] [dist=10]   env WIN=ms window per cast (2200), GAP=ms after (1500)
-// hide: m0..m9 (the spell's meshes[i]) | any particle system name suffix (sparks, motes, ...) | decals bursts flash lights shake
+// hide: m0..m9 (the spell's meshes[i]) | .field (an Object3D field of the spell, e.g. .rock) | any particle system name suffix (sparks, motes, ...) | decals bursts flash lights shake
 import { execFileSync } from 'node:child_process';
 import { connectQuestPage } from '/Users/bogle/Dev/VR/Learning/Playground-v1/LinearAbilityCastingIWSDK/scripts/quest-page-cdp.mjs';
 const adb = (...a) => execFileSync('adb', ['-s', '2G0YC5ZG8B08SY', ...a], { encoding: 'utf8' });
@@ -35,9 +35,11 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
   const each = fn => { for (const x of [...(pool?.free ?? []), ...cast.abilities.active]) if (x.element === EL) fn(x); };
   const ctx0 = { decals: cast.ctx.decals, bursts: cast.ctx.bursts, flash: cast.ctx.flash, lights: cast.ctx.lights, shake: cast.ctx.shake };
   const pms = [...cast.particles.systems.entries()].filter(([k]) => k.startsWith(EL + '.'));
-  const restore = () => { each(x => (x.meshes ?? []).forEach(m => m.visible = true)); for (const [, ps] of pms) ps.mesh.visible = true; Object.assign(cast.ctx, ctx0); };
+  const props = hide.filter(h => h.startsWith('.')).map(h => h.slice(1));
+  const restore = () => { each(x => { (x.meshes ?? []).forEach(m => m.visible = true); for (const k of props) if (x[k]) x[k].visible = true; }); for (const [, ps] of pms) ps.mesh.visible = true; Object.assign(cast.ctx, ctx0); };
   restore();
   for (const h of hide) {
+    if (h.startsWith('.')) each(x => { if (x[h.slice(1)]) x[h.slice(1)].visible = false; });
     if (/^m\\d$/.test(h)) each(x => { const m = x.meshes?.[+h.slice(1)]; if (m) m.visible = false; });
     for (const [k, ps] of pms) if (k === EL + '.' + h) ps.mesh.visible = false;
   }

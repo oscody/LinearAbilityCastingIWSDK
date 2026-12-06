@@ -129,3 +129,21 @@ from the source (`three` → `@iwsdk/core`), plus port notes:
   `qreload` follows one tab and waits for a new `timeOrigin`. The pass-1 and
   pass-2 numbers may have come from the stale tab; pass 3's are confirmed on
   fresh code.
+
+**M1 (Meteor port): done 2026-12-06.** `MeteorAbility`, `MeteorMaterial`,
+`VolumetricFireMaterial`, `RibbonGeometry` from the source, plus:
+- Thrown from the real hand to `endHeight` above the floor arrow's end, on
+  the source's arc (`setPose`, `_launchPoint`, `_arcPoint`).
+- **The fire would have been invisible:** its ray march clips on the scene
+  depth texture, which doesn't exist here, so every pixel was discarded.
+  New `uUseDepth` uniform: off while there's no texture, and the hull's own
+  depth test on instead (hides it behind walls and the floor).
+- The trail faced IWSDK's *local* `camera.position`; now the camera's world
+  position.
+- Soft fade off without a depth texture (4 particle systems); fire drawn in
+  one pass (`forceSinglePass`); `this.config` everywhere; warmed at start
+  (`prepareWarm`: one tiny rock under the floor, no fire).
+- Quest: rock, lava seams and the volume fire trail all show
+  (`quest-meteor-port.jpg`); 0 shaders compiled during casts (107 → 107).
+- **Too slow:** 3 casts 10 m ahead, 3 s windows: **37.1 and 34.8 ms mean,
+  209 and 229 frames over 25 ms**.
