@@ -419,6 +419,19 @@ export class AimSystem extends createSystem({}) {
     this.poseDir.normalize();
   }
 
+  /**
+   * The floor-arrow cast from the real hand (thunder's Storm, owner 2026-12-06):
+   * the hand as it was when the arrow was last shown, the arrow's end on the floor.
+   * Spells without hand-fired bolts (ice) ignore it.
+   */
+  private floorPose(): { hand: Vector3; target: Vector3 } {
+    const pose = this.handPose;
+    pose.hand.copy(this.shownHandOrigin);
+    pose.target.copy(this.shownOrigin).addScaledVector(this.shownDirection, this.shownDistance);
+    pose.target.y = 0;
+    return pose;
+  }
+
   /** The aimed spell's cooldown at its level (read each time, so edits apply). */
   private cooldownSeconds(): number {
     return Math.max(0, levelValue(this.element, this.level, 'cooldown'));
@@ -483,7 +496,7 @@ export class AimSystem extends createSystem({}) {
           ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
           : handBolt
             ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
-            : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element);
+            : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element, this.floorPose());
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

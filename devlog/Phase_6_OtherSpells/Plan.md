@@ -364,6 +364,22 @@ Clouds overhead are optional: only if level 10 has time left in the budget.
 re-laddered (3 filaments and burns at 5; 6 filaments, scorch and motes at 6).
 - Quest, 5 bolts at 10 m: **L5 11.1 ms, L6 11.2 ms**, 0 frames over 25 ms, no
   new shaders. Pictures: `images/quest-thunder-v2-storm-L5.jpg`, `-L6.jpg`.
-- Owner question (not changed): Storm still leaves the source's fixed "hand"
-  point (1.28 m up, 0.5 m ahead), while Spark and Arc now leave the real hand.
-  Firing Storm from the real hand too would be a small change.
+- Owner question: Storm still left the source's fixed "hand" point (1.28 m
+  up, 0.5 m ahead), while Spark and Arc leave the real hand. **Owner: "should
+  come from hand"** -- done in pass E.
+
+**Pass E (Storm from the hand, Sky strike 7, Thunderclap 8): done.**
+- Owner's call: Storm fires from the real hand too; it still aims with the
+  floor arrow and lands just above the arrow's end (`endHeight`).
+- Sky strikes: extra bolts from 12 m up, straight down, 3 filaments; each
+  lands with sparks, a burn, a light punch, a small jolt and flash. One slams
+  the end point at 7 and 8 (the ring at 8 is the existing shockwave); 4 and 5
+  roll down the line at 9 and 10, nearest first, 0.15 s apart.
+- Bug found and fixed: Storm's six filaments from the hand drew blue wedges
+  right at the eye again. Every bolt now grows in thinly over its first 80 cm
+  (was 30 cm).
+- Quest, 5 casts at 10 m: **L7 12.3 ms** (0 over 25 ms), **L8 12.9 ms** (1 in
+  5 casts), no new shaders. First look at 9/10 (pass F): L9 13.8, L10 13.3.
+- Test harness: after a reload the page reloads itself once more a few seconds
+  later (and drops out of VR), so wait ~10 s before testing.
+- Picture: `images/quest-thunder-v2-sky-L7.jpg`.

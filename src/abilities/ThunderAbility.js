@@ -41,6 +41,8 @@ const EXTRA_SLOTS = 3;
 const EXTRA_STRANDS = 4;
 /** Up to this many queued extra bolts per cast (more than slots: they take turns). */
 const EXTRA_QUEUE = 8;
+/** Metres above the floor a sky strike starts. */
+const SKY_HEIGHT = 12;
 
 const SOFT_FADE = { sparks: 0.25, motes: 0.4, smoke: 1.1, debris: 0.25 };
 
@@ -137,7 +139,7 @@ export class ThunderAbility extends Ability {
       this.extraQueue.push({
         used: false, slot: null, start: 0, grow: 0.05, life: 0.2, fadeOut: 0.2,
         from: new Vector3(), to: new Vector3(), sag: 0, spread: 0.05, strands: 1,
-        seed: 0, popped: false, pop: 1, grounded: true
+        seed: 0, popped: false, pop: 1, grounded: true, shake: false
       });
     }
     /** Seconds after impact the last extra bolt is gone; the cast lives that long. */
@@ -318,7 +320,13 @@ export class ThunderAbility extends Ability {
 
   /** Where it lands. */
   _impactPoint(out) {
-    if (this._posed) return out.copy(this._poseTarget);
+    if (this._posed) {
+      out.copy(this._poseTarget);
+      // Storm (no `form`) aims at the floor arrow and lands just above it, as
+      // the source's bolt does; Spark and Arc land exactly where the hand points.
+      if (!this.config.form && this._grounded) out.y = this.config.endHeight;
+      return out;
+    }
     this.pointAt(1, out);
     out.y = this.config.endHeight;
     return out;
@@ -341,7 +349,8 @@ export class ThunderAbility extends Ability {
   }
 
   /**
-   * PORT NOTE (Phase 6): aim the next cast from a real hand (Spark, Arc).
+   * PORT NOTE (Phase 6): aim the next cast from a real hand (every thunder
+   * form since the owner's call, 2026-12-06; Storm's target is the floor arrow).
    * Called by AbilityManager before `spawn()`; `null` = the source's bolt.
    * @param {{hand: Vector3, target: Vector3}|null} pose
    */
@@ -503,7 +512,7 @@ export class ThunderAbility extends Ability {
     bolt.to.copy(to);
     bolt.grow = o.grow; bolt.life = o.life; bolt.fadeOut = o.fadeOut;
     bolt.sag = o.sag; bolt.spread = o.spread; bolt.strands = o.strands;
-    bolt.pop = o.pop; bolt.grounded = o.grounded;
+    bolt.pop = o.pop; bolt.grounded = o.grounded; bolt.shake = !!o.shake;
     bolt.seed = Math.random() * 100;
     // Keep the cast alive until it is gone (seconds after impact).
     const end = bolt.start + bolt.grow + bolt.life + bolt.fadeOut;
@@ -599,6 +608,11 @@ export class ThunderAbility extends Ability {
     _emit.time = frame.uTime.value;
     this.sparks.emit(Math.round(c.burstSparks * 0.6 * bolt.pop * g.particleCount), _emit);
     this.lightBoost += c.lightIntensity * 0.6 * bolt.pop * g.explosionIntensity;
+    if (bolt.shake) {
+      // A sky strike lands like a small impact: a jolt and a flash.
+      this.ctx.shake.add(c.impactShake * 0.5 * bolt.pop * g.explosionIntensity * g.cameraShake, 1 / Math.max(0.1, c.shakeDuration), 26);
+      this.ctx.flash.trigger(getColor(c.colorFlash), c.impactFlash * 0.5 * bolt.pop * g.explosionIntensity);
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -998,6 +1012,25 @@ export class ThunderAbility extends Ability {
         sag: 0.55, spread: 0.04, strands: 1, pop: 0.8 - i * 0.2, grounded: true
       });
       _extraA.copy(_extraB);
+    }
+
+    // Sky strikes (levels 7-10): bolts called down from above. One slams the
+    // end point; more roll down the line, nearest first, the end point last.
+    const strikes = Math.round(c.skyStrikes ?? 0);
+    for (let i = 0; i < strikes; i++) {
+      const last = i === strikes - 1;
+      const s = strikes === 1 ? 1 : lerp(0.3, 1, i / (strikes - 1));
+      this.pointAt(s, _extraB);
+      if (!last) _extraB.addScaledVector(this.side, randRange(-0.6, 0.6));
+      _extraB.y = 0;
+      _extraA.copy(_extraB)
+        .addScaledVector(this.side, randRange(-1.5, 1.5))
+        .addScaledVector(this.direction, randRange(-1, 1));
+      _extraA.y = SKY_HEIGHT;
+      this._queueExtra(_extraA, _extraB, i * 0.15, {
+        grow: 0.06, life: 0.12, fadeOut: 0.18,
+        sag: 0, spread: 0.25, strands: 3, pop: last ? 1 : 0.7, grounded: true, shake: true
+      });
     }
   }
 
