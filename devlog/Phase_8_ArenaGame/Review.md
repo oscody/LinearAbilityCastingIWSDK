@@ -46,7 +46,10 @@ Glacier.
 - **Player**: there the mage is a model you steer; in VR you are the mage
   (thumbstick walking is already in the arena).
 
-## Licence (to settle before copying anything)
+## Licence
+
+**Settled for the map (2026-12-06): the owner chose to build everything in code,
+so nothing is copied; see [Plan.md](Plan.md).** Still open for Part B (sounds).
 
 `LICENSES.txt` only covers the libraries (three.js, Phaser, Rapier, Godot, all
 MIT). Nothing states a licence for the game's **own** code, models, sounds or
