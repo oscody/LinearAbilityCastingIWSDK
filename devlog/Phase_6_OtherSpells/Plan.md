@@ -219,3 +219,18 @@ were invisible too), and they come back by themselves with the texture.
 
 Result: **12.6 / 12.5 ms, 0 frames over 25 ms** (two runs). **Step 2 goal met
 twice.** From 21.7 / 20.6 ms at the start.
+
+**Ice check (2026-12-06).** `quest-measure` refused to run (headset resting 11 deg
+up). Instead the same script cast ice (level 10) at one fixed pose. Four early runs
+read 16.2-17.6 ms against 13.5-14.1 on master, and bisecting pointed at the burst
+skip. But an A/B of only `BurstSphere.js`, back to back after fresh reloads, read
+13.6 / 14.0 ms (bursts on) against 13.5 / 13.8 (bursts off): **ice is not slower.**
+The slow runs came from a page session that took over 3 minutes to start (cause
+unknown). Thunder re-checked in the good session: **12.3 / 12.7 ms, 0 over 25.**
+
+**Look check:** `images/quest-thunder-after-speed-loop.jpg` (one bolt, frozen) next
+to `images/quest-thunder-bolt.jpg` (before; two bolts). Bolt, burns and ring look the
+same. The smoke is too faint to tell apart in a screenshot; **owner to confirm
+worn.** Panel FPS with a bolt frozen on screen: 88 (was 44).
+
+**Step 2 done.**
