@@ -9,6 +9,7 @@ import { settings } from './settings.js';
  *   Shard   0-3  one shard, shatter on hit, two shards, frost trail
  *   Frost   4    a spray from the hand that ices the floor
  *   Glacier 5-10 first pillar, a few, the wave, shockwave, (shards return), all
+ * Thunder 0-10 (Phase 6) adds filaments, reach and one effect per level.
  * Rows that are `null` are not built yet and can't be selected. `form` and
  * `shard` / `spray` are level-only keys (not in `settings.ice`).
  *
@@ -91,6 +92,80 @@ export const LEVELS = {
       lightIntensity: 9, glow: 0.9, edgeGlow: 1.1,
     },
     // 10 Glacier: everything, exactly `settings.ice` (today's full ice blast).
+    {},
+  ],
+
+  // Thunder (Storm Lance), Phase 6. Settings only, no new forms: each level adds
+  // filaments, reach and one more effect. Proposed ladder, owner to change
+  // (devlog/Phase_6_OtherSpells/Plan.md, step 3). Burst spheres are skipped while
+  // there is no scene depth texture, so burstSize etc. are not laddered yet.
+  thunder: [
+    // 0 Spark: one thin filament, small floor burns, nothing else.
+    {
+      range: 10, cooldown: 0.3, strands: 1, spread: 0.1, spreadNear: 0.02, width: 0.018, glow: 1.6,
+      sparkRate: 40, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.5, arcRadius: 0.8, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 20, burstDebris: 0, lightIntensity: 8, impactFlash: 0.05, castFlash: 0.03, impactShake: 0.2,
+    },
+    // 1 Jolt: two filaments, sparks along the bolt.
+    {
+      range: 11, cooldown: 0.3, strands: 2, spread: 0.2, width: 0.02, glow: 1.8,
+      sparkRate: 100, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.6, arcRadius: 1.0, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 40, burstDebris: 0, lightIntensity: 11, impactFlash: 0.08, castFlash: 0.04, impactShake: 0.3,
+    },
+    // 2 Fork: three filaments that fan out at the end.
+    {
+      range: 12, cooldown: 0.35, strands: 3, spread: 0.45, width: 0.02, glow: 1.9,
+      sparkRate: 120, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.65, arcRadius: 1.1, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 60, burstDebris: 0, lightIntensity: 13, impactFlash: 0.1, castFlash: 0.05, impactShake: 0.35,
+    },
+    // 3 Arc: four filaments; the floor now keeps dark scorch marks.
+    {
+      range: 14, cooldown: 0.4, strands: 4, spread: 0.55, width: 0.022, glow: 2.0,
+      sparkRate: 150, moteRate: 0, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.75, arcRadius: 1.2, scorchIntensity: 0.3, scorchRadius: 0.4, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 80, burstDebris: 0, lightIntensity: 15, impactFlash: 0.12, castFlash: 0.06, impactShake: 0.4,
+    },
+    // 4 Charged: five filaments; glowing motes hang in the air.
+    {
+      range: 15, cooldown: 0.4, strands: 5, spread: 0.6, width: 0.023, glow: 2.1,
+      sparkRate: 170, moteRate: 50, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.8, arcRadius: 1.3, scorchIntensity: 0.35, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 100, burstDebris: 0, lightIntensity: 17, impactFlash: 0.15, castFlash: 0.07, impactShake: 0.5,
+    },
+    // 5 Storm Lance: six filaments, more sparks at the strike.
+    {
+      range: 16, cooldown: 0.45, strands: 6, spread: 0.65, glow: 2.2,
+      sparkRate: 190, moteRate: 60, smokeRate: 0, debrisRate: 0,
+      arcRate: 0.85, arcRadius: 1.4, scorchIntensity: 0.4, shockRadius: NO_SHOCKWAVE,
+      burstSparks: 120, burstDebris: 0, lightIntensity: 19, impactFlash: 0.18, castFlash: 0.08, impactShake: 0.55,
+    },
+    // 6: seven filaments; smoke rises off the scorched floor.
+    {
+      range: 18, cooldown: 0.45, strands: 7, spread: 0.7,
+      sparkRate: 210, moteRate: 70, smokeRate: 30, debrisRate: 0,
+      shockRadius: NO_SHOCKWAVE,
+      burstSparks: 140, burstDebris: 0, lightIntensity: 21, impactFlash: 0.2, impactShake: 0.6,
+    },
+    // 7: eight filaments; chips kicked off the floor.
+    {
+      range: 20, cooldown: 0.5, strands: 8,
+      sparkRate: 220, moteRate: 80, smokeRate: 40, debrisRate: 16,
+      shockRadius: NO_SHOCKWAVE,
+      burstSparks: 150, burstDebris: 30, lightIntensity: 23, impactFlash: 0.22, impactShake: 0.65,
+    },
+    // 8: + the shockwave ring at the end.
+    {
+      range: 21, cooldown: 0.5, strands: 8,
+      sparkRate: 230, moteRate: 85, smokeRate: 45, debrisRate: 20,
+      shockRadius: 5.5,
+      burstSparks: 160, burstDebris: 35, lightIntensity: 24, impactFlash: 0.25, impactShake: 0.7,
+    },
+    // 9: nine filaments, a wider ring, nearly full power.
+    { range: 22, shockRadius: 6.0, lightIntensity: 25, impactFlash: 0.26 },
+    // 10 Storm Lance (full): exactly `settings.thunder`.
     {},
   ],
 };

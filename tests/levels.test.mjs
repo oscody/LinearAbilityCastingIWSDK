@@ -45,9 +45,9 @@ test('every override names a real ice setting, and no level is shorter than the 
 });
 
 test('spells without levels read their settings block', () => {
-  assert.equal(maxLevel('thunder'), 0);
-  assert.equal(minLevel('thunder'), 0);
-  assert.equal(levelValue('thunder', 0, 'cooldown'), settings.thunder.cooldown);
+  assert.equal(maxLevel('meteor'), 0);
+  assert.equal(minLevel('meteor'), 0);
+  assert.equal(levelValue('meteor', 0, 'cooldown'), settings.meteor.cooldown);
 });
 
 test('the shard ladder adds one thing per level', () => {
@@ -55,4 +55,26 @@ test('the shard ladder adds one thing per level', () => {
   assert.deepEqual([0, 1, 2, 3].map(l => s(l).count), [1, 1, 2, 2]);
   assert.deepEqual([0, 1, 2, 3].map(l => s(l).shatter), [false, true, true, true]);
   assert.deepEqual([0, 1, 2, 3].map(l => s(l).frostTrail), [false, false, false, true]);
+});
+
+test('thunder ladder: 0-10, the top is exactly settings.thunder, every key is real', () => {
+  assert.equal(maxLevel('thunder'), 10);
+  assert.equal(minLevel('thunder'), 0);
+  assert.equal(levelOverrides('thunder', 10), null);
+  for (const [i, row] of LEVELS.thunder.entries()) {
+    for (const key of Object.keys(row)) assert.ok(key in settings.thunder, `level ${i}: unknown key ${key}`);
+    assert.ok(levelValue('thunder', i, 'range') > levelValue('thunder', i, 'minRange'), `level ${i}`);
+  }
+});
+
+test('thunder grows with level: range up, filaments and cooldown never down', () => {
+  for (let l = 1; l <= 10; l++) {
+    const v = k => [levelValue('thunder', l - 1, k), levelValue('thunder', l, k)];
+    const [r0, r1] = v('range'); assert.ok(r0 < r1, `range ${l - 1}->${l}`);
+    const [s0, s1] = v('strands'); assert.ok(s0 <= s1, `strands ${l - 1}->${l}`);
+    const [c0, c1] = v('cooldown'); assert.ok(c0 <= c1, `cooldown ${l - 1}->${l}`);
+  }
+  assert.equal(levelValue('thunder', 0, 'strands'), 1);
+  for (const l of [0, 1, 2, 3, 4, 5, 6, 7]) assert.ok(levelValue('thunder', l, 'shockRadius') < 0.1, `ring at ${l}`);
+  assert.ok(levelValue('thunder', 8, 'shockRadius') > 1);
 });

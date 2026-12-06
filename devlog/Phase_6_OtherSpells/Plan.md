@@ -146,7 +146,7 @@ forms yet (ice had Shard and Frost); thunder levels only change settings.
 | 2 | Fork | 3 filaments that fan out more at the end, 12 m |
 | 3 | Arc | 4 filaments, 14 m, burns + dark scorch marks |
 | 4 | Charged | 5 filaments, 15 m, motes hang in the air, brighter |
-| 5 | Storm Lance | 6 filaments, 16 m, impact shell + more sparks |
+| 5 | Storm Lance | 6 filaments, 16 m, more sparks at the strike (the impact shell returns with the depth texture) |
 | 6 | | 7 filaments, 18 m, smoke off the scorched floor |
 | 7 | | 8 filaments, 20 m, debris chips |
 | 8 | | + the shockwave ring at the end |
@@ -234,3 +234,33 @@ same. The smoke is too faint to tell apart in a screenshot; **owner to confirm
 worn.** Panel FPS with a bolt frozen on screen: 88 (was 44).
 
 **Step 2 done.**
+
+### Step 3 done (2026-12-06): Thunder levels 0-10
+
+- `ThunderAbility` reads `this.config` (level-merged) instead of `settings.thunder`;
+  the bolt material gets the same config through its sync state.
+- `levels.js`: the thunder ladder from the table above (level 10 = `{}`, exactly
+  `settings.thunder`). Tests: the top is the settings block, every key is real,
+  range grows, filaments and cooldown never shrink, the ring first appears at 8
+  (38 tests pass).
+- X / Y change thunder's level when thunder is selected; the panel reads
+  `THUNDER L0` ... `THUNDER L10`.
+
+**Quest (same session, 5 bolts each):**
+
+| Level | Bolt mean | Over 25 ms |
+|---|---|---|
+| 0 | 11.9, then 11.1 | 0 |
+| 5 | 11.6 | 0 |
+| 10 | 15.4, then 13.3, 12.5 | 3, 0, 0 |
+
+(The first level-10 run is the outlier; two repeats are inside the goal.)
+
+Screenshots: `images/quest-thunder-level-00.jpg` (one thin filament, small burns),
+`-05.jpg` (six filaments), `-10.jpg` (full bolt and ring). In the level-5 shot the
+white bands are the aim arrow: the headset had switched to **hand tracking**, and a
+pinch counts as the trigger, so a hand in view of the unworn headset was aiming and
+casting. Not a bug, but it leaks into scripted shots.
+
+**Owner to check worn:** how levels 0-10 feel, whether the ladder is right, and the
+smoke (one noise octave now).

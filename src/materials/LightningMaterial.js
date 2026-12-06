@@ -356,10 +356,11 @@ export function createLightningMaterial(pass = BoltPass.CORE) {
    * Called every frame — including on a zero-length frame while the sandbox is
    * paused, which is what keeps every control below a live slider.
    *
-   * @param {object} state { origin, target, side, progress, fade, seed, strands }
+   * @param {object} state { origin, target, side, progress, fade, seed, strands, config? }
    */
   material.userData.sync = (state) => {
-    const c = settings.thunder;
+    // PORT NOTE (Phase 6): the caster's level-merged settings when given.
+    const c = state.config ?? settings.thunder;
     const g = settings.global;
     const u = material.uniforms;
 
