@@ -98,3 +98,34 @@ from the source (`three` → `@iwsdk/core`), plus port notes:
 - Harness: `scripts/perf/spellperf.mjs <element> [hide] [casts] [level]
   [dist]` (any spell; hide `m0`..`m5` meshes, particle names, decals,
   bursts, flash, lights, shake).
+
+**B2 (Beam speed loop): done 2026-12-06. Goal met twice: 13.8 / 13.8 ms,
+0 frames over 25 ms** (3 casts 10 m ahead; from 28.6-30.9 ms).
+
+| Pass | Change | Cast mean |
+|---|---|---|
+| hunt | hide smoke → 13.7; everything else ±1 ms | 28.2 |
+| 1 | `cheapSmoke` (one noise octave, as thunder) | ~20 |
+| 2 | no steam within `smokeClear` 3 m of the caster (puffs at your feet grew ~3.5 m round your head) | 16.3-16.6 |
+| 3 | orb filaments 2 noise octaves, not 4 (~2 ms: the orb is ~0.4 m from the eyes); steam half the puffs at twice the opacity (`smokeRate` 90 → 45, `smokeOpacity` .07 → .13, impact puff 55 → 28) | **13.8, 13.8** |
+
+- Also: a first-cast shader compile (the `DUSTRING` floor mark) fixed by
+  adding it, and `CRACK` for meteor, to the VR warm-up. Now 0 programs
+  compiled during casts.
+- Hand 0.35 m in front of the eyes (new `debugHold.fwd`, env `FWD`) vs at
+  the eyes: no difference (17.0 vs 16.6 before pass 3).
+- Spot checks after: thunder L10 at 24 m **11.2 ms** (was 11.5-11.7), ice
+  L10 casts 2-3 **13.2 / 12.8**. Ice's *first* cast compiled 5 shaders and
+  ran at 26 ms: ice's material is upgraded on its first cast by design
+  (`CastSystem` comment), pre-existing, not from beam. **For the owner:**
+  warm ice too?
+- Look: `quest-beam-after-speed.jpg` vs `quest-beam-port.jpg`: the same.
+  Panel FPS with a beam frozen on screen: 70 (was 31). **Owner to check
+  worn:** the steam (fewer, denser puffs; none at your feet) and the orb.
+- Measurement traps found (lessons 8.20 changed, 8.21 new): a hide stub
+  without `shake.rumble` threw and stopped every system while frames kept
+  drawing (runs read as free); and two game tabs were open, so reloads hit
+  the hidden one. The harness now refuses runs where casts didn't fire;
+  `qreload` follows one tab and waits for a new `timeOrigin`. The pass-1 and
+  pass-2 numbers may have come from the stale tab; pass 3's are confirmed on
+  fresh code.

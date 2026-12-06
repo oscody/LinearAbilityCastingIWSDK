@@ -91,7 +91,7 @@ export class AimSystem extends createSystem({}) {
    * set, the aim is held at this floor point and the trigger counts as held.
    * Set it from a CDP script via the system instance; null in normal play.
    */
-  public debugHold: { x: number; z: number; y?: number } | null = null;
+  public debugHold: { x: number; z: number; y?: number; fwd?: number } | null = null;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -318,6 +318,13 @@ export class AimSystem extends createSystem({}) {
       // at `y` above the held point (default chest height; 0 = into the floor).
       this.camera.getWorldPosition(this.handOrigin);
       this.handOrigin.y -= 0.35;
+      // Optional: the hand `fwd` metres out in front (0 = under the eyes, as
+      // every measurement up to Phase 9 B2 used).
+      if (this.debugHold.fwd) {
+        this.camera.getWorldDirection(this.rayDir);
+        this.rayDir.y = 0;
+        this.handOrigin.addScaledVector(this.rayDir.normalize(), this.debugHold.fwd);
+      }
       this.handDir.set(this.debugHold.x, this.debugHold.y ?? 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
     } else if (inXR) {
       const space = this.player.raySpaces.right;

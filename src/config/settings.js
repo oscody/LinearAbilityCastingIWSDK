@@ -1068,11 +1068,12 @@ export const settings = {
     intakeRate: 260, // motes pulled into the orb while it charges
     intakeRadius: 2.6, // how far out they are drawn from, metres
     intakeSpeed: 7.5, // how fast they fall in
-    smokeRate: 90, // steam scoured off the floor under the beam
+    smokeRate: 45, // steam scoured off the floor under the beam. PORT NOTE (Phase 9): source 90 at opacity 0.07; half the puffs, twice as opaque (Quest cost)
+    smokeClear: 3.0, // PORT NOTE (Phase 9): no steam this close to the caster, metres (Quest cost)
     smokeSize: 1.1,
     smokeSpeed: 1.4,
     smokeLifetime: 2.4,
-    smokeOpacity: 0.07,
+    smokeOpacity: 0.13,
     smokeRise: 0.7,
     colorSmokeA: '#41566d',
     colorSmokeB: '#35485e',

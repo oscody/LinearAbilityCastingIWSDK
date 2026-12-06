@@ -210,6 +210,7 @@ export class BeamAbility extends Ability {
       shape: ParticleShape.SMOKE,
       additive: false,
       curl: true,
+      cheapSmoke: true, // PORT NOTE: one noise octave on the Quest (Phase 9 B2, as thunder)
       softFade: 1.1
     });
     this.smoke.uniforms.uDrag.value = 1.7;
@@ -718,7 +719,11 @@ export class BeamAbility extends Ability {
     if (smokeCount > 0) {
       // Steam comes off the *floor*, not the column, and is blown out sideways
       // from under it rather than lifted.
-      const s = Math.random() * reach;
+      // PORT NOTE (Phase 9 B2): not within `smokeClear` of the caster. Puffs at
+      // your own feet grow ~3.5 m wide round your head: on the Quest they were
+      // most of the beam's cost, and you barely see them (they're under you).
+      const near = Math.min(c.smokeClear ?? 0, reach);
+      const s = near + Math.random() * (reach - near);
       this.pointAt(s, _pos).setY(0.12);
       this._radialAt(randRange(0, TAU), _radial).setY(Math.abs(_radial.y) * 0.35);
       _emit.position = _pos;
@@ -976,7 +981,9 @@ export class BeamAbility extends Ability {
     _emit.size = 1.4;
     _emit.life = c.smokeLifetime * 1.2;
     _emit.spin = 0.5;
-    this.smoke.emit(Math.round(55 * g.particleCount), _emit);
+    // PORT NOTE (Phase 9 B2): 28 puffs, not 55, at about twice the opacity
+    // (`smokeOpacity`): the same haze for half the overdraw.
+    this.smoke.emit(Math.round(28 * g.particleCount), _emit);
 
     this.ctx.shake.add(
       c.impactShake * g.explosionIntensity * g.cameraShake,

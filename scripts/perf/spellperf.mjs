@@ -8,6 +8,7 @@ const hide = (process.argv[3] ?? '').split(',').filter(Boolean);
 const casts = Number(process.argv[4] ?? 4);
 const level = process.argv[5] ?? '';
 const DIST = Number(process.argv[6] ?? 10);
+const FWD = Number(process.env.FWD ?? 0); // hand this far in front of the eyes (0.35 = like play)
 const WIN = Number(process.env.WIN ?? 2200), GAP = Number(process.env.GAP ?? 1500);
 adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
 adb('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close');
@@ -44,7 +45,7 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
   if (hide.includes('bursts')) cast.ctx.bursts = { spawn: () => null };
   if (hide.includes('flash')) cast.ctx.flash = { trigger: () => {} };
   if (hide.includes('lights')) cast.ctx.lights = { acquire: () => null, set: () => {}, release: () => {} };
-  if (hide.includes('shake')) cast.ctx.shake = { add: () => {}, trigger: () => {} };
+  if (hide.includes('shake')) cast.ctx.shake = { add: () => {}, rumble: () => {} };
   let dts = [], last = performance.now();
   const tick = () => { const t = performance.now(); dts.push(t - last); last = t; s.requestAnimationFrame(tick); };
   s.requestAnimationFrame(tick);
@@ -54,17 +55,20 @@ await p.evaluate(`globalThis.__tp = 'running'; (async () => {
   await new Promise(q => setTimeout(q, 2000)); dts = [];
   await new Promise(q => setTimeout(q, 3000)); out.push(stats('idle'));
   const progs0 = r.info.programs.length; const pn0 = r.info.programs.map(x => x.name + '#' + x.id);
-  const errs = [];
+  const casts0 = a.casts, now0 = a.now;
   for (let k = 0; k < ${casts}; k++) {
     a.readyAt.clear();
     const c = w.camera.getWorldPosition(w.camera.position.clone());
     const d = w.camera.getWorldDirection(w.camera.position.clone()); d.y = 0; d.normalize();
-    a.debugHold = { x: c.x + d.x * ${DIST}, y: 0, z: c.z + d.z * ${DIST} };
+    a.debugHold = { x: c.x + d.x * ${DIST}, y: 0, z: c.z + d.z * ${DIST}, fwd: ${FWD} };
     await new Promise(q => setTimeout(q, 300)); a.debugHold = null; dts = [];
     await new Promise(q => setTimeout(q, ${WIN})); out.push(stats('cast' + (k + 1)));
     await new Promise(q => setTimeout(q, ${GAP})); dts = [];
   }
   restore();
+  // A stub or a bug that throws kills the game loop: frames still draw but
+  // nothing updates, which looks like a free cast. Refuse to report that.
+  if (a.casts - casts0 !== ${casts} || a.now === now0) { globalThis.__tp = 'FAILED: ' + (a.casts - casts0) + ' of ${casts} casts fired, aim clock ' + (a.now > now0 ? 'running' : 'STOPPED (game loop dead, reload)'); return; }
   const b = out.slice(1);
   out.push({ el: a.element, castMean: +(b.reduce((x, y) => x + y.mean, 0) / b.length).toFixed(1), over25: b.reduce((x, y) => x + y.over25, 0), progs: progs0 + '->' + r.info.programs.length, newProgs: r.info.programs.filter(x => !pn0.includes(x.name + '#' + x.id)).map(x => (x.cacheKey || '').slice(0, 120)), level: a.level, casts: a.casts, calls: r.info.render.calls });
   globalThis.__tp = JSON.stringify(out);

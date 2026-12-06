@@ -333,8 +333,12 @@ const BEAM_FRAGMENT = /* glsl */ `
       float heat = clamp(vDisp * 0.5 + 0.5, 0.0, 1.0);
       // Filaments crawling over the surface, thresholded hard: a wide band here
       // fills the orb in and it stops reading as contained energy.
+      // PORT NOTE (Phase 9 B2): two octaves, not four. The orb sits ~0.4 m
+      // from the eyes and covers much of the view; the two fine octaves were
+      // ~2 ms on the Quest and the hard threshold above hides most of them.
+      vec3 fp = vNormalW * uOrbBands + vec3(0.0, uTime * uOrbFlow * 2.0, 0.0) + uSeed;
       float fil = smoothstep(0.74, 0.98,
-        ridged(vNormalW * uOrbBands + vec3(0.0, uTime * uOrbFlow * 2.0, 0.0) + uSeed, 4));
+        0.5 * (1.0 - abs(snoise(fp))) + 0.25 * (1.0 - abs(snoise(fp * 2.06))) + 0.1875);
 
       color = mix(uColorOuter, uColorInner, heat);
       color = mix(color, uColorCore, clamp(fil + rim * 0.35, 0.0, 1.0));
