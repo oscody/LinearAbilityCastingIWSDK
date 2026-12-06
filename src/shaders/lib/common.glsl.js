@@ -18,6 +18,10 @@ export const commonGLSL = /* glsl */ `
  * Returns 0 where the fragment intersects geometry, 1 when well in front of it.
  */
 float softFade(sampler2D sceneDepth, vec2 screenUV, float fragViewZ, float near, float far, float fadeDist) {
+  // PORT NOTE: fadeDist <= 0 means "no soft edge". The scene depth texture is
+  // not built yet (D2), and without it this fade returns 0 everywhere, so
+  // effects that must show today pass 0. Every positive value behaves as before.
+  if (fadeDist <= 0.0) return 1.0;
   float packed = unpackRGBAToDepth(texture2D(sceneDepth, screenUV));
   float sceneViewZ = perspectiveDepthToViewZ(packed, near, far);
   return clamp((fragViewZ - sceneViewZ) / max(fadeDist, 1e-4), 0.0, 1.0);

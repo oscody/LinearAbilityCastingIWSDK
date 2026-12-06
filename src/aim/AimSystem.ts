@@ -37,6 +37,7 @@ import {
 import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
+import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
 import { settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
@@ -53,7 +54,7 @@ const READY_BUZZ_MIN_S = 1;
 const FORWARD = new Vector3(0, 0, -1);
 
 export class AimSystem extends createSystem({}) {
-  /** The ability being aimed. Only ice exists until Phase 5. */
+  /** The spell being aimed. Right B cycles through the ported spells (Phase 6). */
   public element = 'ice';
   /** Level of each spell (Phase 5). Starts at the top level: today's full spell. */
   public levels = new Map<string, number>();
@@ -192,6 +193,16 @@ export class AimSystem extends createSystem({}) {
     return levelValue(this.element, this.level, 'form');
   }
 
+  /** Switch to the next ported spell (wraps). Each spell keeps its own level and cooldown. */
+  nextSpell(): void {
+    if (PORTED_ELEMENTS.length < 2) return;
+    const i = PORTED_ELEMENTS.indexOf(this.element);
+    this.element = PORTED_ELEMENTS[(i + 1) % PORTED_ELEMENTS.length];
+    // Two short pulses, unlike a level change's one.
+    this.buzz(0.5, 30);
+    setTimeout(() => this.buzz(0.5, 30), 110);
+  }
+
   setLevel(level: number): void {
     let next = MathUtils.clamp(Math.round(level), minLevel(this.element), maxLevel(this.element));
     // Skip levels that aren't built yet, in the direction of travel.
@@ -211,6 +222,9 @@ export class AimSystem extends createSystem({}) {
       if (left.getButtonDown(InputComponent.Y_Button)) this.setLevel(this.level + 1);
       if (left.getButtonDown(InputComponent.X_Button)) this.setLevel(this.level - 1);
     }
+    // Right B = next spell. Not while aiming, for the same reason.
+    const right = this.input.xr.gamepads.right;
+    if (right && !this.armed && right.getButtonDown(InputComponent.B_Button)) this.nextSpell();
     this.rangeConfig.range = levelValue(this.element, this.level, 'range');
     this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
 
@@ -362,7 +376,7 @@ export class AimSystem extends createSystem({}) {
         ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
         : spray && this.shardSystem
           ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
-          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
+          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element);
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

@@ -1,17 +1,22 @@
 import { IceAbility } from './IceAbility.js';
+import { ThunderAbility } from './ThunderAbility.js';
 import { ELEMENTS } from '../config/settings.js';
 import { ObjectPool } from '../utils/ObjectPool.js';
 
 /**
  * Registry: adding an ability means adding one line here.
  *
- * PORT NOTE (Phase 3): only `ice` is ported so far. The other five entries from
- * the source return in Phase 5; `ELEMENTS` still lists all six, and `cast()`
- * already no-ops on an unregistered id, so nothing else has to know.
+ * PORT NOTE: spells arrive one at a time (Phase 6: ice, then thunder, ...).
+ * `ELEMENTS` still lists all six, and `cast()` no-ops on an unregistered id,
+ * so nothing else has to know. The B button cycles through `PORTED_ELEMENTS`.
  */
 const ABILITY_TYPES = {
-  ice: IceAbility
+  ice: IceAbility,
+  thunder: ThunderAbility
 };
+
+/** The spells that exist so far, in `ELEMENTS` order (the source's slot order). */
+export const PORTED_ELEMENTS = ELEMENTS.filter((element) => element in ABILITY_TYPES);
 
 /**
  * PORT NOTE: the source ships 4. Quest renders two views on an 11-14 ms budget
@@ -54,6 +59,21 @@ export class AbilityManager {
         })
       );
     }
+  }
+
+  /**
+   * PORT NOTE: build one instance of a spell now and hand it back to the pool,
+   * so its meshes and materials exist before the first cast (which would
+   * otherwise build them, and compile their shaders, mid-game). Returns the
+   * instance's group, shown, for the caller to compile; hide it afterwards.
+   */
+  warm(element) {
+    const pool = this.pools.get(element);
+    if (!pool) return null;
+    const ability = pool.acquire();
+    pool.release(ability);
+    ability.group.visible = true;
+    return ability.group;
   }
 
   select(element) {

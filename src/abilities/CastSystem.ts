@@ -120,6 +120,15 @@ export class CastSystem extends createSystem({}) {
 
     this.abilities = new AbilityManager(this.ctx);
 
+    // Build thunder now and compile its shaders, so the first bolt can't hitch
+    // (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2 material is
+    // upgraded on its first cast, which would compile it a second time.
+    const warm = this.abilities.warm('thunder');
+    if (warm) {
+      this.renderer.compile(vfxScene, this.camera, this.scene);
+      warm.visible = false;
+    }
+
     if (V2_ENABLED) this.setVfxV2(true, true);
     if (V2_FROST_GRID) (this.decals as FrostGridV2).setFrostGrid(true);
     if (V2_FROST_CACHE) (this.decals as FrostCacheV2).setFrostCache(true);
@@ -158,12 +167,12 @@ export class CastSystem extends createSystem({}) {
   }
 
   /**
-   * Fire the selected ability along a line. This is the signature
-   * `AimController` emits in Phase 4, unchanged.
+   * Fire a spell along a line. This is the signature `AimController` emits in
+   * Phase 4, plus which spell (default: the manager's selected one) and level.
+   * Returns the spawned ability (or null), so callers can read its timing.
    */
-  /** Returns the spawned ability (or null), so callers can read its timing. */
-  cast(origin: Vector3, direction: Vector3, distance: number, level?: number): { visibleDuration?: number } | null {
-    const spawned = this.abilities.cast(origin, direction, distance, undefined, level);
+  cast(origin: Vector3, direction: Vector3, distance: number, level?: number, element?: string): { visibleDuration?: number } | null {
+    const spawned = this.abilities.cast(origin, direction, distance, element, level);
     // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
     // and applied before the crystals' first render, so no extra compile.
     if (V2_ENABLED) {

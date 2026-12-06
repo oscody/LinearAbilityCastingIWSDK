@@ -9,6 +9,7 @@ import { CanvasTexture, createSystem, Mesh, MeshBasicMaterial, PlaneGeometry } f
 import { CastSystem } from '../abilities/CastSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CooldownRing } from '../aim/CooldownRing.js';
+import { maxLevel } from '../config/levels.js';
 import { frame } from './FrameUniforms.js';
 import { V2_ENABLED, V2_MANUAL, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
 
@@ -52,6 +53,7 @@ export class PerfSystem extends createSystem({}) {
   private lastNotReady = 0;
   private shownSeconds = -1;
   private shownLevel = -1;
+  private shownElement = '';
 
   init(): void {
     this.samples = new Float32Array(WINDOW);
@@ -129,8 +131,11 @@ export class PerfSystem extends createSystem({}) {
       ctx.fillText(left > 0 ? String(Math.ceil(left)) : 'GO', 690, 161);
       ctx.fillStyle = '#d5e7ff';
       ctx.font = 'bold 22px sans-serif';
-      ctx.fillText(`ICE L${aim?.level ?? 0}${left > 0 ? '' : ' READY'}`, 690, 228);
+      const spell = (aim?.element ?? 'ice').toUpperCase();
+      const lv = aim && maxLevel(aim.element) > 0 ? ` L${aim.level}` : '';
+      ctx.fillText(`${spell}${lv}${left > 0 ? '' : ' READY'}`, 690, 228);
       this.shownLevel = aim?.level ?? 0;
+      this.shownElement = aim?.element ?? 'ice';
       this.shownSeconds = Math.ceil(left);
     }
     const cast = this.cast;
@@ -171,7 +176,8 @@ export class PerfSystem extends createSystem({}) {
         this.lastNotReady = aim.notReady;
         this.ring.update(delta, aim.cooldownLeft, aim.cooldownTotal, refused);
         // Keep the seconds text in step without waiting for the 2 Hz redraw.
-        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds || aim.level !== this.shownLevel) this.drawBadge();
+        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds || aim.level !== this.shownLevel
+          || aim.element !== this.shownElement) this.drawBadge();
       }
     }
     if (this.badgeTex) {
