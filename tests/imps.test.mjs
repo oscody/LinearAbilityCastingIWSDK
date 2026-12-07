@@ -120,3 +120,57 @@ test('slowed imps walk at slowFactor; rooted imps stand still', () => {
   assert.ok(Math.hypot(p.x[1] - x1, p.z[1] - z1) < 0.05, 'rooted stayed');
   assert.ok(Math.abs(p.root[1] - 0.5) < 0.02 && Math.abs(p.slow[0] - 4) < 0.02, 'timers count down');
 });
+
+// Pass I3: hits, damage, slow, root, death, respawn.
+const { hitLine, hitCircle, hitRing, hurtImp, nearestImps, DEATH_TIME } = await import('../src/imps/impHits.js');
+function row(xs, z = 0, extra = 0) { const p = new ImpPool(xs.length + extra); for (const x of xs) p.spawn(x, z, 0, 100); return p; }
+
+test('a line hits what its width covers, counting the body', () => {
+  const R = IMPS.radius;
+  // Along +x from the origin, 10 m long, 0.5 m either side.
+  const p = row([-0.5, 3, 9.9, 10 + R + 0.05], 0, 2);
+  p.spawn(5, 0.5 + R - 0.01, 0, 100); // body just touches the edge
+  p.spawn(5, 0.5 + R + 0.05, 0, 100); // just clear
+  const n = hitLine(p, 0, 0, 1, 0, 10, 0.5, { damage: 10 });
+  assert.equal(n, 3);
+  assert.deepEqual([...p.hp], [100, 90, 90, 100, 90, 100]);
+});
+
+test('circles and rings', () => {
+  const p = row([0, 2, 3.2, 5]);
+  assert.equal(hitCircle(p, 0, 0, 3, { damage: 1 }), 3); // 0, 2, 3.2 (body reaches 2.95)
+  assert.equal(hitRing(p, 0, 0, 2.5, 4, { damage: 1 }), 1); // only 3.2: 2 is inner - R = 2.25 away... 2 < 2.25
+  assert.deepEqual([...p.hp], [99, 99, 98, 100]);
+});
+
+test('slow and root keep the longest; knock pushes away; flash set', () => {
+  const p = row([2]);
+  hurtImp(p, 0, { damage: 1, slow: 2, root: 1 }, 1, 0);
+  hurtImp(p, 0, { damage: 1, slow: 1, root: 3 }, 1, 0);
+  assert.deepEqual([p.slow[0], p.root[0]], [2, 3]);
+  assert.ok(p.flash[0] > 0);
+  hitCircle(p, 0, 0, 5, { damage: 1, knock: 1.5 });
+  assert.ok(Math.abs(p.x[0] - 3.5) < 1e-5, 'pushed 1.5 m outward');
+});
+
+test('a kill counts once, the imp pops, then its slot frees and a new imp can walk in', () => {
+  const p = row([1]);
+  assert.equal(hurtImp(p, 0, { damage: 60 }, 0, 0), false);
+  assert.equal(hurtImp(p, 0, { damage: 60 }, 0, 0), true);
+  assert.equal(hurtImp(p, 0, { damage: 60 }, 0, 0), false, 'dying imps take no more hits');
+  assert.equal(hitCircle(p, 1, 0, 2, { damage: 1 }), 0);
+  assert.equal(p.kills, 1);
+  assert.equal(p.count, 1, 'still there during the pop');
+  for (let t = 0; t < DEATH_TIME + 0.05; t += DT) stepImps(p, DT, 0, 0, new Float32Array(0), IMPS);
+  assert.equal(p.count, 0);
+  assert.equal(p.spawn(5, 5, 0, 100), 0);
+  assert.equal(p.hp[0], 100);
+});
+
+test('nearestImps: closest first, within range, skipping', () => {
+  const p = row([1, 4, 2, 9]);
+  const out = new Int32Array(4);
+  const skip = new Uint8Array(4); skip[2] = 1;
+  assert.deepEqual([...out.slice(0, nearestImps(p, 0, 0, 5, 3, null, out))], [0, 2, 1]);
+  assert.deepEqual([...out.slice(0, nearestImps(p, 0, 0, 5, 3, skip, out))], [0, 1]);
+});

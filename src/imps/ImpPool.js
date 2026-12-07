@@ -17,11 +17,15 @@ export class ImpPool {
     this.slow = new Float32Array(max);
     this.root = new Float32Array(max);
     this.flash = new Float32Array(max);
+    /** Seconds left of the death pop (> 0: dying, no longer walks or takes hits). */
+    this.dying = new Float32Array(max);
     /** Seconds since it appeared. */
     this.age = new Float32Array(max);
     this.alive = new Uint8Array(max);
     /** How many are alive. */
     this.count = 0;
+    /** Imps killed since made (each counted once, when its health ran out). */
+    this.kills = 0;
     this._next = 0;
   }
 
@@ -41,6 +45,7 @@ export class ImpPool {
       this.slow[i] = 0;
       this.root[i] = 0;
       this.flash[i] = 0;
+      this.dying[i] = 0;
       this.age[i] = 0;
       this.count++;
       this._next = (i + 1) % this.max;

@@ -48,6 +48,12 @@ export function stepImps(p, dt, tx, tz, obs, c) {
     if (p.slow[i] > 0) p.slow[i] = Math.max(0, p.slow[i] - dt);
     if (p.root[i] > 0) p.root[i] = Math.max(0, p.root[i] - dt);
     if (p.flash[i] > 0) p.flash[i] = Math.max(0, p.flash[i] - dt);
+    if (p.dying[i] > 0) {
+      // The death pop: stands still, then the slot is freed.
+      p.dying[i] -= dt;
+      if (p.dying[i] <= 0) { p.dying[i] = 0; p.kill(i); }
+      continue;
+    }
 
     const x = p.x[i], z = p.z[i];
     let dx = tx - x, dz = tz - z;
@@ -88,9 +94,9 @@ export function stepImps(p, dt, tx, tz, obs, c) {
   // Apart from each other: each overlapping pair is pushed half the overlap each.
   const minGap = 2 * R + c.gap;
   for (let i = 0; i < p.max; i++) {
-    if (!p.alive[i]) continue;
+    if (!p.alive[i] || p.dying[i] > 0) continue;
     for (let j = i + 1; j < p.max; j++) {
-      if (!p.alive[j]) continue;
+      if (!p.alive[j] || p.dying[j] > 0) continue;
       let ex = p.x[j] - p.x[i], ez = p.z[j] - p.z[i];
       const dd = ex * ex + ez * ez;
       if (dd >= minGap * minGap) continue;

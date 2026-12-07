@@ -4,6 +4,7 @@ import {
 import { LAYER } from '../core/Layers.js';
 import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
 import { buildObstacles, stepImps } from './impWalk.js';
+import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -14,6 +15,11 @@ const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(locatio
 const _m = new Object3D();
 const _c = new Color();
 const _head = new Vector3();
+// Tints (linear RGB): slowed, rooted, hit flash, death pop.
+const SLOW = new Color(0.12, 0.35, 0.95);
+const ROOT = new Color(0.1, 0.85, 0.45);
+const FLASH = new Color(1.6, 1.4, 1.2);
+const POP = new Color(2.0, 1.1, 0.5);
 
 /**
  * Phase 10 imps (devlog/Phase_10_Imps/Plan.md). The imps are rows in an
@@ -90,6 +96,7 @@ export class ImpSystem extends createSystem({}) {
     stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
+    this.state.setValue(ImpState, 'killed', this.pool.kills);
     let nearest = 0;
     for (let i = 0; i < this.pool.max; i++) {
       if (!this.pool.alive[i]) continue;
@@ -107,19 +114,30 @@ export class ImpSystem extends createSystem({}) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
       const y = groundHeightAt(x, z);
+      // Death pop: swells a quarter, then shrinks to nothing, glowing.
+      let size = 1;
+      _c.copy(this.bodyColor);
+      if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
+      else if (p.slow[i] > 0) _c.lerp(SLOW, 0.6);
+      if (p.flash[i] > 0) _c.lerp(FLASH, p.flash[i] / FLASH_TIME);
+      if (p.dying[i] > 0) {
+        const t = 1 - p.dying[i] / DEATH_TIME;
+        size = t < 0.3 ? 1 + (t / 0.3) * 0.25 : 1.25 * (1 - (t - 0.3) / 0.7);
+        _c.copy(POP);
+      }
       _m.position.set(x, y, z);
       _m.rotation.set(0, h, 0);
-      _m.scale.setScalar(1);
+      _m.scale.setScalar(Math.max(0.001, size));
       _m.updateMatrix();
       this.bodies.setMatrixAt(n, _m.matrix);
-      this.bodies.setColorAt(n, _c.copy(this.bodyColor));
+      this.bodies.setColorAt(n, _c);
 
       // Eyes on the front of the head: forward is (sin h, cos h).
       const fx = Math.sin(h), fz = Math.cos(h);
-      const ey = y + IMPS.eyeHeight;
-      const front = IMPS.radius * 0.92;
+      const ey = y + IMPS.eyeHeight * size;
+      const front = IMPS.radius * 0.92 * size;
       for (let e = 0; e < 2; e++) {
-        const s = e === 0 ? -IMPS.eyeGap : IMPS.eyeGap;
+        const s = (e === 0 ? -IMPS.eyeGap : IMPS.eyeGap) * size;
         _m.position.set(x + fx * front + fz * s, ey, z + fz * front - fx * s);
         _m.updateMatrix();
         this.eyes.setMatrixAt(n * 2 + e, _m.matrix);

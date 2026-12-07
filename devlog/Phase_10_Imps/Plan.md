@@ -122,3 +122,16 @@ own (nothing cast) ≤ 12 ms at 60.
 - Emulator: `wanted` 60 → alive 5, 10, 16 and `nearest` 19.4 → 17.2 → 14.7 m
   over 30 s (the managed browser is at 1 fps, so slow).
 - Owed on the Quest: frame time with 30 and 60 walking, `ImpSystem` time.
+
+**I3 (hits, damage, death): built 2026-12-07.**
+- `src/imps/impHits.js` (pure, node-tested): `hitLine`, `hitCircle`,
+  `hitRing` (an imp counts when any part of its body is inside),
+  `hurtImp` (damage, longest slow and root win, knock-back, 0.12 s flash),
+  `nearestImps` (for chains and forks).
+- Death: the burst service is off until the scene depth texture exists
+  (`BurstSphere.spawn` returns early), so a dying imp pops by itself in the
+  instanced mesh: swells 25%, shrinks to nothing, glowing, over 0.3 s; it
+  takes no more hits and stops walking; then its slot frees and the `wanted`
+  hook walks a new one in. Counted once in `ImpState.killed`.
+- Tints per instance colour: blue slowed, green rooted, white flash.
+- 5 new tests; 86 pass.
