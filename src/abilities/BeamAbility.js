@@ -13,6 +13,7 @@ import { BurstMode } from '../effects/BurstSphere.js';
 import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
+import { impField, hitLine } from '../imps/impField.js';
 import { getColor } from '../utils/color.js';
 import { saturate, lerp, smoothstep, Easing, randRange } from '../utils/math.js';
 
@@ -466,6 +467,7 @@ export class BeamAbility extends Ability {
     this._fired = false;
     this.castSerial++;
     this._held = this._posed && this.config.form === 'lance';
+    this._impTick = 0; // Phase 10
     this._releasedAt = null;
     this._lastBurn.set(1e9, 0, 0);
 
@@ -969,6 +971,8 @@ export class BeamAbility extends Ability {
       this._fired = true;
       this._releaseFx();
     }
+    // Phase 10: the leading edge pierces every imp it passes.
+    this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, this.front, c.hitWidth, { damage: c.damage, knock: 0.2 });
 
     // The light rides the leading edge, not the floor under it. `advance()` has
     // already put `position` on the ground line, so lift it onto the axis.
@@ -1097,6 +1101,17 @@ export class BeamAbility extends Ability {
 
     // The light stays on the burning point once the front has arrived.
     this._axisPoint(1, this.position);
+
+    // Phase 10: while it burns (and while a lance is held and swept), every
+    // imp on the line takes `dps` in 0.1 s ticks.
+    if (t <= 1 && impField.pool) {
+      if (t === 0 || this.impactTime <= dt) this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, this.length, c.hitWidth, { damage: c.damage, knock: 0.2 });
+      this._impTick -= dt;
+      if (this._impTick <= 0) {
+        this._impTick = 0.1;
+        hitLine(impField.pool, this.origin.x, this.origin.z, this.direction.x, this.direction.z, this.length, c.hitWidth, { damage: c.dps * 0.1 });
+      }
+    }
 
     const scale = t <= 1 ? 1 : fade * 0.5;
     this._columnFx(dt, scale * 0.85);

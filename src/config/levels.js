@@ -198,7 +198,7 @@ export const LEVELS = {
     // 0-3 Ray: a thin ray from the real hand to the arrow's end, touching the floor.
     // 0 Flash: a thin ray for a moment.
     {
-      range: 8, cooldown: 0.2, charge: 0.08, speed: 120, lifetime: 0.25, fadeTime: 0.2, endHeight: 0.12,
+      range: 8, cooldown: 0.2, damage: 25, dps: 40, hitWidth: 0.25, charge: 0.08, speed: 120, lifetime: 0.25, fadeTime: 0.2, endHeight: 0.12,
       radiusNear: 0.025, radius: 0.05, flare: 0.6, glow: 0.6, haloOpacity: 0.06,
       coils: 0, rings: 0, orbSize: 0,
       scorchRate: 0, scorchIntensity: 0, dustRadius: 0, shockRadius: 0,
@@ -208,7 +208,7 @@ export const LEVELS = {
     },
     // 1 Charge: the orb gathers in the hand first, then the ray fires.
     {
-      range: 9, cooldown: 0.25, charge: 0.25, speed: 120, lifetime: 0.3, fadeTime: 0.2, endHeight: 0.12,
+      range: 9, cooldown: 0.25, damage: 30, dps: 40, hitWidth: 0.25, charge: 0.25, speed: 120, lifetime: 0.3, fadeTime: 0.2, endHeight: 0.12,
       radiusNear: 0.03, radius: 0.06, flare: 0.6, glow: 0.65, haloOpacity: 0.07,
       coils: 0, rings: 0, orbSize: 0.14,
       scorchRate: 0, scorchIntensity: 0, dustRadius: 0, shockRadius: 0,
@@ -218,7 +218,7 @@ export const LEVELS = {
     },
     // 2 Burn: it burns a hot spot into the floor where it lands.
     {
-      range: 10, cooldown: 0.3, charge: 0.25, speed: 120, lifetime: 0.45, fadeTime: 0.25, endHeight: 0.12,
+      range: 10, cooldown: 0.3, damage: 35, dps: 50, hitWidth: 0.3, charge: 0.25, speed: 120, lifetime: 0.45, fadeTime: 0.25, endHeight: 0.12,
       radiusNear: 0.035, radius: 0.075, flare: 0.8, glow: 0.68, haloOpacity: 0.08,
       coils: 0, rings: 0, orbSize: 0.17,
       scorchRate: 0, scorchRadius: 0.18, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
@@ -228,7 +228,7 @@ export const LEVELS = {
     },
     // 3 Coils: golden coils wind round the ray.
     {
-      range: 12, cooldown: 0.35, charge: 0.3, speed: 130, lifetime: 0.55, fadeTime: 0.25, endHeight: 0.12,
+      range: 12, cooldown: 0.35, damage: 40, dps: 50, hitWidth: 0.3, charge: 0.3, speed: 130, lifetime: 0.55, fadeTime: 0.25, endHeight: 0.12,
       radiusNear: 0.04, radius: 0.09, flare: 0.9, glow: 0.7, haloOpacity: 0.09, coilRadius: 2.6,
       coils: 2, rings: 0, orbSize: 0.2,
       scorchRate: 0, scorchRadius: 0.2, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
@@ -239,7 +239,7 @@ export const LEVELS = {
     // 4 Lance (evolution): hold the trigger; the beam stays on and follows the
     // hand (up to `lifetime`), dragging a burn across the floor.
     {
-      form: 'lance', range: 10, cooldown: 0.5, charge: 0.2, speed: 130, lifetime: 2.5, fadeTime: 0.25, endHeight: 0.1,
+      form: 'lance', range: 10, cooldown: 0.5, damage: 20, dps: 60, hitWidth: 0.35, charge: 0.2, speed: 130, lifetime: 2.5, fadeTime: 0.25, endHeight: 0.1,
       radiusNear: 0.05, radius: 0.13, flare: 1.0, glow: 0.72, haloOpacity: 0.1, coilRadius: 2.2,
       coils: 2, rings: 0, orbSize: 0.22,
       scorchRate: 3.0, scorchRadius: 0.3, scorchIntensity: 0.5, scorchLife: 4, dustRadius: 0, shockRadius: 0,
@@ -250,7 +250,7 @@ export const LEVELS = {
     // 5-10 Nova (evolution): the column.
     // 5 Nova column: wide and bright, coils round it.
     {
-      range: 14, cooldown: 0.5, charge: 0.35, lifetime: 0.8, endHeight: 0.6,
+      range: 14, cooldown: 0.5, damage: 45, dps: 50, hitWidth: 0.6, charge: 0.35, lifetime: 0.8, endHeight: 0.6,
       radiusNear: 0.1, radius: 0.45, flare: 1.2, haloOpacity: 0.11,
       coils: 3, rings: 0, orbSize: 0.3,
       scorchRate: 0, scorchRadius: 0.5, scorchIntensity: 0.45, dustRadius: 0, shockRadius: 0,
@@ -260,7 +260,7 @@ export const LEVELS = {
     },
     // 6 Shock discs: rings of force race down the beam.
     {
-      range: 16, cooldown: 0.6, charge: 0.38, lifetime: 0.9, endHeight: 0.7,
+      range: 16, cooldown: 0.6, damage: 50, dps: 50, hitWidth: 0.65, charge: 0.38, lifetime: 0.9, endHeight: 0.7,
       radiusNear: 0.12, radius: 0.5, flare: 1.3, haloOpacity: 0.12,
       coils: 4, rings: 4, orbSize: 0.33,
       scorchRate: 0, scorchRadius: 0.55, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
@@ -270,7 +270,7 @@ export const LEVELS = {
     },
     // 7 Scorch line: a burn line along the floor under the beam, steam off it.
     {
-      range: 18, cooldown: 0.7, charge: 0.4, lifetime: 1.0, endHeight: 0.8,
+      range: 18, cooldown: 0.7, damage: 55, dps: 50, hitWidth: 0.7, charge: 0.4, lifetime: 1.0, endHeight: 0.8,
       radiusNear: 0.13, radius: 0.6, flare: 1.4, haloOpacity: 0.13,
       coils: 4, rings: 6, orbSize: 0.35,
       scorchRate: 1.1, scorchRadius: 0.6, scorchIntensity: 0.5, dustRadius: 0, shockRadius: 0,
@@ -280,7 +280,7 @@ export const LEVELS = {
     },
     // 8 Molten: wider at the target, the floor there glows, sparks fly.
     {
-      range: 20, cooldown: 0.8, charge: 0.42, lifetime: 1.1, endHeight: 0.9,
+      range: 20, cooldown: 0.8, damage: 55, dps: 55, hitWidth: 0.75, charge: 0.42, lifetime: 1.1, endHeight: 0.9,
       radiusNear: 0.15, radius: 0.7, haloOpacity: 0.13,
       coils: 4, rings: 8, orbSize: 0.37,
       scorchRate: 1.1, scorchRadius: 0.7, scorchIntensity: 0.55, dustRadius: 0, shockRadius: 0,
@@ -290,7 +290,7 @@ export const LEVELS = {
     },
     // 9 Blinding: brighter, all the discs, dust and shock rings where it lands.
     {
-      range: 23, cooldown: 1.0, lifetime: 1.15,
+      range: 23, cooldown: 1.0, damage: 60, dps: 55, hitWidth: 0.8, lifetime: 1.15,
       rings: 10, dustRate: 5, shockRate: 2.5, shockRadius: 6.0, smokeRate: 45, burstSmoke: 24,
       sparkRate: 290, moteRate: 110, splashRate: 250, pulseRate: 2.4,
       burstSparks: 210, burstDebris: 65, lightIntensity: 29, impactFlash: 0.28, impactShake: 0.85,

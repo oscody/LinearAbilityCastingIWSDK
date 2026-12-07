@@ -166,3 +166,12 @@ own (nothing cast) ≤ 12 ms at 60.
 - Ladder: spark 30/40/40/45 (strip 0.3 m), arc 80/s, storm 55-75, level 10
   80 (source 68). Cooldowns are short (0.3-0.5 s), so no level one-shots
   except with extras. Test added; 89 pass.
+
+**I4 Beam: built 2026-12-07; Quest check pending.**
+- It pierces: the leading edge hits every imp on its line once (`damage`,
+  strip `hitWidth`), then while it burns every imp on the line takes `dps`
+  in 0.1 s ticks. The held lance (4) follows the hand, so sweeping it burns
+  whatever it crosses.
+- Ladder: ray 25-40 + 40-50/s (strip 0.25-0.3 m), lance 20 + 60/s, Nova
+  45-60 + 50-60/s (strip 0.6-0.85 m). Level 0 under 50 total, level 10 over
+  100. Test added; 90 pass.

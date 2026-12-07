@@ -900,6 +900,10 @@ export const settings = {
     fadeTime: 0.4, // seconds it takes to collapse
     cooldown: 1.6,
     castAnim: 'cast1', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps (it pierces: everything on its line) --- */
+    damage: 60, // as the leading edge passes each imp
+    dps: 60, // then a second, while it burns (and while a lance is held)
+    hitWidth: 0.85, // half-width of the strip that hurts, metres
 
     /* --- where it leaves the caster --- */
     // Both hands, so this one sits on the centre line rather than off a

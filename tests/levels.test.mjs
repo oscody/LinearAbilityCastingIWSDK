@@ -262,3 +262,11 @@ test('thunder hurts imps at every level, its strip widening into the Storm (Phas
   for (let l = 6; l <= 10; l++) assert.ok(v(l, 'damage') >= v(l - 1, 'damage') && v(l, 'hitWidth') >= v(l - 1, 'hitWidth'), `storm ${l}`);
   assert.ok(v(0, 'damage') < 50 && v(10, 'damage') === settings.thunder.damage);
 });
+
+test('beam hurts imps at every level: a pass, then a burn; widening into the Nova (Phase 10)', () => {
+  const v = (l, k) => levelValue('beam', l, k);
+  for (let l = 0; l <= 10; l++) assert.ok(v(l, 'damage') > 0 && v(l, 'dps') > 0 && v(l, 'hitWidth') > 0, `level ${l}`);
+  for (let l = 6; l <= 10; l++) assert.ok(v(l, 'hitWidth') >= v(l - 1, 'hitWidth'), `nova ${l}`);
+  const total = (l) => v(l, 'damage') + v(l, 'dps') * v(l, 'lifetime');
+  assert.ok(total(0) < 50 && total(10) >= 100, `level 0 ${total(0)}, level 10 ${total(10)}`);
+});
