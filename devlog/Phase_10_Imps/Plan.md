@@ -259,3 +259,22 @@ made the first numbers garbage (lesson 8.24).
 - **Seen in the pictures, for the owner:** imps stop at 1.2 m and fill the
   whole view, hiding your own spells landing. Stopping further out (2.5-3 m)
   may play better. Not changed: owner's call.
+
+## Bot play session (2026-12-07, Quest 3, unworn)
+
+`scripts/perf/imp-play-bot.mjs 150`: 60 imps kept alive; the bot casts
+the next spell on a 14-step playlist (levels 2-10, head-aimed forms only,
+real cooldowns) at the densest group it can reach, as soon as it's ready.
+
+- 2.5 min, ~70 casts, ~380 kills. No errors, no freeze, no imp stuck on a
+  pillar (stuck = free imp >2.5 m away that hasn't moved 5 cm in 3 s).
+- Frame rate by 10 s window: 86-90 FPS most of the time; 59-76 FPS in
+  windows where the bot chained big spells back to back (glacier 10 + ice
+  7 + snare 10). The bot overlaps different spells faster than one player
+  aims, so this is a worst case.
+- **Design problem found:** once a wave arrives, every imp stands 1.1-3 m
+  from the player (count at the end: 36 under 2 m, 24 at 2-3 m, none
+  further). Most spells refuse targets that close (`minRange`: beam,
+  meteor 3 m; ice 2.5; thunder 2; glacier 7-10), so the pack around you
+  can only be hit by snare. In the last 10 s the bot found nothing it
+  could cast at. Owner decision needed (see report).
