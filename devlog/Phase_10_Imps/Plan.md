@@ -199,3 +199,20 @@ own (nothing cast) ≤ 12 ms at 60.
   30-40 → wall 55 → crown 60-85, level 10 90 with a 1.4 m throw and 3 s
   slow. Test added; 93 pass.
 - **I4 done for all six spells.**
+
+**I5 Bug hunt: done 2026-12-07 (emulator + tests); Quest check pending.**
+- Spam test (`tests/imps.test.mjs`): 60 walking imps kept alive for 40 s
+  of play while every hit shape (line, circle, ring, cone, shard sweep,
+  chain-nearest) lands every 0.25 s with random damage, slow, root and
+  knock, plus a front sweeping the whole time. No NaN, no imp past the
+  wall or inside the player, no negative timers, kills = deaths, and
+  every spawned imp is accounted for. 94 tests pass.
+- Emulator: page reloads clean with all six spells wired, no errors. The
+  managed browser runs at 1 fps (another tab is benchmarking), so casting
+  there is not a fair test; casting into imps waits for the headset.
+- Known gaps (by design, logged): a thunder spark that ends in the air
+  still hurts along its floor line; an imp slot freed and reused mid-cast
+  counts as already hit for the rest of that cast (harmless).
+- **Owed on the Quest:** every pass's picture and frame time (30 and 60
+  imps standing/walking; each spell at levels 0, 4, 10 into 60 imps). The
+  speed goal (level 10 + 60 imps ≤ 13.9 ms) is untested on the headset.

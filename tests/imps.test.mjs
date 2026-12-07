@@ -187,3 +187,59 @@ test('a fast shard step can not skip past an imp (impOnSegment)', async () => {
   // Passing 0.4 m to the side: no hit.
   assert.equal(impOnSegment(p, 0, 0.5, 0.4, 6, 0.5, 0.4, 0.05, t), -1);
 });
+
+test('I5 spam: every hit shape thrown at 60 walking imps for 40 s stays sane', async () => {
+  const H = await import('../src/imps/impHits.js');
+  const { FrontHits, impField } = await import('../src/imps/impField.js');
+  const p = new ImpPool(IMPS.max);
+  impField.pool = p;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const front = new FrontHits();
+  const near = new Int32Array(4);
+  let deaths = 0, spawned = 0, t = 0, frontAt = 0;
+  for (let f = 0; f < 40 * 72; f++, t += DT) {
+    // Keep 60 alive, entering from the gates.
+    let alive = 0;
+    for (let i = 0; i < p.max; i++) alive += p.alive[i];
+    if (alive < 60) {
+      const g = GATES[Math.floor(rnd() * GATES.length)];
+      const [x, z] = compassToXZ(g.angle, IMPS.spawnRadius);
+      if (p.spawn(x, z, g.angle + Math.PI, IMPS.health) >= 0) spawned++;
+    }
+    const before = p.kills;
+    // A random spell every 0.25 s, aimed from the player down a random line.
+    if (f % 18 === 0) {
+      const a = rnd() * Math.PI * 2, dx = Math.sin(a), dz = -Math.cos(a), r = 3 + rnd() * 12;
+      const e = { damage: 20 + rnd() * 80, slow: rnd() * 3, root: rnd() < 0.2 ? 1 : 0, knock: rnd() * 1.6 };
+      switch (f / 18 % 6) {
+        case 0: H.hitLine(p, 0, 0, dx, dz, r, 0.3 + rnd(), e); break;
+        case 1: H.hitCircle(p, dx * r, dz * r, 0.5 + rnd() * 3, e); break;
+        case 2: H.hitRing(p, dx * r, dz * r, 2, 4.5, e); break;
+        case 3: H.hitCone(p, 0, 0, dx, dz, r, 0.4, e); break;
+        case 4: { const i = H.impOnSegment(p, 0, 1, 0, dx * r, 0.3, dz * r, 0.05); if (i >= 0) H.hurtImp(p, i, e, dx, dz); break; }
+        case 5: { const n = H.nearestImps(p, dx * r, dz * r, 5.2, 4, null, near); for (let k = 0; k < n; k++) H.hurtImp(p, near[k], e, dx, dz); break; }
+      }
+      front.reset(); frontAt = 0;
+    }
+    // A front sweeping out along +x the whole time.
+    frontAt += 26 * DT;
+    front.sweep(0, 0, 1, 0, frontAt, 1.5, { damage: 5 });
+    deaths += p.kills - before;
+    stepImps(p, DT, 0, 0, OBS, IMPS);
+    for (let i = 0; i < p.max; i++) {
+      if (!p.alive[i]) continue;
+      assert.ok(Number.isFinite(p.x[i]) && Number.isFinite(p.z[i]) && Number.isFinite(p.hp[i]), `imp ${i} NaN at ${t.toFixed(2)} s`);
+      assert.ok(Math.hypot(p.x[i], p.z[i]) <= IMPS.wallRadius + 0.01, `imp ${i} out past the wall`);
+      assert.ok(Math.hypot(p.x[i], p.z[i]) >= IMPS.stopDistance * 0.9 - 0.01, `imp ${i} inside the player`);
+      assert.ok(p.hp[i] >= 0 && p.slow[i] >= 0 && p.root[i] >= 0 && p.dying[i] >= 0);
+    }
+  }
+  impField.pool = null;
+  let alive = 0;
+  for (let i = 0; i < p.max; i++) alive += p.alive[i];
+  assert.equal(p.kills, deaths);
+  assert.ok(deaths > 100, `only ${deaths} kills`);
+  // Every imp ever made is alive, dying, or was killed and freed.
+  assert.equal(spawned, alive + deaths - [...p.dying].filter((d, i) => p.alive[i] && d > 0).length);
+});
