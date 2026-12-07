@@ -1463,6 +1463,11 @@ export const settings = {
     shatterStagger: 0.45, // seconds of random delay between neighbours
     sinkTime: 1.15, // seconds one shard takes to crumble and withdraw
     cooldown: 1.6,
+    /* --- Phase 10: what it does to imps --- */
+    damage: 90, // to each imp in the ring band as the blades come up through it
+    ringWidth: 1.4, // metres inside the rim that the blades fill
+    knock: 1.4, // metres the blades throw imps outward
+    slowTime: 3.0, // seconds slowed
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- where the front leaves the caster --- */

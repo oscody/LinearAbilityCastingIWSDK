@@ -190,3 +190,12 @@ own (nothing cast) ≤ 12 ms at 60.
   from level 1. Ladder 15-30/s; a level 10 trap drains ~78 over its 2.6 s,
   so it holds a pack for the other spells rather than killing on its own.
   Test added; 92 pass.
+
+**I4 Glacier: built 2026-12-07; Quest check pending.**
+- As the sheet snaps open, the blades come up through the ring band
+  (`ringWidth` inside the rim): each imp there is hurt, slowed and thrown
+  outward, once a cast. Imps deep inside the crown are left alone (the
+  crown is a wall, not a floor). Ladder: frost 15 (small slow) → thorns
+  30-40 → wall 55 → crown 60-85, level 10 90 with a 1.4 m throw and 3 s
+  slow. Test added; 93 pass.
+- **I4 done for all six spells.**

@@ -285,3 +285,13 @@ test('snare holds and drains imps; it holds from level 1 (Phase 10)', () => {
   for (let l = 1; l <= 10; l++) assert.equal(v(l, 'root'), true, `level ${l}`);
   assert.equal(v(10, 'dps'), settings.snare.dps);
 });
+
+test('glacier ring hurts, slows and throws imps out at every level (Phase 10)', () => {
+  const v = (l, k) => levelValue('glacier', l, k);
+  for (let l = 0; l <= 10; l++) {
+    assert.ok(v(l, 'damage') > 0 && v(l, 'slowTime') > 0 && v(l, 'knock') > 0, `level ${l}`);
+    assert.ok(v(l, 'ringWidth') > 0 && v(l, 'ringWidth') < v(l, 'zoneRadius'), `ring ${l}`);
+  }
+  for (let l = 1; l <= 10; l++) assert.ok(v(l, 'damage') >= v(l - 1, 'damage'), `damage ${l}`);
+  assert.equal(v(10, 'damage'), settings.glacier.damage);
+});

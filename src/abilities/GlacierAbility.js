@@ -20,6 +20,7 @@ import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
+import { impField, hitRing } from '../imps/impField.js';
 import { saturate, lerp, Easing, randRange } from '../utils/math.js';
 
 /** Hard ceiling on shards per cast. The editor's count slider clamps to this. */
@@ -43,6 +44,8 @@ const Role = Object.freeze({
   CORE: 2 // the spire in the middle — off by default, the middle stays clear
 });
 
+const _impCentre = new Vector3(); // Phase 10
+const _impEffect = { damage: 0, slow: 0, knock: 0 };
 const _emit = {};
 const _pos = new Vector3();
 const _dir = new Vector3();
@@ -1360,6 +1363,19 @@ export class GlacierAbility extends Ability {
 
     this._sync(fade);
     this._updateSpikes();
+
+    // Phase 10: as the sheet snaps open, the blades come up through the ring
+    // band: each imp in it is hurt, slowed and thrown outward, once a cast.
+    if (t <= 1 && impField.pool) {
+      const r = this.radius * this._openAmount();
+      if (r > this.radius - c.ringWidth) {
+        this._centrePoint(_impCentre);
+        _impEffect.damage = c.damage;
+        _impEffect.slow = c.slowTime;
+        _impEffect.knock = c.knock;
+        hitRing(impField.pool, _impCentre.x, _impCentre.z, Math.max(0, this.radius - c.ringWidth), r, _impEffect, this.impHits.mask);
+      }
+    }
 
     // The light climbs into the crown and stays there.
     this._centrePoint(this.position);
