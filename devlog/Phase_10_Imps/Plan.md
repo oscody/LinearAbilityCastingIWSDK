@@ -92,3 +92,17 @@ own (nothing cast) ≤ 12 ms at 60.
 ## Log
 
 (empty)
+
+**I1 (imp pool and drawing): built 2026-12-07; Quest check pending.**
+- `src/imps/`: `impSettings.js` (every number), `ImpPool.js` (64 slots in
+  typed arrays, spawn/kill allocate nothing, node-tested), `ImpSystem.ts`
+  (one root entity, 2 instanced meshes: bodies with a per-imp colour,
+  eyes 2 per imp; no new lights), `ImpState.ts` (ECS test hook: `wanted`,
+  `alive`, `spawned`, `killed`; also `?imps=N`).
+- 3 new tests (`tests/imps.test.mjs`); 76 pass.
+- Emulator: `ecs set-component ImpState.wanted 60` → `alive: 60`. Screenshots
+  timed out: the managed browser runs at 1 fps (a CrystalBench tab running in
+  the background), so no picture and no frame time from it.
+- **The Quest was not connected** (`adb devices` empty), so the 30/60-imp
+  frame time is owed: measure at the start of the next pass that has the
+  headset.
