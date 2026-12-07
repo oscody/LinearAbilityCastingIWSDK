@@ -85,6 +85,23 @@ export class FrostCacheV2 extends DecalSystemV2 {
     return pool;
   }
 
+  /**
+   * Phase 9: bake one throwaway patch so the bake shader compiles during the
+   * VR warm-up, not on the first frost of the game (2 frames over 25 ms on
+   * the Quest). Call inside a world frame update. Its texture goes on the free
+   * list, so the first real patch reuses it.
+   */
+  warmBake() {
+    if (!this.supported || !this.bakeMaterial) return;
+    const uniforms = {
+      uSeed: { value: 0 }, uWidth: { value: 1 }, uRadius: { value: 1 },
+      uFrostCached: { value: 0 }, uFrostField: { value: null },
+    };
+    const probe = { type: DecalType.FROST, radius: 1, cacheTarget: null, cacheValid: false, material: { uniforms } };
+    this._bake(probe);
+    this._onRelease(probe);
+  }
+
   _onRelease(decal) {
     if (decal.type !== DecalType.FROST || !decal.cacheTarget) return;
     this.freeTargets.get(decal.cacheTarget.width)?.push(decal.cacheTarget);

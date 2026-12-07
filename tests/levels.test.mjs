@@ -196,3 +196,47 @@ test('snare follows its ladder: leash 1, rim arcs 2, column 3, tendrils 4, cage 
   // The circle always fits: the cast reaches at least its own radius.
   for (let l = 0; l <= 10; l++) assert.ok(v(l, 'range') > v(l, 'zoneRadius') * 1.5, `reach ${l}`);
 });
+
+// Phase 9: glacier ladder (devlog/Phase_6_OtherSpells/concept/glacier): Rime 0-3, Wall 4, Crown 5-10.
+test('glacier ladder: 0-10, the top is exactly settings.glacier, every key is real', () => {
+  assert.equal(maxLevel('glacier'), 10);
+  assert.equal(levelOverrides('glacier', 10), null);
+  for (const [i, row] of LEVELS.glacier.entries())
+    for (const key of Object.keys(row)) assert.ok(key in settings.glacier, `level ${i}: unknown key ${key}`);
+});
+
+test('glacier follows its ladder: path 1, thorns 2, wall 4, skirt 5, tips 6, mist 7, shatter 8, glitter 9', () => {
+  const v = (l, k) => levelValue('glacier', l, k);
+  assert.equal(v(0, 'trailFrostRate'), 0); assert.ok(v(1, 'trailFrostRate') > 0);
+  assert.equal(v(1, 'spikeCount'), 0); assert.ok(v(2, 'spikeCount') > 0);
+  assert.ok(v(3, 'ringHeight') <= 0.5 && v(4, 'ringHeight') >= 1); // thorns, then a wall
+  for (let l = 2; l <= 4; l++) assert.equal(v(l, 'ringShare'), 1, `skirt at ${l}`);
+  assert.ok(v(5, 'ringShare') < 1);
+  assert.ok(v(5, 'tipGlow') < v(6, 'tipGlow'));
+  for (let l = 0; l <= 6; l++) assert.ok(v(l, 'mistRate') === 0 && v(l, 'snowRate') === 0 && v(l, 'veil') === 0, `cold air at ${l}`);
+  assert.ok(v(7, 'mistRate') > 0 && v(7, 'snowRate') > 0 && v(7, 'veil') > 0);
+  for (let l = 0; l <= 7; l++) assert.ok(v(l, 'shatterShards') === 0 && v(l, 'shockRadius') === 0, `shatter at ${l}`);
+  assert.ok(v(8, 'shatterShards') > 0 && v(8, 'shockRadius') > 0);
+  for (let l = 0; l <= 8; l++) assert.equal(v(l, 'glitterRate'), 0, `glitter at ${l}`);
+  assert.ok(v(9, 'glitterRate') > 0);
+  for (let l = 1; l <= 10; l++) {
+    assert.ok(v(l, 'zoneRadius') > v(l - 1, 'zoneRadius'), `circle ${l}`);
+    assert.ok(v(l, 'range') > v(l - 1, 'range'), `range ${l}`);
+    assert.ok(v(l, 'cooldown') >= v(l - 1, 'cooldown'), `cooldown ${l}`);
+    assert.ok(v(l, 'spikeCount') >= v(l - 1, 'spikeCount'), `blades ${l}`);
+  }
+});
+
+test('glacier is never planted close at the heavy levels (Quest cost, Phase 9 L-G)', () => {
+  const v = (l, k) => levelValue('glacier', l, k);
+  for (let l = 5; l <= 10; l++) {
+    assert.ok(v(l, 'minRange') >= 7, `minRange at ${l}`);
+    assert.ok(v(l, 'range') - v(l, 'minRange') >= 5, `aim window at ${l}`);
+  }
+  for (let l = 6; l <= 10; l++) assert.ok(v(l, 'minRange') >= v(l - 1, 'minRange'), `minRange grows at ${l}`);
+});
+
+test('every glacier level can be cast: minRange below range', () => {
+  for (let l = 0; l <= 10; l++)
+    assert.ok(levelValue('glacier', l, 'minRange') < levelValue('glacier', l, 'range'), `level ${l}`);
+});

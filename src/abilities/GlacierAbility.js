@@ -370,6 +370,16 @@ export class GlacierAbility extends Ability {
     return Math.max(0.2, c.shatterDelay + c.shatterStagger + c.sinkTime);
   }
 
+  /**
+   * PORT NOTE (Phase 9 levels): seconds the crown stays on screen, so the aim
+   * system starts the cooldown when it has gone (owner rule: never two of
+   * your own spells up at once).
+   */
+  get visibleDuration() {
+    const travel = this.length / Math.max(1, this.config.speed * settings.global.speed);
+    return travel + this.impactDuration + this.fadeDuration;
+  }
+
   /** The live footprint, metres. What the indicator measured out. */
   get radius() {
     return Math.max(0.05, this.config.zoneRadius);
@@ -416,6 +426,9 @@ export class GlacierAbility extends Ability {
     this.fieldMaterial.uniforms.uFade.value = 0;
     this.veilMaterial.uniforms.uFade.value = 0;
     this.veil.visible = true;
+    // Phase 9 (L-G): the field too. Hidden until a cast lands, so it compiled
+    // on the first cast (2 frames over 25 ms on the Quest).
+    this.field.visible = true;
   }
 
   /** Where the front leaves the caster, in world space. */
@@ -538,7 +551,8 @@ export class GlacierAbility extends Ability {
     // the caster, which is the bearing the front arrives on.
     this._entryAngle = Math.atan2(-this.direction.z, -this.direction.x);
 
-    const wanted = Math.min(MAX_SPIKES, Math.max(1, Math.round(c.spikeCount * c.density)));
+    // PORT NOTE (Phase 9 levels): 0 is allowed: the low levels are frost only.
+    const wanted = Math.min(MAX_SPIKES, Math.max(0, Math.round(c.spikeCount * c.density)));
     const ringCount = Math.round(wanted * saturate(c.ringShare));
     const coreCount = Math.round(wanted * saturate(c.coreShare));
     const lateCount = Math.round(wanted * saturate(c.lateShare));
@@ -967,7 +981,7 @@ export class GlacierAbility extends Ability {
 
     /* --- rime laid on the floor as the front passes over it --- */
     const frostStep = 1 / Math.max(0.05, c.trailFrostRate);
-    while (this.front - this._frostDistance >= frostStep) {
+    while (c.trailFrostRate > 0 && this.front - this._frostDistance >= frostStep) {
       this._frostDistance += frostStep;
       const s = saturate(this._frostDistance / this.length);
       this.pointAt(s, _pos);
@@ -1271,7 +1285,8 @@ export class GlacierAbility extends Ability {
 
     /* the ring that snaps outward across the floor, past the boundary */
     this._centrePoint(_pos);
-    this.ctx.decals.spawn(DecalType.SHOCKWAVE, _pos, {
+    // PORT NOTE (Phase 9 levels): no ring at the low levels.
+    if (c.shockRadius > 0) this.ctx.decals.spawn(DecalType.SHOCKWAVE, _pos, {
       radius: c.shockRadius * g.explosionIntensity,
       life: 0.8,
       width: 0.05,

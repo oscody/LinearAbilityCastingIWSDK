@@ -322,3 +322,33 @@ which the circle aim already reads per level).
   source's column flare), not a dome over the circle.
 - Spam at L0/L5/L10: one trap on screen at most. Cooldown at L10 is now 4.9
   s from the cast (on screen ~3.5 s + the source's 1.4).
+
+**L-G (Glacier levels): done 2026-12-06.** `LEVELS.glacier` (11 rows) as
+sketched: Rime 0-3 (frost ring, frost path, thorns, thorn ring), Wall 4
+(tall blades leaning out, rising nearest first), Crown 5-10 (skirt, light
+in the blades, cold air + snow, shatter + shock ring, glitter, full). The
+circle grows 2.0 → 4.6 m.
+- New: `spikeCount: 0` allowed (frost only at L0-1), no ring at
+  `shockRadius: 0`, no frost path at `trailFrostRate: 0`, `visibleDuration`.
+- **Cast close, the big levels are too slow.** L10 at 7 m: 21 ms a frame;
+  at 10 m: 13.7. L6 at 5 m: 17.6; at 7 m: 12.6. Hiding
+  parts showed it is the blades + mist + curtain together filling the view,
+  not one part; fewer blades or no mist each saved only 1-3 ms. Fix: a
+  minimum cast distance per level (`minRange`): 0 m at L0-4, 7 at L5-6, 9 at
+  L7, 9.5 at L8, 10 at L9-10 (settings `minRange` 10, source 0). The aim
+  refuses nearer spots with the usual buzz.
+- Two first-cast stutters fixed (2 frames over 25 ms each): the frost
+  cache's bake shader now compiles in the VR warm-up (`FrostCacheV2.warmBake`;
+  the warm-up frost decal was retired before it was baked), and the frost
+  field is drawn in the warm-up (it was hidden until a cast landed).
+- Quest, 2 casts per level at its nearest allowed distance: L0-4 11.1-11.8
+  ms, L5 11.8, L6 12.7, L7 13.1, L8 13.1, L9 13.6, **L10 13.9**; 0-1 frames
+  over 25; 0 shaders compiled. Pictures: `quest-glacier-L0.jpg` (frost
+  ring, left), `-L4.jpg` (wall), `-L8.jpg` (crown, mist).
+- Spam at L0/L4/L8/L10: one crown on screen at most. Cooldown at L10 is now
+  8.2 s from the cast (the crown stands ~6.8 s).
+- Tool fix: `config-trial.js` edited the spell's per-level copy, which is
+  stale after a cast at another level, so a whole round of trials changed
+  nothing. It now edits the settings block and takes `LEVEL`.
+
+**Loop 2 done: all four spells have levels 0-10.**

@@ -1429,7 +1429,7 @@ export const settings = {
   glacier: {
     /* --- the cast --- */
     range: 18.0, // maximum cast distance, metres
-    minRange: 0.0, // a wall of ice around your own feet is a legitimate play
+    minRange: 10.0, // PORT NOTE (Phase 9 L-G): source 0. Planted nearer, the crown fills the view: 21 ms a frame at 7 m on the Quest, 13.7 at 10 m // a wall of ice around your own feet is a legitimate play
     zoneRadius: 4.6, // the footprint — what the circle indicator measures out
     speed: 44.0, // how fast the front races to the point, metres/second
     snapTime: 0.22, // seconds the sheet takes to freeze out to the boundary

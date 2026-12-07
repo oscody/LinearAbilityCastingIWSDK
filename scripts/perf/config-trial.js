@@ -1,7 +1,7 @@
 // Live settings trials on the Quest. Run with scripts/perf/qrun.mjs, prefix:
-//   const EL='glacier', DIST=10, WIN=4500, GAP=2500, CASTS=2, VARIANTS=[{}, {mistRate: 60}];
-// Each variant's keys are written into the spell's live config (the settings
-// block for an unlevelled spell), casts fired by script, frame times recorded.
+//   const EL='glacier', LEVEL=10, DIST=10, WIN=4500, GAP=2500, CASTS=2, VARIANTS=[{}, {mistRate: 60}];
+// Each variant's keys are written into the spell's settings block (what its top
+// level reads; set LEVEL to the top level), casts fired by script, frame times recorded.
 const w = FRAMEWORK_MCP_RUNTIME.world; const sys = n => w.getSystems().find(s => s.constructor.name === n);
 const c = sys('CastSystem'), a = sys('AimSystem');
 if (!w.renderer.xr.isPresenting) await w.launchXR();
@@ -11,7 +11,13 @@ const s = w.renderer.xr.getSession();
 a.debugIgnorePad = true;
 for (let i = 0; i < 10 && a.element !== EL; i++) a.nextSpell();
 const pool = c.abilities.pools.get(EL);
-const M = [...pool.free, ...c.abilities.active.filter(x => x.element === EL)][0].config;
+// The live settings block (what the top level reads). Not `inst.config`: after
+// a cast at a lower level that is a stale per-level copy, and edits to it do
+// nothing (Phase 9 L-G: a whole round of trials changed nothing because of it).
+const inst = [...pool.free, ...c.abilities.active.filter(x => x.element === EL)][0];
+const keepLevel = inst.level; inst.level = null; inst.refreshConfig();
+const M = inst.config; inst.level = keepLevel; inst.refreshConfig();
+if (typeof LEVEL === 'number') a.setLevel(LEVEL);
 const out = {};
 for (const v of VARIANTS) {
   const keep = {}; for (const k in v) { keep[k] = M[k]; M[k] = v[k]; }
@@ -32,4 +38,5 @@ for (const v of VARIANTS) {
   out[JSON.stringify(v)] = runs;
 }
 a.debugIgnorePad = false;
+out.level = a.level;
 return JSON.stringify(out);

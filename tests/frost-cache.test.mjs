@@ -167,3 +167,20 @@ test('targets of dead frost decals are reused: a full budget does not stay full 
   assert.ok(cache.active.every(d => d.material.uniforms.uFrostCached.value === 1));
   cache.dispose();
 });
+
+test('warmBake compiles the bake shader once and leaves its texture for the first patch (Phase 9)', () => {
+  const { cache, r } = setup();
+  cache.warmBake(); // no frost decal created yet: nothing to bake with
+  assert.equal(r.calls, 0);
+  cache.setFrostCache(true);
+  cache._createDecal(6); // creates the bake material, as the warm-up's frost decal does
+  cache.warmBake();
+  assert.equal(r.calls, 1);
+  const bytes = cache.cacheBytes;
+  const d = cache.spawn(6, {}, { radius: 1 });
+  cache.update(1 / 72);
+  assert.equal(r.calls, 2);
+  assert.equal(cache.cacheBytes, bytes); // reused the warm-up's texture
+  assert.equal(d.material.uniforms.uFrostCached.value, 1);
+  cache.dispose();
+});

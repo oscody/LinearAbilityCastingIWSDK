@@ -504,6 +504,98 @@ export const LEVELS = {
     // 10 Voltaic Snare (full): exactly `settings.snare`.
     {},
   ],
+
+  // Glacier (Glacial Crown), Phase 9, circle-aimed. Ladder: devlog/Phase_6_OtherSpells/concept/glacier
+  //   Rime  0-3  a ring of frost, the frost path, thorns on the ring, the whole ring
+  //   Wall  4    tall blades leaning out, rising as a wave (nearest first)
+  //   Crown 5-10 the crown + skirt, light in the blades, cold air + snow, shatter, glacier, all
+  // `zoneRadius` sizes the circle. `spikeCount: 0` = no blades; `shockRadius: 0`,
+  // `trailFrostRate: 0` skip the ring and the frost path. Rates at 0 switch the
+  // mist, snow, glitter and vapour off. Cooldowns count from when it has gone.
+  glacier: [
+    // 0 Frost ring: a ring of frost forms on the floor where you aim.
+    {
+      range: 8, minRange: 0, cooldown: 0.2, zoneRadius: 2.0, lifetime: 1.2, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
+      spikeCount: 0, veil: 0, trailFrostRate: 0, rimeRate: 0.6, frostSpread: 1.1, frostCollarChance: 0,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 1.0, burstShards: 0, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 0,
+      lightIntensity: 4, castFlash: 0.02, impactFlash: 0.04, impactShake: 0.08, holdShake: 0, rumble: 0,
+    },
+    // 1 Frost path: frost races from your feet along the floor to the ring.
+    {
+      range: 9, minRange: 0, cooldown: 0.25, zoneRadius: 2.4, lifetime: 1.4, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
+      spikeCount: 0, veil: 0, trailFrostRate: 0.6, rimeRate: 0.7, frostSpread: 1.1, frostCollarChance: 0,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 1.1, burstShards: 0, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 0,
+      lightIntensity: 5, castFlash: 0.03, impactFlash: 0.05, impactShake: 0.1, holdShake: 0, rumble: 0,
+    },
+    // 2 Thorns: short thorns of ice push up on the ring.
+    {
+      range: 10, minRange: 0, cooldown: 0.3, zoneRadius: 2.8, lifetime: 1.7, shatterDelay: 0.2, shatterStagger: 0.2, sinkTime: 0.6,
+      spikeCount: 10, ringShare: 1, ringHeight: 0.35, ringLean: 0.1, radius: 0.16, tipGlow: 0.4, pipe: 0.6,
+      veil: 0, trailFrostRate: 0.7, rimeRate: 0.8, frostSpread: 1.1, frostCollarChance: 0,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 1.3, burstShards: 15, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 1,
+      lightIntensity: 6, castFlash: 0.04, impactFlash: 0.06, impactShake: 0.15, holdShake: 0.005, rumble: 0,
+    },
+    // 3 Thorn ring: the whole ring bristles with thorns.
+    {
+      range: 11, minRange: 0, cooldown: 0.4, zoneRadius: 3.0, lifetime: 2.0, shatterDelay: 0.25, shatterStagger: 0.25, sinkTime: 0.7,
+      spikeCount: 30, ringShare: 1, ringHeight: 0.5, ringLean: 0.15, radius: 0.18, tipGlow: 0.4, pipe: 0.6,
+      veil: 0, trailFrostRate: 0.8, rimeRate: 0.9, frostSpread: 1.1, frostCollarChance: 0.05,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 1.6, burstShards: 30, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 1,
+      lightIntensity: 7, castFlash: 0.04, impactFlash: 0.08, impactShake: 0.2, holdShake: 0.01, rumble: 0.005,
+    },
+    // 4 Wall (evolution): tall blades leaning out, rising as a wave, nearest side first.
+    {
+      range: 12, minRange: 0, cooldown: 0.5, zoneRadius: 3.3, lifetime: 2.6, shatterDelay: 0.3, shatterStagger: 0.3, sinkTime: 0.85,
+      spikeCount: 60, ringShare: 1, ringHeight: 1.0, ringLean: 0.3, radius: 0.28, tipGlow: 0.5, pipe: 0.7,
+      veil: 0, trailFrostRate: 0.9, rimeRate: 1.0, frostSpread: 1.2, frostCollarChance: 0.1,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 2.2, burstShards: 50, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 2,
+      lightIntensity: 9, castFlash: 0.05, impactFlash: 0.11, impactShake: 0.35, holdShake: 0.02, rumble: 0.015,
+    },
+    // 5-10 Crown (evolution).
+    // 5 Crown: the wall closes, broken ice banked against its foot (the skirt).
+    {
+      range: 13, minRange: 7, cooldown: 0.6, zoneRadius: 3.6, lifetime: 3.0, shatterDelay: 0.35, shatterStagger: 0.35, sinkTime: 0.95,
+      spikeCount: 110, ringHeight: 1.2, skirtHeight: 1.3, tipGlow: 0.5, pipe: 0.7,
+      veil: 0, frostSpread: 1.25, frostCollarChance: 0.12,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 2.8, burstShards: 70, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 2,
+      lightIntensity: 10, castFlash: 0.06, impactFlash: 0.13, impactShake: 0.5, holdShake: 0.03, rumble: 0.025,
+    },
+    // 6 Light: light runs up the blades; the tips burn white.
+    {
+      range: 14, minRange: 7, cooldown: 0.7, zoneRadius: 3.8, lifetime: 3.3, shatterDelay: 0.4, shatterStagger: 0.4, sinkTime: 1.0,
+      spikeCount: 140, ringHeight: 1.3, skirtHeight: 1.5,
+      veil: 0, frostSpread: 1.3,
+      mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
+      burstSize: 3.2, burstShards: 85, burstMist: 0, burstGlitter: 0, shatterShards: 0,
+      lightIntensity: 12, castFlash: 0.07, impactFlash: 0.15, impactShake: 0.6, holdShake: 0.035, rumble: 0.03,
+    },
+    // 7 Cold air: cold mist spills off the rim, the curtain rises, snow falls inside.
+    {
+      range: 15, minRange: 9, cooldown: 0.8, zoneRadius: 4.0, lifetime: 3.6, shatterDelay: 0.45, shatterStagger: 0.4, sinkTime: 1.05,
+      spikeCount: 165, ringHeight: 1.35, skirtHeight: 1.6, frostSpread: 1.35,
+      glitterRate: 0, vapourRate: 1.0, ringRate: 0, shockRadius: 0,
+      burstSize: 3.5, burstShards: 100, burstGlitter: 0, shatterShards: 0,
+      lightIntensity: 13, impactFlash: 0.17, impactShake: 0.7, holdShake: 0.04, rumble: 0.035,
+    },
+    // 8 Shatter: the blades break plate by plate and sink; a shock ring on landing.
+    {
+      range: 16, minRange: 9.5, cooldown: 1.0, zoneRadius: 4.2, lifetime: 3.9,
+      spikeCount: 190, frostSpread: 1.4, glitterRate: 0, burstGlitter: 0, ringRate: 0.6, shockRadius: 6.5,
+      burstShards: 110, lightIntensity: 13.5, impactFlash: 0.19, impactShake: 0.78,
+    },
+    // 9 Glacier: bigger, frost spreading far past the ring, glitter in the air.
+    {
+      range: 17, minRange: 10, cooldown: 1.3, zoneRadius: 4.4, lifetime: 4.1, spikeCount: 205,
+    },
+    // 10 Glacial Crown (full): exactly `settings.glacier`.
+    {},
+  ],
 };
 
 /** Highest level of a spell (0 if it has no levels). */
