@@ -270,3 +270,10 @@ test('beam hurts imps at every level: a pass, then a burn; widening into the Nov
   const total = (l) => v(l, 'damage') + v(l, 'dps') * v(l, 'lifetime');
   assert.ok(total(0) < 50 && total(10) >= 100, `level 0 ${total(0)}, level 10 ${total(10)}`);
 });
+
+test('meteor blasts imps at every level, the blast growing into the Meteor (Phase 10)', () => {
+  const v = (l, k) => levelValue('meteor', l, k);
+  for (let l = 0; l <= 10; l++) assert.ok(v(l, 'damage') > 0 && v(l, 'blastRadius') > 0 && v(l, 'knock') > 0, `level ${l}`);
+  for (let l = 1; l <= 10; l++) if (l !== 5) assert.ok(v(l, 'blastRadius') >= v(l - 1, 'blastRadius'), `blast ${l}`);
+  assert.ok(v(0, 'damage') < 50 && v(10, 'damage') === settings.meteor.damage);
+});

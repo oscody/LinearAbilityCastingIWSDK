@@ -175,3 +175,10 @@ own (nothing cast) ≤ 12 ms at 60.
 - Ladder: ray 25-40 + 40-50/s (strip 0.25-0.3 m), lance 20 + 60/s, Nova
   45-60 + 50-60/s (strip 0.6-0.85 m). Level 0 under 50 total, level 10 over
   100. Test added; 90 pass.
+
+**I4 Meteor: built 2026-12-07; Quest check pending.**
+- Blast where it lands: full `damage` inside half of `blastRadius`, half
+  damage out to the edge, everyone thrown outward `knock` metres. The
+  glowing crater burns imps standing in it (`burnDps` in 0.25 s ticks).
+- Ladder: ember 30-45 (0.8-1.3 m), boulder 60 (1.8 m, big knock), meteor
+  65-95, level 10 100 in 3 m with a 1.6 m throw. Test added; 91 pass.

@@ -309,7 +309,7 @@ export const LEVELS = {
   meteor: [
     // 0 Ember: a small hot ember lobbed on a low arc, a small pop.
     {
-      fireTrail: false, range: 8, cooldown: 0.2, speed: 16, arc: 0.6, lifetime: 0.3, fadeTime: 0.3,
+      fireTrail: false, range: 8, cooldown: 0.2, damage: 30, blastRadius: 0.8, knock: 0.3, burnDps: 0, speed: 16, arc: 0.6, lifetime: 0.3, fadeTime: 0.3,
       radius: 0.1, crackGlow: 3.0, chunkCount: 0, fissureRadius: 0, shockRadius: 0, scorchIntensity: 0,
       emberRate: 0, sparkRate: 0, smokeRate: 0, burstSize: 0.5, burstIntensity: 0.6,
       burstEmbers: 12, burstSparks: 10, burstDebris: 0, burstSmoke: 0,
@@ -317,7 +317,7 @@ export const LEVELS = {
     },
     // 1 Fire tail: embers and sparks stream behind it.
     {
-      fireTrail: false, range: 9, cooldown: 0.25, speed: 16, arc: 0.8, lifetime: 0.35, fadeTime: 0.3,
+      fireTrail: false, range: 9, cooldown: 0.25, damage: 35, blastRadius: 0.9, knock: 0.3, burnDps: 0, speed: 16, arc: 0.8, lifetime: 0.35, fadeTime: 0.3,
       radius: 0.12, crackGlow: 3.0, chunkCount: 0, fissureRadius: 0, shockRadius: 0, scorchIntensity: 0,
       emberRate: 70, sparkRate: 30, smokeRate: 0, burstSize: 0.6, burstIntensity: 0.7,
       burstEmbers: 18, burstSparks: 14, burstDebris: 0, burstSmoke: 0,
@@ -325,7 +325,7 @@ export const LEVELS = {
     },
     // 2 Scorch: bigger; a scorch mark and a puff of smoke where it lands.
     {
-      fireTrail: false, range: 10, cooldown: 0.3, speed: 17, arc: 1.0, lifetime: 0.6, fadeTime: 0.4,
+      fireTrail: false, range: 10, cooldown: 0.3, damage: 40, blastRadius: 1.1, knock: 0.4, burnDps: 15, burnRadius: 0.8, speed: 17, arc: 1.0, lifetime: 0.6, fadeTime: 0.4,
       radius: 0.16, crackGlow: 2.8, chunkCount: 0, fissureRadius: 0, shockRadius: 0,
       scorchRadius: 0.7, scorchIntensity: 0.7, scorchLife: 4,
       emberRate: 80, sparkRate: 35, smokeRate: 0, burstSize: 0.8, burstIntensity: 0.8,
@@ -334,7 +334,7 @@ export const LEVELS = {
     },
     // 3 Embers: embers spray and hang in the air where it lands.
     {
-      fireTrail: false, range: 11, cooldown: 0.35, speed: 17, arc: 1.2, lifetime: 0.9, fadeTime: 0.5,
+      fireTrail: false, range: 11, cooldown: 0.35, damage: 45, blastRadius: 1.3, knock: 0.5, burnDps: 15, burnRadius: 0.9, speed: 17, arc: 1.2, lifetime: 0.9, fadeTime: 0.5,
       radius: 0.2, crackGlow: 2.6, chunkCount: 0, fissureRadius: 0, shockRadius: 0,
       scorchRadius: 0.9, scorchIntensity: 0.75, scorchLife: 5,
       emberRate: 100, sparkRate: 40, smokeRate: 0, burstSize: 1.0, burstIntensity: 0.85,
@@ -343,7 +343,7 @@ export const LEVELS = {
     },
     // 4 Boulder (evolution): a real rock on a high arc; it breaks and the chunks skid on.
     {
-      fireTrail: false, range: 12, cooldown: 0.5, speed: 18, arc: 2.2, lifetime: 1.2, fadeTime: 0.9,
+      fireTrail: false, range: 12, cooldown: 0.5, damage: 60, blastRadius: 1.8, knock: 1.2, burnDps: 0, speed: 18, arc: 2.2, lifetime: 1.2, fadeTime: 0.9,
       radius: 0.45, chunkCount: 7, chunkForward: 0.8, chunkLoft: 0.5, fissureRadius: 0, shockRadius: 0,
       scorchRadius: 1.4, scorchIntensity: 0.85, scorchLife: 6,
       emberRate: 110, sparkRate: 50, smokeRate: 8, burstSize: 1.6, burstIntensity: 0.9,
@@ -353,7 +353,7 @@ export const LEVELS = {
     // 5-10 Meteor (evolution): wrapped in fire, molten cracks from the crater.
     // 5 Cinder Fall: the fire trail; a crater with two molten cracks.
     {
-      range: 13, cooldown: 0.6, speed: 19, arc: 2.3, lifetime: 1.4, fadeTime: 1.0,
+      range: 13, cooldown: 0.6, damage: 65, blastRadius: 2.0, knock: 1.0, burnDps: 20, burnRadius: 1.0, speed: 19, arc: 2.3, lifetime: 1.4, fadeTime: 1.0,
       radius: 0.55, trailWidth: 0.45, trailSpan: 4.5, chunkCount: 9,
       fissureRadius: 2.6, fissureArms: 2, fissureLife: 4, shockRadius: 0,
       scorchRadius: 1.8, scorchLife: 6,
@@ -363,7 +363,7 @@ export const LEVELS = {
     },
     // 6 Smoke: smoke and embers rise from the crater and keep burning.
     {
-      range: 14, cooldown: 0.7, speed: 19, arc: 2.4, lifetime: 1.8, fadeTime: 1.2,
+      range: 14, cooldown: 0.7, damage: 70, blastRadius: 2.2, knock: 1.1, burnDps: 25, burnRadius: 1.1, speed: 19, arc: 2.4, lifetime: 1.8, fadeTime: 1.2,
       radius: 0.6, trailWidth: 0.5, trailSpan: 5, chunkCount: 11,
       fissureRadius: 3.0, fissureArms: 3, fissureLife: 5, shockRadius: 0,
       scorchRadius: 2.0, scorchLife: 7,
@@ -373,7 +373,7 @@ export const LEVELS = {
     },
     // 7 Shockwave: a ring of dust and heat bursts out where it hits.
     {
-      range: 16, cooldown: 0.8, speed: 20, arc: 2.5, lifetime: 2.0, fadeTime: 1.4,
+      range: 16, cooldown: 0.8, damage: 80, blastRadius: 2.5, knock: 1.4, burnDps: 25, burnRadius: 1.2, speed: 20, arc: 2.5, lifetime: 2.0, fadeTime: 1.4,
       radius: 0.65, trailWidth: 0.55, trailSpan: 5.5, chunkCount: 13,
       fissureRadius: 3.6, fissureArms: 3, fissureLife: 5.5, shockRadius: 4.5,
       scorchRadius: 2.3, scorchLife: 7.5,
@@ -383,7 +383,7 @@ export const LEVELS = {
     },
     // 8 Heavy: a bigger rock on a higher arc, a deeper crater, longer cracks.
     {
-      range: 17, cooldown: 0.8, arc: 2.6, lifetime: 2.2, fadeTime: 1.5,
+      range: 17, cooldown: 0.8, damage: 90, blastRadius: 2.7, knock: 1.5, burnDps: 30, burnRadius: 1.3, arc: 2.6, lifetime: 2.2, fadeTime: 1.5,
       radius: 0.75, trailWidth: 0.62, trailSpan: 6.3, chunkCount: 16,
       fissureRadius: 4.4, fissureArms: 4, fissureLife: 6, shockRadius: 5.2,
       emberRate: 170, sparkRate: 100, smokeRate: 30, burstSize: 3.3,
@@ -392,7 +392,7 @@ export const LEVELS = {
     },
     // 9 Quake: the ground shakes, the fire trail at full length.
     {
-      range: 18, cooldown: 0.9,
+      range: 18, cooldown: 0.9, damage: 95, blastRadius: 2.9, knock: 1.6, burnDps: 30, burnRadius: 1.4,
       fissureRadius: 4.8, fissureArms: 5, shockRadius: 5.6,
       burstEmbers: 250, burstSparks: 170, burstDebris: 85, burstSmoke: 33,
     },

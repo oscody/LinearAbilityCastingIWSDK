@@ -19,6 +19,7 @@ import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
+import { impField, hitCircle } from '../imps/impField.js';
 import { saturate, lerp, smoothstep, Easing, randRange } from '../utils/math.js';
 
 /** Hard ceiling on debris chunks. The editor's `chunkCount` slider clamps here. */
@@ -1015,6 +1016,16 @@ export class MeteorAbility extends Ability {
     this._arcPoint(1, _impact);
     _pos.copy(_impact).setY(_impact.y + scale * 0.28);
 
+    // Phase 10: the blast. Full damage in the inner half, half at the edge;
+    // everyone in it is thrown outward.
+    if (impField.pool && c.blastRadius > 0) {
+      const effect = { damage: c.damage, knock: c.knock };
+      hitCircle(impField.pool, _impact.x, _impact.z, c.blastRadius * 0.5, effect, this.impHits.mask);
+      effect.damage = c.damage * 0.5;
+      hitCircle(impField.pool, _impact.x, _impact.z, c.blastRadius, effect, this.impHits.mask);
+    }
+    this._impTick = 0;
+
     /* the fireball, and a faster inner flash that sells the detonation */
     this.ctx.bursts.spawn(BurstMode.FIRE, _pos, {
       radius: scale * 0.22,
@@ -1144,6 +1155,15 @@ export class MeteorAbility extends Ability {
 
     this._updateRock(retract);
     this._updateTrail(burn);
+
+    // Phase 10: imps standing in the glowing crater burn, in 0.25 s ticks.
+    if (t <= 1 && c.burnDps > 0 && impField.pool) {
+      this._impTick -= dt;
+      if (this._impTick <= 0) {
+        this._impTick = 0.25;
+        hitCircle(impField.pool, this.position.x, this.position.z, c.burnRadius, { damage: c.burnDps * 0.25 });
+      }
+    }
 
     // The crater burns while the debris lies there, and stops as it withdraws.
     // `t` runs 0..1 through the burn, then 1..2 while everything is cleared.

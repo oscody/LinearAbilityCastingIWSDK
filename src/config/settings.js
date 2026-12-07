@@ -608,6 +608,12 @@ export const settings = {
     fadeTime: 1.6, // seconds everything takes to clear
     cooldown: 0.9,
     castAnim: 'cast1', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps --- */
+    damage: 100, // full damage inside the blast
+    blastRadius: 3.0, // metres; damage falls to half at the edge
+    knock: 1.6, // metres imps are thrown out from the centre
+    burnDps: 30, // the crater burns imps standing in it while it glows
+    burnRadius: 1.4, // metres
 
     /* --- the flight path --- */
     // The rock is thrown from a hand, so these are measured from the caster's
