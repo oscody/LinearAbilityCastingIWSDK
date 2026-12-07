@@ -11,7 +11,9 @@
  *
  * An effect is `{ damage, slow?, root?, knock? }`: health off, seconds slowed,
  * seconds rooted, metres pushed (away from the centre; along the line for a
- * line). Dying imps are not hit again.
+ * line). Dying imps are not hit again. An optional `mask` (Uint8Array over
+ * slots) skips imps already hit by this cast and marks the ones hit now, so a
+ * front sweeping over an imp in several frames hits it once.
  */
 import { IMPS } from './impSettings.js';
 
@@ -39,7 +41,7 @@ export function hurtImp(p, i, effect, kx, kz) {
 }
 
 /** @returns {number} imps hit */
-export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect) {
+export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect, mask) {
   const R = IMPS.radius;
   let n = 0;
   for (let i = 0; i < p.max; i++) {
@@ -48,6 +50,7 @@ export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect) {
     const along = rx * dx + rz * dz;
     if (along < -R || along > length + R) continue;
     if (Math.abs(rx * -dz + rz * dx) > halfWidth + R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
     hurtImp(p, i, effect, dx, dz);
     n++;
   }
@@ -55,12 +58,12 @@ export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect) {
 }
 
 /** @returns {number} imps hit */
-export function hitCircle(p, cx, cz, radius, effect) {
-  return hitRing(p, cx, cz, 0, radius, effect);
+export function hitCircle(p, cx, cz, radius, effect, mask) {
+  return hitRing(p, cx, cz, 0, radius, effect, mask);
 }
 
 /** @returns {number} imps hit */
-export function hitRing(p, cx, cz, inner, outer, effect) {
+export function hitRing(p, cx, cz, inner, outer, effect, mask) {
   const R = IMPS.radius;
   let n = 0;
   for (let i = 0; i < p.max; i++) {
@@ -68,11 +71,77 @@ export function hitRing(p, cx, cz, inner, outer, effect) {
     const rx = p.x[i] - cx, rz = p.z[i] - cz;
     const d = Math.hypot(rx, rz);
     if (d > outer + R || d < inner - R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
     const e = d || 1;
     hurtImp(p, i, effect, d ? rx / e : 1, d ? rz / e : 0);
     n++;
   }
   return n;
+}
+
+/**
+ * A cone on the floor from (ox, oz) along unit (dx, dz): out to `range`,
+ * `halfAngle` radians either side (the body counts). Pushes along the cone.
+ * @returns {number} imps hit
+ */
+export function hitCone(p, ox, oz, dx, dz, range, halfAngle, effect, mask) {
+  const R = IMPS.radius;
+  const tan = Math.tan(halfAngle);
+  let n = 0;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const rx = p.x[i] - ox, rz = p.z[i] - oz;
+    const along = rx * dx + rz * dz;
+    if (along < -R || along > range + R) continue;
+    if (Math.abs(rx * -dz + rz * dx) > Math.max(0, along) * tan + R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
+    hurtImp(p, i, effect, dx, dz);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * The first live imp whose body a point at height `y` touches (within
+ * `reach` of its surface), or -1. For projectiles: below head height only.
+ */
+export function impAt(p, x, y, z, reach) {
+  if (y > IMPS.height + reach) return -1;
+  const r = IMPS.radius + reach;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const ex = p.x[i] - x, ez = p.z[i] - z;
+    if (ex * ex + ez * ez <= r * r) return i;
+  }
+  return -1;
+}
+
+/**
+ * The first live imp a projectile touches while moving from (x0, y0, z0) to
+ * (x1, y1, z1) this frame (within `reach` of the body; below head height), or
+ * -1. Sweeping the whole step means a fast shard can't skip past an imp
+ * between two frames. `t` of the hit (0..1 along the step) goes in `out[0]`.
+ */
+export function impOnSegment(p, x0, y0, z0, x1, y1, z1, reach, out) {
+  const r = IMPS.radius + reach;
+  const sx = x1 - x0, sz = z1 - z0;
+  const ll = sx * sx + sz * sz;
+  let best = -1, bestT = 2;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const ex = p.x[i] - x0, ez = p.z[i] - z0;
+    let t = ll > 1e-9 ? (ex * sx + ez * sz) / ll : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const cx = ex - sx * t, cz = ez - sz * t;
+    const miss = cx * cx + cz * cz;
+    if (miss > r * r) continue;
+    // Back from the closest point to where the step first touches the body.
+    if (ll > 1e-9) t = Math.max(0, t - Math.sqrt((r * r - miss) / ll));
+    if (y0 + (y1 - y0) * t > IMPS.height + reach) continue;
+    if (t < bestT) { bestT = t; best = i; }
+  }
+  if (out) out[0] = bestT;
+  return best;
 }
 
 /**

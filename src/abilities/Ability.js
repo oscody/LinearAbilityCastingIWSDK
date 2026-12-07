@@ -1,5 +1,6 @@
 import { Group, Vector3, Color } from '@iwsdk/core';
 import { settings } from '../config/settings.js';
+import { FrontHits } from '../imps/impField.js';
 import { levelOverrides, maxLevel } from '../config/levels.js';
 import { saturate, Easing } from '../utils/math.js';
 import { getColor } from '../utils/color.js';
@@ -82,6 +83,8 @@ export class Ability {
 
     this.createShaders();
     this.createParticles();
+    /** Phase 10: imps already hit by this cast (see `FrontHits`). */
+    this.impHits = new FrontHits();
   }
 
   /**
@@ -192,6 +195,7 @@ export class Ability {
     this.front = 0;
     this.u = 0;
     this.age = 0;
+    this.impHits.reset(); // Phase 10: each imp is hit at most once a cast
     this.impactTime = 0;
     this.fadeTime = 0;
     this.lightBoost = 0;

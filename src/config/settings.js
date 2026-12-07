@@ -243,6 +243,10 @@ export const settings = {
     speed: 26.0, // how fast the fracture front travels, metres/second
     lifetime: 3.6, // seconds the field stands before it withdraws
     cooldown: 5, // seconds after the ice has fully disappeared (crystals and frost) before it can be armed again; owner 2026-12-03
+    /* --- Phase 10: what it does to imps (levels 5-10; shards and spray carry their own) --- */
+    damage: 100, // health off each imp the band crosses (imps have 100)
+    slowTime: 2.4, // seconds slowed (source's ice)
+    knock: 0.4, // metres pushed along the cast
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- the footprint the spikes fill --- */

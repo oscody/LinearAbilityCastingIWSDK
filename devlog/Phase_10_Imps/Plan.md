@@ -135,3 +135,22 @@ own (nothing cast) ≤ 12 ms at 60.
   hook walks a new one in. Counted once in `ImpState.killed`.
 - Tints per instance colour: blue slowed, green rooted, white flash.
 - 5 new tests; 86 pass.
+
+**I4 Ice: built 2026-12-07; Quest check pending (headset not connected).**
+- Plumbing for every spell: `src/imps/impField.js` (spells find the pool
+  there; no-ops without one), `FrontHits` (each ability instance owns one,
+  reset at every cast, so a front sweeping over an imp across several frames
+  hits it once), `hitCone`, `impOnSegment` (a projectile's whole step is
+  checked, so a fast shard can't skip past an imp between frames).
+- Shard (0-3): bursts on the first imp it touches (backed up to the touch
+  point) or on the floor; damage to that imp and everything in `splash`.
+  Frost spray (4): imps in the cone out to the front take `dps` in 0.1 s
+  ticks and are slowed. Glacier (5-10): imps in the band (its width where
+  the front is) take `damage` as the front crosses them, slowed, pushed
+  0.4 m; the end cluster hits a circle.
+- [ASSUMED] damage, changed from the plan's "source at level 10": the
+  source's 48 is a 0.5 s bolt; our level 10 is a 5 s field, so it kills
+  (100). Ladder: shard 34/40/40×2/48 with splash 0/1.0/1.0/1.3 m and slow
+  1.2-2.4 s; spray 120/s for 0.55 s (66) + slow; glacier 60/65/75/85/92/100,
+  slow 2.4 s. Level 0 never kills in one hit, level 10 always does.
+- Tests: ladder test, segment sweep; 88 pass.

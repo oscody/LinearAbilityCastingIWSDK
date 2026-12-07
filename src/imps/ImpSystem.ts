@@ -5,6 +5,7 @@ import { LAYER } from '../core/Layers.js';
 import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
+import { impField } from './impField.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -39,6 +40,8 @@ export class ImpSystem extends createSystem({}) {
 
   init(): void {
     this.pool = new ImpPool(IMPS.max);
+    impField.pool = this.pool;
+    this.cleanupFuncs.push(() => { if (impField.pool === this.pool) impField.pool = null; });
     this.obstacles = buildObstacles(arenaLayout(), BRAZIER.footprint);
     this.root = new Object3D();
     this.root.name = 'Imps';

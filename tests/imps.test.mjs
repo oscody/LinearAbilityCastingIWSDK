@@ -174,3 +174,16 @@ test('nearestImps: closest first, within range, skipping', () => {
   assert.deepEqual([...out.slice(0, nearestImps(p, 0, 0, 5, 3, null, out))], [0, 2, 1]);
   assert.deepEqual([...out.slice(0, nearestImps(p, 0, 0, 5, 3, skip, out))], [0, 1]);
 });
+
+test('a fast shard step can not skip past an imp (impOnSegment)', async () => {
+  const { impOnSegment } = await import('../src/imps/impHits.js');
+  const p = row([3, 5]);
+  const t = new Float32Array(1);
+  // 4 m in one step at waist height: hits the nearer imp, at its body's edge.
+  assert.equal(impOnSegment(p, 0, 0.5, 0, 6, 0.5, 0, 0.05, t), 0);
+  assert.ok(Math.abs(t[0] * 6 - (3 - IMPS.radius - 0.05)) < 1e-4);
+  // Overhead: no hit.
+  assert.equal(impOnSegment(p, 0, 2, 0, 6, 2, 0, 0.05, t), -1);
+  // Passing 0.4 m to the side: no hit.
+  assert.equal(impOnSegment(p, 0, 0.5, 0.4, 6, 0.5, 0.4, 0.05, t), -1);
+});

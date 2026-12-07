@@ -240,3 +240,17 @@ test('every glacier level can be cast: minRange below range', () => {
   for (let l = 0; l <= 10; l++)
     assert.ok(levelValue('glacier', l, 'minRange') < levelValue('glacier', l, 'range'), `level ${l}`);
 });
+
+test('ice hurts imps at every level, more as it grows (Phase 10)', () => {
+  const hit = (l) => {
+    const form = levelValue('ice', l, 'form');
+    if (form === 'shard') return levelValue('ice', l, 'shard').damage;
+    if (form === 'frost') return levelValue('ice', l, 'spray').dps * levelValue('ice', l, 'spray').duration;
+    return levelValue('ice', l, 'damage');
+  };
+  for (let l = 0; l <= 10; l++) assert.ok(hit(l) > 0, `level ${l}`);
+  for (let l = 1; l <= 3; l++) assert.ok(hit(l) >= hit(l - 1), `shard ${l}`);
+  for (let l = 6; l <= 10; l++) assert.ok(hit(l) >= hit(l - 1), `glacier ${l}`);
+  assert.equal(levelValue('ice', 10, 'damage'), settings.ice.damage);
+  assert.ok(levelValue('ice', 0, 'shard').damage < 50 && settings.ice.damage >= 100, 'level 0 does not one-shot; level 10 does');
+});

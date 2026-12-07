@@ -30,18 +30,18 @@ export const LEVELS = {
     // 0-3 Shard: fired from the hand where it points (src/shards/ShardSystem.ts).
     // `cooldown` counts from when the shard and its frost have gone, as for ice.
     // 0 Shard: one ice shard, like a bullet.
-    { form: 'shard', range: 8, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1 } },
+    { form: 'shard', range: 8, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1, damage: 34, splash: 0, slow: 1.2 } },
     // 1 Shard: shatters into small ice spikes where it hits the floor.
-    { form: 'shard', range: 8.5, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1 } },
+    { form: 'shard', range: 8.5, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 2 Shard: two shards.
-    { form: 'shard', range: 9, cooldown: 0.4, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1 } },
+    { form: 'shard', range: 9, cooldown: 0.4, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 3 Shard: + a frost trail on the floor under the path.
-    { form: 'shard', range: 9.5, cooldown: 0.5, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15 } },
+    { form: 'shard', range: 9.5, cooldown: 0.5, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15, damage: 48, splash: 1.3, slow: 2.4 } },
     // 4 Frost (evolution): a cone of frost sprayed from the hand ices the floor.
-    { form: 'frost', range: 6, cooldown: 0.6, spray: { duration: 0.55, rate: 240, speed: 11, cone: 0.28, frostLife: 3.5 } },
+    { form: 'frost', range: 6, cooldown: 0.6, spray: { duration: 0.55, rate: 240, speed: 11, cone: 0.28, frostLife: 3.5, dps: 120, slow: 2.4 } },
     // 5 Glacier, evolution: one pillar bursts out of the frozen floor at the end.
     {
-      range: 10, cooldown: 2, lifetime: 2.8,
+      range: 10, cooldown: 2, damage: 60, lifetime: 2.8,
       spikeCount: 1, frontBias: 0.02, rubble: 0, scatter: 0,
       widthNear: 0.3, width: 0.5, height: 2.0, peak: 1.15, radius: 0.6,
       frostSpread: 1.0, frostRate: 3.0, frostLife: 5.0, frostIntensity: 0.75,
@@ -52,7 +52,7 @@ export const LEVELS = {
     },
     // 6 Glacier: a few pillars, small near you, tall at the end.
     {
-      range: 11, cooldown: 3, lifetime: 3.0,
+      range: 11, cooldown: 3, damage: 65, lifetime: 3.0,
       spikeCount: 6, frontBias: 0.35, rubble: 0.1,
       widthNear: 0.4, width: 1.0, heightNear: 0.6, height: 2.4, peak: 1.2,
       frostSpread: 1.1, frostRate: 3.0, frostLife: 5.5,
@@ -63,7 +63,7 @@ export const LEVELS = {
     },
     // 7 Glacier: the wave. A slow front, so the pillars visibly rise one after another.
     {
-      range: 12, cooldown: 4, lifetime: 3.2, speed: 9,
+      range: 12, cooldown: 4, damage: 75, lifetime: 3.2, speed: 9,
       spikeCount: 40, rubble: 0.25,
       widthNear: 0.45, width: 1.4, heightNear: 0.5, height: 2.7, peak: 1.3,
       frostSpread: 1.2, frostRate: 3.3, frostLife: 6.0,
@@ -74,7 +74,7 @@ export const LEVELS = {
     },
     // 8 Glacier: + the shockwave ring at the end (push / slow in duels, later).
     {
-      range: 13, cooldown: 4.5, lifetime: 3.4, speed: 14,
+      range: 13, cooldown: 4.5, damage: 85, lifetime: 3.4, speed: 14,
       spikeCount: 90,
       width: 2.0, height: 2.9, peak: 1.35,
       frostSpread: 1.3, frostRate: 3.5, frostLife: 6.5,
@@ -86,7 +86,7 @@ export const LEVELS = {
     // 9 Glacier: denser and brighter. The tallest pillars shattering into
     // flying shards comes once the Shard form exists.
     {
-      range: 14, cooldown: 5, lifetime: 3.5, speed: 20,
+      range: 14, cooldown: 5, damage: 92, lifetime: 3.5, speed: 20,
       spikeCount: 140,
       width: 2.3, height: 3.0, peak: 1.4,
       frostLife: 6.8,
