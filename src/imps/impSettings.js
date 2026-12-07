@@ -21,6 +21,19 @@ export const IMPS = Object.freeze({
   speed: 2.2,
   /** Where they appear: this far from the centre, in a gate's corridor. */
   spawnRadius: 26.5,
-  /** Where they stand in the test layout (`?imps=N` before walking exists). */
-  standRadius: 21,
+  /** Pass I2, walking. Speed while slowed is ×`slowFactor`. */
+  slowFactor: 0.45,
+  /** They stop this far from the player (no biting this phase). */
+  stopDistance: 1.2,
+  /** Steering: look this far ahead for pillars, and pass them this much wider. */
+  lookAhead: 2.5,
+  clearance: 0.15,
+  /** Turning speed, radians a second. */
+  turnRate: 7,
+  /** Extra gap kept between two imps, metres. */
+  gap: 0.08,
+  /** Never further from the centre than this (inside the courtyard wall). */
+  wallRadius: 27.5,
+  /** Keeping `wanted` alive: one walks in this often (seconds) until there are enough. */
+  spawnEvery: 0.15,
 });

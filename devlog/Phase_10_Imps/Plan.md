@@ -106,3 +106,19 @@ own (nothing cast) ≤ 12 ms at 60.
 - **The Quest was not connected** (`adb devices` empty), so the 30/60-imp
   frame time is owed: measure at the start of the next pass that has the
   headset.
+
+**I2 (walking): built 2026-12-07; Quest check pending (headset still not connected).**
+- `src/imps/impWalk.js` (pure, node-tested): head for the player's floor
+  position, steer sideways off pillars ahead (`lookAhead` 2.5 m), slow ×0.45
+  while slowed, stand still while rooted, stop at 1.2 m, push apart (every
+  pair: 64 imps = 2,016 pairs, no grid needed), hard push out of pillars,
+  cover, gateposts, rubble and braziers, stay inside 27.5 m. `ImpState.wanted`
+  now keeps that many alive, one walking in at a random gate every 0.15 s.
+- Tests (node, on the real arena layout, 1/72 s steps): one imp from each
+  gate arrives and stops at 1.2 m; an imp aimed straight at a cover pillar
+  goes round it (never more than 2 cm inside); 60 imps for 35 s: never 5 cm
+  inside a pillar, inside the wall, never closer than 0.35 m to each other,
+  crowd gathers round the player; slow and root work. 81 tests pass.
+- Emulator: `wanted` 60 → alive 5, 10, 16 and `nearest` 19.4 → 17.2 → 14.7 m
+  over 30 s (the managed browser is at 1 fps, so slow).
+- Owed on the Quest: frame time with 30 and 60 walking, `ImpSystem` time.

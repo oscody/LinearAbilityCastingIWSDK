@@ -1,8 +1,9 @@
 import {
-  CapsuleGeometry, Color, createSystem, type Entity, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry,
+  CapsuleGeometry, Color, createSystem, type Entity, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry, Vector3,
 } from '@iwsdk/core';
 import { LAYER } from '../core/Layers.js';
-import { compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
+import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
+import { buildObstacles, stepImps } from './impWalk.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -12,6 +13,7 @@ const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(locatio
 
 const _m = new Object3D();
 const _c = new Color();
+const _head = new Vector3();
 
 /**
  * Phase 10 imps (devlog/Phase_10_Imps/Plan.md). The imps are rows in an
@@ -26,10 +28,12 @@ export class ImpSystem extends createSystem({}) {
   private eyes!: InstancedMesh;
   private bodyColor = new Color();
   private state!: Entity;
-  private standing = -1;
+  private obstacles!: Float32Array;
+  private spawnTimer = 0;
 
   init(): void {
     this.pool = new ImpPool(IMPS.max);
+    this.obstacles = buildObstacles(arenaLayout(), BRAZIER.footprint);
     this.root = new Object3D();
     this.root.name = 'Imps';
     this.state = this.world.createTransformEntity(this.root);
@@ -58,36 +62,41 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
   }
 
-  /**
-   * Test layout (pass I1): `n` imps standing in the four gate mouths, facing
-   * the centre, in rows of five.
-   */
-  debugStand(n: number): void {
-    this.pool.clear();
-    for (let k = 0; k < Math.min(n, IMPS.max); k++) {
-      const gate = GATES[k % GATES.length];
-      const slot = (k / GATES.length) | 0;
-      const column = (slot % 5) - 2;
-      const row = (slot / 5) | 0;
-      const [cx, cz] = compassToXZ(gate.angle, IMPS.standRadius + row * 0.9);
-      // Sideways across the gate, kept inside its corridor.
-      const side = Math.min(GATE_HALF_WIDTH - 0.5, 0.7 * Math.abs(column)) * Math.sign(column);
-      const x = cx + Math.cos(gate.angle) * side;
-      const z = cz + Math.sin(gate.angle) * side;
-      this.pool.spawn(x, z, Math.atan2(-x, -z), IMPS.health);
-    }
+  /** One imp walks in at a random gate, somewhere across its corridor. */
+  spawnAtGate(): number {
+    const gate = GATES[(Math.random() * GATES.length) | 0];
+    const [cx, cz] = compassToXZ(gate.angle, IMPS.spawnRadius);
+    const side = (Math.random() * 2 - 1) * (GATE_HALF_WIDTH - 0.6);
+    const x = cx + Math.cos(gate.angle) * side;
+    const z = cz + Math.sin(gate.angle) * side;
+    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), IMPS.health);
+    if (slot >= 0) this.state.setValue(ImpState, 'spawned', (this.state.getValue(ImpState, 'spawned') ?? 0) + 1);
+    return slot;
   }
 
-  update(): void {
-    // Pass I1: the test hook stands `wanted` imps in the gates.
-    const wanted = this.state.getValue(ImpState, 'wanted') ?? 0;
-    if (wanted !== this.standing) {
-      this.standing = wanted;
-      this.debugStand(wanted);
-      this.state.setValue(ImpState, 'spawned', (this.state.getValue(ImpState, 'spawned') ?? 0) + this.pool.count);
+  update(delta: number): void {
+    const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
+    // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
+    const wanted = Math.min(IMPS.max, this.state.getValue(ImpState, 'wanted') ?? 0);
+    this.spawnTimer -= dt;
+    if (this.pool.count < wanted && this.spawnTimer <= 0) {
+      this.spawnAtGate();
+      this.spawnTimer = IMPS.spawnEvery;
     }
+    if (this.pool.count > wanted) {
+      for (let i = this.pool.max - 1; i >= 0 && this.pool.count > wanted; i--) this.pool.kill(i);
+    }
+    this.camera.getWorldPosition(_head);
+    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
+    let nearest = 0;
+    for (let i = 0; i < this.pool.max; i++) {
+      if (!this.pool.alive[i]) continue;
+      const d = Math.hypot(this.pool.x[i] - _head.x, this.pool.z[i] - _head.z);
+      if (nearest === 0 || d < nearest) nearest = d;
+    }
+    this.state.setValue(ImpState, 'nearest', nearest);
   }
 
   /** Copy the live imps into the instance buffers, packed from slot 0. */

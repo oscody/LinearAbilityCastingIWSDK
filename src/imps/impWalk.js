@@ -1,0 +1,133 @@
+/**
+ * Phase 10 pass I2: how imps walk. Pure functions over an `ImpPool`, with no
+ * three.js and no allocation per frame, so node tests can run a whole crowd.
+ *
+ *   1. head for the player, steering sideways round pillars ahead;
+ *   2. slow (×`slowFactor`) while slowed, stand still while rooted;
+ *   3. stop `stopDistance` from the player (no biting this phase);
+ *   4. push apart from each other, out of pillars, inside the wall.
+ *
+ * 64 imps make 2,016 pairs, a few microseconds, so separation checks every
+ * pair instead of keeping a grid.
+ */
+
+/**
+ * Every round obstacle on the floor as packed [x, z, radius] triples.
+ * @param {{pillars: Array<{x:number,z:number,footprint:number}>, cover: Array<{x:number,z:number,footprint:number}>,
+ *   gateposts: Array<{x:number,z:number,footprint:number}>, rubble: Array<{x:number,z:number,footprint:number}>,
+ *   braziers: Array<{x:number,z:number}>}} layout `arenaLayout()`
+ * @param {number} brazierFootprint
+ * @returns {Float32Array}
+ */
+export function buildObstacles(layout, brazierFootprint) {
+  const list = [];
+  for (const group of [layout.pillars, layout.cover, layout.gateposts, layout.rubble]) {
+    for (const o of group) list.push(o.x, o.z, o.footprint);
+  }
+  for (const b of layout.braziers) list.push(b.x, b.z, brazierFootprint);
+  return new Float32Array(list);
+}
+
+/**
+ * Advance every live imp by `dt` seconds toward (tx, tz).
+ * @param {import('./ImpPool.js').ImpPool} p
+ * @param {number} dt
+ * @param {number} tx player x
+ * @param {number} tz player z
+ * @param {Float32Array} obs from `buildObstacles`
+ * @param {typeof import('./impSettings.js').IMPS} c
+ */
+export function stepImps(p, dt, tx, tz, obs, c) {
+  const R = c.radius;
+  const nObs = obs.length / 3;
+  const maxTurn = c.turnRate * dt;
+
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i]) continue;
+    p.age[i] += dt;
+    if (p.slow[i] > 0) p.slow[i] = Math.max(0, p.slow[i] - dt);
+    if (p.root[i] > 0) p.root[i] = Math.max(0, p.root[i] - dt);
+    if (p.flash[i] > 0) p.flash[i] = Math.max(0, p.flash[i] - dt);
+
+    const x = p.x[i], z = p.z[i];
+    let dx = tx - x, dz = tz - z;
+    const d = Math.hypot(dx, dz) || 1e-6;
+    dx /= d; dz /= d;
+
+    let face = Math.atan2(dx, dz);
+    if (p.root[i] <= 0 && d > c.stopDistance) {
+      // Steer: for each pillar ahead and in the way, lean sideways off it.
+      let sx = dx, sz = dz;
+      for (let k = 0; k < nObs; k++) {
+        const ox = obs[k * 3] - x, oz = obs[k * 3 + 1] - z;
+        const rr = obs[k * 3 + 2] + R + c.clearance;
+        const ahead = ox * dx + oz * dz;
+        if (ahead <= -rr * 0.5 || ahead > c.lookAhead + rr) continue;
+        const lat = ox * -dz + oz * dx; // + = obstacle to the left
+        const off = Math.abs(lat);
+        if (off >= rr) continue;
+        const side = lat > 0.01 ? -1 : lat < -0.01 ? 1 : (i & 1 ? 1 : -1);
+        const w = 2.5 * (1 - off / rr) * (1 - Math.max(0, ahead) / (c.lookAhead + rr));
+        sx += -dz * side * w;
+        sz += dx * side * w;
+      }
+      const sl = Math.hypot(sx, sz) || 1;
+      sx /= sl; sz /= sl;
+      const speed = c.speed * (p.slow[i] > 0 ? c.slowFactor : 1);
+      const step = Math.min(speed * dt, d - c.stopDistance);
+      p.x[i] = x + sx * step;
+      p.z[i] = z + sz * step;
+      face = Math.atan2(sx, sz);
+    }
+    // Turn toward where it is going (or the player when standing), at most `turnRate`.
+    let dh = face - p.heading[i];
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    p.heading[i] += Math.max(-maxTurn, Math.min(maxTurn, dh));
+  }
+
+  // Apart from each other: each overlapping pair is pushed half the overlap each.
+  const minGap = 2 * R + c.gap;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i]) continue;
+    for (let j = i + 1; j < p.max; j++) {
+      if (!p.alive[j]) continue;
+      let ex = p.x[j] - p.x[i], ez = p.z[j] - p.z[i];
+      const dd = ex * ex + ez * ez;
+      if (dd >= minGap * minGap) continue;
+      let e = Math.sqrt(dd);
+      if (e < 1e-4) { ex = (i & 1) ? 1 : -1; ez = 0.3; e = Math.hypot(ex, ez); }
+      const push = (minGap - e) * 0.5 / e;
+      // A rooted imp holds its ground; the other takes the whole push.
+      const ri = p.root[i] > 0, rj = p.root[j] > 0;
+      const wi = ri ? 0 : rj ? 2 : 1, wj = rj ? 0 : ri ? 2 : 1;
+      p.x[i] -= ex * push * wi; p.z[i] -= ez * push * wi;
+      p.x[j] += ex * push * wj; p.z[j] += ez * push * wj;
+    }
+  }
+
+  // Hard limits: out of pillars, inside the wall, not into the player.
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i]) continue;
+    let x = p.x[i], z = p.z[i];
+    for (let k = 0; k < nObs; k++) {
+      const ox = x - obs[k * 3], oz = z - obs[k * 3 + 1];
+      const rr = obs[k * 3 + 2] + R;
+      const dd = ox * ox + oz * oz;
+      if (dd >= rr * rr) continue;
+      const e = Math.sqrt(dd) || 1e-4;
+      x = obs[k * 3] + (ox / e) * rr;
+      z = obs[k * 3 + 1] + (oz / e) * rr;
+    }
+    const fromCentre = Math.hypot(x, z);
+    if (fromCentre > c.wallRadius) { x *= c.wallRadius / fromCentre; z *= c.wallRadius / fromCentre; }
+    const px = x - tx, pz = z - tz;
+    const pd = Math.hypot(px, pz);
+    const keep = c.stopDistance * 0.9;
+    if (pd < keep) {
+      const e = pd || 1e-4;
+      x = tx + (pd ? px / e : 1) * keep;
+      z = tz + (pd ? pz / e : 0) * keep;
+    }
+    p.x[i] = x; p.z[i] = z;
+  }
+}

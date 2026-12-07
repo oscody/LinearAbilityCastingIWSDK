@@ -10,4 +10,5 @@ export const ImpState = createComponent('ImpState', {
   alive: { type: Types.Int32, default: 0, help: 'Imps alive now' },
   spawned: { type: Types.Int32, default: 0, help: 'Imps that have appeared since load' },
   killed: { type: Types.Int32, default: 0, help: 'Imps killed since load' },
+  nearest: { type: Types.Float32, default: 0, help: 'Distance from the player to the closest imp on the floor, metres (0 = none)' },
 });
