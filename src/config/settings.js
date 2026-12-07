@@ -1188,6 +1188,9 @@ export const settings = {
     lifetime: 2.6, // seconds the snare stands
     fadeTime: 0.75, // seconds it takes to collapse
     cooldown: 1.4,
+    /* --- Phase 10: what it does to imps --- */
+    dps: 30, // health a second off every imp inside while it stands
+    root: true, // imps inside can't walk while it stands (and 0.5 s after)
     castAnim: 'cast2', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- the leash that plants it --- */

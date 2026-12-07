@@ -10,6 +10,7 @@ import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
+import { impField, hitCircle } from '../imps/impField.js';
 import { saturate, Easing, randRange } from '../utils/math.js';
 
 /**
@@ -42,6 +43,8 @@ const UPDRAFT_BATCHES = 4;
 
 const TAU = Math.PI * 2;
 
+const _impCentre = new Vector3(); // Phase 10
+const _impEffect = { damage: 0, root: 0 };
 const _emit = {};
 const _pos = new Vector3();
 const _dir = new Vector3();
@@ -773,6 +776,7 @@ export class SnareAbility extends Ability {
     const time = frame.uTime.value;
 
     this._openTime = 0;
+    this._impTick = 0; // Phase 10
     this._centrePoint(_pos);
 
     /* the shell of ionised air the ring throws off as it opens */
@@ -882,6 +886,19 @@ export class SnareAbility extends Ability {
     // on the way out so the pillar hangs on and then goes, rather than dimming.
     const fade = t <= 1 ? 1 : 1 - Easing.inCubic(saturate(t - 1));
     this._sync(fade);
+
+    // Phase 10: while it stands, imps inside are held (root, refreshed every
+    // tick, runs out 0.5 s after it collapses) and drained, in 0.25 s ticks.
+    if (t <= 1 && impField.pool) {
+      this._impTick -= dt;
+      if (this._impTick <= 0) {
+        this._impTick = 0.25;
+        this._centrePoint(_impCentre);
+        _impEffect.damage = c.dps * 0.25;
+        _impEffect.root = c.root ? 0.75 : 0;
+        hitCircle(impField.pool, _impCentre.x, _impCentre.z, this._state.radius, _impEffect);
+      }
+    }
 
     // The light climbs into the column and stays there.
     this._centrePoint(this.position);

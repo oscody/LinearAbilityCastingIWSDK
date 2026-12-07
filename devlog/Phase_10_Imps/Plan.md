@@ -182,3 +182,11 @@ own (nothing cast) ≤ 12 ms at 60.
   glowing crater burns imps standing in it (`burnDps` in 0.25 s ticks).
 - Ladder: ember 30-45 (0.8-1.3 m), boulder 60 (1.8 m, big knock), meteor
   65-95, level 10 100 in 3 m with a 1.6 m throw. Test added; 91 pass.
+
+**I4 Snare: built 2026-12-07; Quest check pending.**
+- While the trap stands, every imp inside its circle (the ring as it opens)
+  is held still (root refreshed each 0.25 s tick, runs out ~0.5 s after the
+  trap collapses) and drained `dps`. Level 0 (Brand) only burns; it holds
+  from level 1. Ladder 15-30/s; a level 10 trap drains ~78 over its 2.6 s,
+  so it holds a pack for the other spells rather than killing on its own.
+  Test added; 92 pass.

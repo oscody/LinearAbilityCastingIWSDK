@@ -277,3 +277,11 @@ test('meteor blasts imps at every level, the blast growing into the Meteor (Phas
   for (let l = 1; l <= 10; l++) if (l !== 5) assert.ok(v(l, 'blastRadius') >= v(l - 1, 'blastRadius'), `blast ${l}`);
   assert.ok(v(0, 'damage') < 50 && v(10, 'damage') === settings.meteor.damage);
 });
+
+test('snare holds and drains imps; it holds from level 1 (Phase 10)', () => {
+  const v = (l, k) => levelValue('snare', l, k);
+  for (let l = 0; l <= 10; l++) assert.ok(v(l, 'dps') > 0, `level ${l}`);
+  assert.equal(v(0, 'root'), false);
+  for (let l = 1; l <= 10; l++) assert.equal(v(l, 'root'), true, `level ${l}`);
+  assert.equal(v(10, 'dps'), settings.snare.dps);
+});
