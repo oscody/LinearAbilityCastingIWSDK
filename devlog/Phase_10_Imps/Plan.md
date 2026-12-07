@@ -278,3 +278,6 @@ real cooldowns) at the densest group it can reach, as soon as it's ready.
   meteor 3 m; ice 2.5; thunder 2; glacier 7-10), so the pack around you
   can only be hit by snare. In the last 10 s the bot found nothing it
   could cast at. Owner decision needed (see report).
+- Owner 2026-12-07: **leave it for now.** Options offered: imps pop on
+  reaching you (recommended), imps stop at ~4 m, or lower spells' minimum
+  range.
