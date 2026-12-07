@@ -9,22 +9,23 @@ Not ticked = not built here yet, even if Pillowfort's own game has it.
 ### 1. What kind of environment or arena are you fighting in?
 
 - [x] **Ruined courtyard:** Ancient stone pillars provide tactical cover from rushing enemies.
-  _The courtyard look is built (Phase 8 Part A, branch `Phase_8_ArenaGame`, not merged into integration yet). There are no enemies yet, so the pillars aren't cover for anything._
+  _The courtyard is built (Phase 8, in integration). Since Phase 10 the imps walk round the pillars, cover and braziers, so the pillars shape their paths; spells still pass through them, so they aren't cover from anything yet._
 - [ ] **Floating island:** Edges drop off into the void so you can knock enemies down.
 - [ ] **Crystal cavern:** Glowing mineral clusters light the dark chambers and refract spells.
 
 ### 2. What kind of enemies are rushing you in this courtyard?
 
-- [ ] **Swarming imps:** Fast, fragile fiends that attack in large restless packs.
-  _Planned: Phase 8 Part B (the game loop). The arena's 4 gates are already marked as spawn points._
+- [x] **Swarming imps:** Fast, fragile fiends that attack in large restless packs.
+  _Built in Phase 10 (branch `Phase_10_Imps`, not merged yet): up to 60 placeholder imps walk in from the 4 gates in packs and surround you, and all six spells hurt, slow, hold or knock them back. They don't attack yet: there's no player health. Once they reach you they stand within 3 m, where most spells can't aim (owner: left for later)._
 - [ ] **Shielded brutes:** Heavy armored guardians that shrug off direct line attacks.
 - [ ] **Shadow stalkers:** Stealthy dashers that teleport straight through your cover.
 
 ### 3. How do you catch a breather when the imp packs completely surround you?
 
 - [ ] **Glacier wall:** Drop solid ice barriers to block enemy paths and buy breathing room.
-  _Our Glacier is built, but as a ring of ice blades (the Glacial Crown) that nothing collides with. It doesn't block anything yet._
+  _Our Glacier is built as a ring of ice blades (the Glacial Crown). Since Phase 10 the blades hurt imps and throw them outward as they come up, but nothing collides with the ring afterwards, so it doesn't block paths._
 - [ ] **Thunder pulse:** Release a shockwave that knocks back everyone surrounding you.
+  _Not built. Thunder's thunderclap (levels 8+) knocks imps back, but where the bolt lands, not around you._
 - [ ] **Blink dash:** Teleport instantly through enemy lines to a clear spot.
 
 ### 4. What kind of visual feedback plays when your spells strike an enemy or surface?
