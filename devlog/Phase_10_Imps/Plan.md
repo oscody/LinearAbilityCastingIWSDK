@@ -154,3 +154,15 @@ own (nothing cast) ≤ 12 ms at 60.
   1.2-2.4 s; spray 120/s for 0.55 s (66) + slow; glacier 60/65/75/85/92/100,
   slow 2.4 s. Level 0 never kills in one hit, level 10 always does.
 - Tests: ladder test, segment sweep; 88 pass.
+
+**I4 Thunder: built 2026-12-07; Quest check pending.**
+- The bolt hurts a strip `hitWidth` either side as its front travels (spark
+  and storm alike), then a circle `hitRadius` where it lands. Fork, chain
+  hops and sky strikes each hurt a circle where they land (×0.6 damage ×
+  their pop). **Chain hops now jump to the nearest imp not yet hit within
+  5.2 m** (the source's rule), else on along the floor as before. The held
+  arc (4) hurts what it touches, `arcDps` in 0.1 s ticks. The thunderclap
+  (8+) knocks imps out 1.2 m within 60% of its ring, 15 damage.
+- Ladder: spark 30/40/40/45 (strip 0.3 m), arc 80/s, storm 55-75, level 10
+  80 (source 68). Cooldowns are short (0.3-0.5 s), so no level one-shots
+  except with extras. Test added; 89 pass.

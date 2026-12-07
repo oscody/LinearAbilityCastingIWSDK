@@ -254,3 +254,11 @@ test('ice hurts imps at every level, more as it grows (Phase 10)', () => {
   assert.equal(levelValue('ice', 10, 'damage'), settings.ice.damage);
   assert.ok(levelValue('ice', 0, 'shard').damage < 50 && settings.ice.damage >= 100, 'level 0 does not one-shot; level 10 does');
 });
+
+test('thunder hurts imps at every level, its strip widening into the Storm (Phase 10)', () => {
+  const v = (l, k) => levelValue('thunder', l, k);
+  for (let l = 0; l <= 10; l++) assert.ok(v(l, 'damage') > 0 && v(l, 'hitWidth') > 0 && v(l, 'hitRadius') > 0, `level ${l}`);
+  assert.ok(v(4, 'arcDps') > 0, 'the held arc hurts');
+  for (let l = 6; l <= 10; l++) assert.ok(v(l, 'damage') >= v(l - 1, 'damage') && v(l, 'hitWidth') >= v(l - 1, 'hitWidth'), `storm ${l}`);
+  assert.ok(v(0, 'damage') < 50 && v(10, 'damage') === settings.thunder.damage);
+});

@@ -108,7 +108,7 @@ export const LEVELS = {
     // 0-3 Spark: a short bolt from the real hand to where it points (aimed like ice's shard).
     // 0 Zap: one thin spark.
     {
-      form: 'spark', range: 6, cooldown: 0.3, speed: 80, lifetime: 0.15, fadeTime: 0.2,
+      form: 'spark', range: 6, cooldown: 0.3, damage: 30, hitWidth: 0.3, hitRadius: 0.6, speed: 80, lifetime: 0.15, fadeTime: 0.2,
       strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.03, spreadNear: 0.01, width: 0.014, glow: 1.4,
       sparkRate: 20, moteRate: 0, smokeRate: 0, debrisRate: 0,
       arcRate: 0.05, arcRadius: 0.5, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
@@ -116,7 +116,7 @@ export const LEVELS = {
     },
     // 1 Crackle: hits harder -- a burn mark and a spray of sparks where it lands.
     {
-      form: 'spark', range: 7, cooldown: 0.3, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      form: 'spark', range: 7, cooldown: 0.3, damage: 40, hitWidth: 0.3, hitRadius: 0.8, speed: 80, lifetime: 0.2, fadeTime: 0.25,
       strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.04, spreadNear: 0.01, width: 0.018, glow: 1.6,
       sparkRate: 40, moteRate: 0, smokeRate: 0, debrisRate: 0,
       arcRate: 0.05, arcRadius: 0.8, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
@@ -124,7 +124,7 @@ export const LEVELS = {
     },
     // 2 Fork: the spark splits and hits two spots.
     {
-      form: 'spark', fork: 1, range: 7, cooldown: 0.35, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      form: 'spark', fork: 1, range: 7, cooldown: 0.35, damage: 40, hitWidth: 0.3, hitRadius: 0.8, speed: 80, lifetime: 0.2, fadeTime: 0.25,
       strands: 1, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.04, spreadNear: 0.01, width: 0.018, glow: 1.6,
       sparkRate: 40, moteRate: 0, smokeRate: 0, debrisRate: 0,
       arcRate: 0.05, arcRadius: 0.8, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
@@ -132,7 +132,7 @@ export const LEVELS = {
     },
     // 3 Chain: after it hits, it jumps on to a second and a third spot.
     {
-      form: 'spark', chain: 2, range: 9, cooldown: 0.4, speed: 80, lifetime: 0.2, fadeTime: 0.25,
+      form: 'spark', chain: 2, range: 9, cooldown: 0.4, damage: 45, hitWidth: 0.35, hitRadius: 0.8, speed: 80, lifetime: 0.2, fadeTime: 0.25,
       strands: 2, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.06, spreadNear: 0.01, width: 0.019, glow: 1.7,
       sparkRate: 50, moteRate: 0, smokeRate: 0, debrisRate: 0,
       arcRate: 0.05, arcRadius: 0.9, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
@@ -140,7 +140,7 @@ export const LEVELS = {
     },
     // 4 Arc (evolution): a live wire held between the hand and the floor; sweep it.
     {
-      form: 'arc', range: 7, cooldown: 0.5, speed: 80, lifetime: 2.0, fadeTime: 0.3,
+      form: 'arc', range: 7, cooldown: 0.5, damage: 30, hitWidth: 0.3, hitRadius: 0.9, arcDps: 80, speed: 80, lifetime: 2.0, fadeTime: 0.3,
       strands: 2, sag: 0, jitter: 0.18, pinch: 0.3, spread: 0.12, spreadNear: 0.02, width: 0.02, glow: 1.8,
       sparkRate: 80, moteRate: 20, smokeRate: 0, debrisRate: 0,
       arcRate: 2.0, arcRadius: 0.9, scorchIntensity: 0.3, scorchRadius: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
@@ -149,35 +149,35 @@ export const LEVELS = {
     // 5-10 Storm (evolution): the ground bolt, then lightning from the sky.
     // 5 Storm Lance: today's bolt along the ground, three filaments.
     {
-      range: 12, cooldown: 0.5, strands: 3, spread: 0.45, width: 0.02, glow: 1.9,
+      range: 12, cooldown: 0.5, damage: 55, hitWidth: 0.6, hitRadius: 0.9, strands: 3, spread: 0.45, width: 0.02, glow: 1.9,
       sparkRate: 120, moteRate: 0, smokeRate: 0, debrisRate: 0,
       arcRate: 0.65, arcRadius: 1.1, scorchIntensity: 0, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
       burstSparks: 60, burstDebris: 0, lightIntensity: 13, impactFlash: 0.1, castFlash: 0.05, impactShake: 0.35,
     },
     // 6 Heavier: six filaments, scorch stays, motes hang in the air.
     {
-      range: 14, cooldown: 0.5, strands: 6, spread: 0.65, glow: 2.1,
+      range: 14, cooldown: 0.5, damage: 60, hitWidth: 0.7, hitRadius: 0.9, strands: 6, spread: 0.65, glow: 2.1,
       sparkRate: 180, moteRate: 60, smokeRate: 0, debrisRate: 0,
       arcRate: 0.8, arcRadius: 1.3, scorchIntensity: 0.35, shockRadius: NO_SHOCKWAVE, skyStrikes: 0,
       burstSparks: 100, burstDebris: 0, lightIntensity: 17, impactFlash: 0.15, castFlash: 0.07, impactShake: 0.5,
     },
     // 7 Sky strike: a bolt from the sky slams the end point.
     {
-      range: 16, cooldown: 0.5, strands: 6, spread: 0.65,
+      range: 16, cooldown: 0.5, damage: 65, hitWidth: 0.75, hitRadius: 1.0, strands: 6, spread: 0.65,
       sparkRate: 200, moteRate: 70, smokeRate: 30, debrisRate: 0,
       arcRate: 0.85, arcRadius: 1.4, scorchIntensity: 0.4, shockRadius: NO_SHOCKWAVE, skyStrikes: 1,
       burstSparks: 130, burstDebris: 0, lightIntensity: 20, impactFlash: 0.2, castFlash: 0.08, impactShake: 0.6,
     },
     // 8 Thunderclap: + the shockwave ring where it lands, debris.
     {
-      range: 18, cooldown: 0.5, strands: 7, spread: 0.7,
+      range: 18, cooldown: 0.5, damage: 70, hitWidth: 0.8, hitRadius: 1.0, strands: 7, spread: 0.7,
       sparkRate: 215, moteRate: 80, smokeRate: 40, debrisRate: 16,
       shockRadius: 5.5, skyStrikes: 1,
       burstSparks: 150, burstDebris: 30, lightIntensity: 23, impactFlash: 0.23, impactShake: 0.65,
     },
     // 9 Rolling storm: sky strikes rain down one after another along the line.
     {
-      range: 20, cooldown: 0.5, strands: 8,
+      range: 20, cooldown: 0.5, damage: 75, hitWidth: 0.85, hitRadius: 1.0, strands: 8,
       sparkRate: 225, moteRate: 85, smokeRate: 45, debrisRate: 20,
       shockRadius: 6.0, skyStrikes: 4,
       burstSparks: 160, burstDebris: 35, lightIntensity: 24, impactFlash: 0.25, impactShake: 0.7,

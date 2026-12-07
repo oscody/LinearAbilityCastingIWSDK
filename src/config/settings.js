@@ -415,6 +415,14 @@ export const settings = {
     fadeTime: 0.5, // seconds it takes to blow out
     cooldown: 0.5,
     castAnim: 'cast2', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps --- */
+    damage: 80, // health off each imp along the bolt (source 68)
+    hitWidth: 0.9, // half-width of the strip along the bolt that hurts, metres
+    hitRadius: 1.0, // circle that hurts where it lands (and where each extra bolt lands, ×its pop)
+    arcDps: 80, // the held arc (level 4): damage a second where it touches the floor
+    chainRange: 5.2, // a chain hop jumps to an imp this close, if there is one (source)
+    shockDamage: 15, // the thunderclap ring (levels 8+)
+    shockKnock: 1.2, // metres it pushes imps out
     // PORT NOTE (Phase 6, v2 ladder): bolts called down from the sky along the
     // line after it lands, nearest first; the last one hits the end point.
     skyStrikes: 5,

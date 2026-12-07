@@ -9,6 +9,7 @@ import { BurstMode } from '../effects/BurstSphere.js';
 import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
+import { impField, hitCircle, nearestImps } from '../imps/impField.js';
 import { getColor } from '../utils/color.js';
 import { saturate, lerp, Easing, randRange } from '../utils/math.js';
 
@@ -56,6 +57,7 @@ const _axisB = new Vector3();
 const _extraA = new Vector3();
 const _extraB = new Vector3();
 const _up = new Vector3(0, 1, 0);
+const _chainTo = new Int32Array(1); // Phase 10: the imp a chain hop jumps to
 
 /**
  * THUNDER — a bolt thrown from the hand along the aimed line.
@@ -395,6 +397,12 @@ export class ThunderAbility extends Ability {
     const g = settings.global;
     this._arcTimer -= dt;
     this._impactPoint(_pos);
+    // Phase 10: the held arc hurts what it touches, in 0.1 s ticks.
+    this._impTick -= dt;
+    if (this._impTick <= 0 && impField.pool) {
+      this._impTick = 0.1;
+      hitCircle(impField.pool, _pos.x, _pos.z, c.hitRadius, { damage: c.arcDps * 0.1 });
+    }
     const moved = Math.hypot(_pos.x - this._arcLast.x, _pos.z - this._arcLast.z);
     if (this._arcTimer <= 0 || moved > 1 / Math.max(0.05, c.arcRate)) {
       this._arcTimer = 0.25;
@@ -465,6 +473,7 @@ export class ThunderAbility extends Ability {
     this._held = this._posed && this.config.form === 'arc';
     this._releasedAt = null;
     this._arcTimer = 0;
+    this._impTick = 0;
     this._arcLast.set(1e9, 0, 1e9);
     this._syncUniforms(1);
     this._muzzleFx();
@@ -572,6 +581,10 @@ export class ThunderAbility extends Ability {
     if (bolt.pop <= 0) return;
     const c = this.config;
     const g = settings.global;
+    // Phase 10: a fork, chain hop or sky strike hurts where it lands.
+    if (impField.pool) {
+      hitCircle(impField.pool, bolt.to.x, bolt.to.z, c.hitRadius * bolt.pop, { damage: c.damage * 0.6 * bolt.pop, knock: 0.3 });
+    }
     // Sky strikes land on the main bolt's line, which is already burnt: their
     // own decals were invisible extra overdraw (~2 ms at level 9 on the Quest).
     if (bolt.grounded && !bolt.shake) {
@@ -894,7 +907,14 @@ export class ThunderAbility extends Ability {
   /* Phases                                                              */
   /* ------------------------------------------------------------------ */
 
+  /** Phase 10: imps along the bolt, out to `upTo` metres, once each a cast. */
+  _hurtAlong(upTo) {
+    const c = this.config;
+    this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, upTo, c.hitWidth, { damage: c.damage, knock: 0.3 });
+  }
+
   onTravel(dt) {
+    this._hurtAlong(this.front);
     this._syncUniforms(1);
 
     // The light rides the tip of the bolt, not the floor under it. `advance()`
@@ -914,6 +934,15 @@ export class ThunderAbility extends Ability {
     const time = frame.uTime.value;
 
     this._impactPoint(_pos);
+
+    // Phase 10: the rest of the strip, a circle where it lands, the thunderclap.
+    this._hurtAlong(this.length);
+    const imps = impField.pool;
+    if (imps) {
+      this.pointAt(1, _target);
+      hitCircle(imps, _target.x, _target.z, c.hitRadius, { damage: c.damage, knock: 0.5 }, this.impHits.mask);
+      if (c.shockRadius > 1) hitCircle(imps, _target.x, _target.z, c.shockRadius * 0.6, { damage: c.shockDamage, knock: c.shockKnock });
+    }
 
     /* the shell of ionised air */
     this.ctx.bursts.spawn(BurstMode.STORM, _pos, {
@@ -1010,7 +1039,11 @@ export class ThunderAbility extends Ability {
     const hops = this._grounded ? Math.round(c.chain ?? 0) : 0;
     _extraA.set(_target.x, this.floorY(_target.x, _target.z), _target.z);
     for (let i = 0; i < hops; i++) {
-      _extraB.copy(_extraA)
+      // Phase 10: it jumps to the nearest imp not yet hit (source: 5.2 m), else on along the floor.
+      if (imps && nearestImps(imps, _extraA.x, _extraA.z, c.chainRange, 1, this.impHits.mask, _chainTo) > 0) {
+        this.impHits.mask[_chainTo[0]] = 1;
+        _extraB.set(imps.x[_chainTo[0]], 0, imps.z[_chainTo[0]]);
+      } else _extraB.copy(_extraA)
         .addScaledVector(this.direction, randRange(1.4, 2.0))
         .addScaledVector(this.side, randRange(-0.9, 0.9));
       _extraB.y = this.floorY(_extraB.x, _extraB.z);
