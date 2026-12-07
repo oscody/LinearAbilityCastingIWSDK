@@ -1,0 +1,94 @@
+# Phase 10: imps (2026-12-07)
+
+Branch `Phase_10_Imps` (from `Integration_Thunder_Arena`: 6 spells with levels
+0-10, stone courtyard). Source of ideas and numbers: PillowFort's Arcane
+Tempest Arena (`devlog/Phase_8_ArenaGame/Review.md`, "Suggested order" steps
+1-2; `devlog/Pillowfort/GooglePillowfort.md`).
+
+**Status: approved by the owner 2026-12-07; running as a loop.**
+
+## Owner decisions (2026-12-07)
+
+- Scope: **imps walk in, and every spell can hurt them.** Not in this phase:
+  waves, your health and getting bitten, score, sound (review steps 3-6).
+- Look: **placeholder shapes** (a capsule with two glowing eye dots). Looks
+  come later; this phase is about behaviour and speed.
+- Run: plan first, then a loop once the owner OKs this plan.
+- Everything made in code (no model or image files), as in Phase 8.
+
+## Assumed (owner can change any of these) [ASSUMED]
+
+| Thing | Value | Why |
+| --- | --- | --- |
+| Imp size | 0.5 m wide, 1.0 m tall | the source's imp is 1.35 m on a top-down screen; in VR a smaller imp reads as "swarm" and hides less of the floor where spells land |
+| Speed | 2.2 m/s (source 4.55, slow imps 2.2 m/s while slowed: ×0.45) | 24 m to cross the arena in ~11 s; leaves time to aim |
+| Health | 100 | source's imp |
+| Count | test with 30 and 60 alive at once (review step 1) | 60 is the stretch target |
+| What they do at you | stop 1.2 m away and wait (no biting yet) | biting is step 4, a later phase; 1.2 m keeps them out of your face (comfort) |
+| Spawning | a test switch keeps N imps alive: one walks in at a random gate whenever one dies | waves are step 3, a later phase |
+| Damage per spell | source numbers at level 10, about 40% at level 0, a `damage` key per level row | see table below |
+
+Source damage (level 10 here): Ice 48 + slow 2.4 s; Thunder 68, chains to 3
+more for 42; Meteor 120 in its circle, knocked back; Beam pierces everything on
+its line; Snare roots (can't move) and drains while inside; Glacier pushes
+imps out of the ice and slows them, 18 damage.
+
+## How it is built (and why)
+
+- **One `ImpSystem`, not one entity per imp.** VR_BEST_PRACTICES rule 3:
+  every object costs CPU time even when it shares its geometry, and RTSVR's
+  aliens proved it. So imps are rows in fixed typed arrays (position, heading,
+  health, slow timer, root timer, flash timer, alive), 64 slots made at start,
+  and drawn by **one `InstancedMesh`** (1-2 draw calls for all of them). Its
+  root is made with `world.createTransformEntity`, and it is not under a
+  `LocomotionEnvironment` (rule 9). Nothing is allocated in `update()`.
+- **Walking:** head for the player's position on the floor (the camera's
+  x/z, so it works with locomotion and real walking), steer round the cover
+  pillars (`COVER` in `src/arena/layout.ts`) and stay inside the courtyard
+  wall, keep apart from neighbours (a small grid, so 60 imps don't check
+  every pair), stand at the floor height (`groundHeightAt`).
+- **Spawning:** at the 4 gates (`GATES` + `compassToXZ`), just outside the
+  pillar ring, then walk in.
+- **Hits:** a small set of pure functions in `src/imps/impHits.js`:
+  hit a line (start, direction, length, width), a circle (centre, radius) and
+  a ring (centre, inner and outer radius). Each spell calls one of them at
+  its damage moment with values from **its own level settings** (range,
+  width, `zoneRadius` and so on), so a level 0 spell hits a small area and a
+  level 10 one a big area. Tested in node, like `levels.test.mjs`.
+- **Feedback:** a red-white flash on hit, a blue tint while slowed, a green
+  tint while rooted, and a short pop (the existing burst service) when one
+  dies. All per-instance colours: no new materials, no new lights (lesson
+  1.23), no camera shake (rule 10).
+- **Test hooks:** `?imps=30` (or 60) keeps that many alive; the perf scripts
+  get an `IMPS=` option so every Quest measurement can run with imps on the
+  field.
+
+## Passes (one per loop iteration)
+
+Each pass: build → `check.sh` (tsc + tests) → reload on the Quest → picture
+and frame time → fix → log here → commit.
+
+**Speed goal** (as Phase 9): one spell cast at level 10 with 60 imps walking
+≤ 13.9 ms a frame on average, ≤ 2 frames over 25 ms per cast. Imps on their
+own (nothing cast) ≤ 12 ms at 60.
+
+| Pass | What | Done when |
+| --- | --- | --- |
+| I1 | Imp pool and drawing: 60 capsules standing at the gates | 1-2 draw calls for all imps; Quest idle frame with 30 and 60 imps measured against no imps |
+| I2 | Walking: spawn at gates, walk to you, round pillars, apart from each other, stop at 1.2 m | Quest: 60 walking ≤ 12 ms; no imp walks through a pillar, the wall or you (checked by script over 60 s); `ImpSystem.update` timed |
+| I3 | Hit functions (line, circle, ring), damage, slow, root, death, respawn, tints | node tests for every shape; frame-stepped check that a kill frees the slot and a new imp walks in |
+| I4 | Spells hurt imps, one spell per sub-pass: **Ice** (shard line + shatter splash, frost spray), **Thunder** (bolt line, forks, chain to nearby imps), **Beam** (line; the held lance hurts while it sweeps), **Meteor** (circle at the landing, knock back), **Snare** (root inside the circle while it lasts, small drain), **Glacier** (the ring of blades hurts and pushes out as the wave reaches each imp) | per spell: `damage` added to every level row + test; Quest: level 0 and level 10 kill or hurt the imps they cover, frame time with 60 imps ≤ goal |
+| I5 | Bug hunt and spam: every spell at levels 0, 4 and 10 into 60 imps, fast casting, imps reaching you | no stuck imps, no lost slots after 5 minutes, speed goal met; final report to the owner |
+
+## Escape
+
+- A pass that misses the speed goal gets up to 8 speed fixes; if it still
+  misses, log it, lower the imp count for that case, and say so in the report.
+- A spell whose hits can't be made to match what you see after 3 tries is
+  logged and skipped; the loop moves to the next spell.
+- The loop stops when I5 is done, or when every remaining pass has hit its
+  escape. Then a report to the owner in simple terms.
+
+## Log
+
+(empty)

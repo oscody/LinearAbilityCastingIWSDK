@@ -3,30 +3,38 @@
 ## Design questions
 
 The questions Pillowfort asked before building, with the options it offered.
+Ticked = built in **our project** (LinearAbilityCastingIWSDK), checked 2026-12-07.
+Not ticked = not built here yet, even if Pillowfort's own game has it.
 
 ### 1. What kind of environment or arena are you fighting in?
 
-1. **Ruined courtyard:** Ancient stone pillars provide tactical cover from rushing enemies.
-2. **Floating island:** Edges drop off into the void so you can knock enemies down.
-3. **Crystal cavern:** Glowing mineral clusters light the dark chambers and refract spells.
+- [x] **Ruined courtyard:** Ancient stone pillars provide tactical cover from rushing enemies.
+  _The courtyard look is built (Phase 8 Part A, branch `Phase_8_ArenaGame`, not merged into integration yet). There are no enemies yet, so the pillars aren't cover for anything._
+- [ ] **Floating island:** Edges drop off into the void so you can knock enemies down.
+- [ ] **Crystal cavern:** Glowing mineral clusters light the dark chambers and refract spells.
 
 ### 2. What kind of enemies are rushing you in this courtyard?
 
-1. **Swarming imps:** Fast, fragile fiends that attack in large restless packs.
-2. **Shielded brutes:** Heavy armored guardians that shrug off direct line attacks.
-3. **Shadow stalkers:** Stealthy dashers that teleport straight through your cover.
+- [ ] **Swarming imps:** Fast, fragile fiends that attack in large restless packs.
+  _Planned: Phase 8 Part B (the game loop). The arena's 4 gates are already marked as spawn points._
+- [ ] **Shielded brutes:** Heavy armored guardians that shrug off direct line attacks.
+- [ ] **Shadow stalkers:** Stealthy dashers that teleport straight through your cover.
 
 ### 3. How do you catch a breather when the imp packs completely surround you?
 
-1. **Glacier wall:** Drop solid ice barriers to block enemy paths and buy breathing room.
-2. **Thunder pulse:** Release a shockwave that knocks back everyone surrounding you.
-3. **Blink dash:** Teleport instantly through enemy lines to a clear spot.
+- [ ] **Glacier wall:** Drop solid ice barriers to block enemy paths and buy breathing room.
+  _Our Glacier is built, but as a ring of ice blades (the Glacial Crown) that nothing collides with. It doesn't block anything yet._
+- [ ] **Thunder pulse:** Release a shockwave that knocks back everyone surrounding you.
+- [ ] **Blink dash:** Teleport instantly through enemy lines to a clear spot.
 
 ### 4. What kind of visual feedback plays when your spells strike an enemy or surface?
 
-1. **Impact sparks:** Bright frosty bursts and glowing ember flecks appear on hits.
-2. **Screen punch:** A subtle camera jolt and slight zoom punch on heavy hits.
-3. **Surface scorch:** Scorched earth and frost patches linger where spells land.
+- [x] **Impact sparks:** Bright frosty bursts and glowing ember flecks appear on hits.
+  _Every spell has bursts, sparks and embers where it lands._
+- [x] **Screen punch:** A subtle camera jolt and slight zoom punch on heavy hits.
+  _Camera shake and a screen flash on impact (`CameraShake.js`, `ScreenFlash.js`); no zoom punch._
+- [x] **Surface scorch:** Scorched earth and frost patches linger where spells land.
+  _Ground marks: scorch, frost, burns, cracks and molten fissures (`GroundDecals.js`, `GroundFissures.js`)._
 
 ---
 
@@ -209,7 +217,7 @@ The following features have been discussed or proposed but are not confirmed as 
 
 ---
 
-### 6. Development Checklist
+## 6. Development Checklist
 
 **Development progress:** 51% (21 of 41 tracked features completed)
 
