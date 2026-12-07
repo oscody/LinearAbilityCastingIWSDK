@@ -216,3 +216,46 @@ own (nothing cast) ≤ 12 ms at 60.
 - **Owed on the Quest:** every pass's picture and frame time (30 and 60
   imps standing/walking; each spell at levels 0, 4, 10 into 60 imps). The
   speed goal (level 10 + 60 imps ≤ 13.9 ms) is untested on the headset.
+
+## Quest check (2026-12-07, Quest 3 over USB, unworn, 90 Hz)
+
+URL `https://localhost:8081/?bench=off&vfx=v2&imps=60`. Script:
+`scripts/perf/imp-quest-test.mjs` (a pack of 30 placed where each cast
+lands, the other 30 refilling from the gates; frame interval per cast
+window; `NOIMPS=1` repeats the same casts with no imps).
+
+**Bug found and fixed:** a first run without `?bench=off` froze the game
+mid-test (casting stopped, imps stood still, frames still drew). The old
+CrystalBench debug probe, on by default, walked every live spell as if it
+were ice and threw on a meteor (`ability.meshes is not iterable`); a throw
+in a system stops the whole loop (lesson 8.21). It now only visits ice.
+That probe also fires its own casts and changes settings every 24 s, which
+made the first numbers garbage (lesson 8.24).
+
+| | 60 imps (ms mean / p95) | no imps | killed / hurt (pack of 30) |
+|---|---|---|---|
+| standing, no spell | **11.1 / 12.4** | 11.1 / 12.2 | |
+| ice L0 / L4 / L10 | 11.2 / 11.1 / **28.2** | 11.1 / 11.1 / 23.0 | 0·0* / 0·12 / 30·0 |
+| thunder L0 / L4 / L10 | 16.6† / 11.1 / 12.5 | 29.1† / 11.1 / 12.9 | 0·10 / 0·0* / 5·25 |
+| beam L0 / L4 / L10 | 11.1 / 11.1 / 12.8 | 11.1 / 11.1 / 14.0 | 0·8 / 0·10 / 8·12 |
+| meteor L0 / L4 / L10 | 11.1 / 11.3 / 13.6 | 11.1 / 11.2 / 12.9 | 0·4 / 0·14 / 12·16 |
+| snare L0 / L4 / L10 | 11.2 / 11.1 / 12.1 | 11.2 / 11.1 / 12.1 | 0·12 / 0·28 / 0·30 |
+| glacier L0 / L4 / L10 | 11.1 / 11.1 / 13.5 | 11.1 / 11.2 / 14.9 | 0·22 / 0·28 / 0·31 |
+
+- **60 imps cost nothing measurable:** `ImpSystem` 0.2-0.33 ms CPU a frame;
+  frame time with 60 imps equals no imps (90 Hz, 11.1 ms).
+- **Speed goal (level 10 + 60 imps ≤ 13.9 ms):** met by thunder, beam,
+  meteor, snare, glacier. **Ice L10 misses (28.2 ms), but it misses without
+  imps too (23.0 ms):** ice's own cost at 9 m, not the imps'. Not fixed here.
+- † first thunder cast of the run each time (shader warm-up), not repeatable.
+- \* hand-fired forms (shard, held arc) fly from the controller, which lay
+  untracked on the desk (hand at the world origin, pointing at the floor),
+  so they missed the pack. Fired from chest height straight at three imps,
+  shards hit as designed: L0 34 to the one struck; L1 40 + 40 splash to
+  both neighbours; L3 two shards, 96 to all three. The held arc and lance
+  still need a person holding a controller.
+- Pictures (in-headset): 60 imps round the player at 90 FPS; a pack of 30
+  at 8 m; a level-10 meteor crater in the pack (12 of 30 killed).
+- **Seen in the pictures, for the owner:** imps stop at 1.2 m and fill the
+  whole view, hiding your own spells landing. Stopping further out (2.5-3 m)
+  may play better. Not changed: owner's call.
