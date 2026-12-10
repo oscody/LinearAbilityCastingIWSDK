@@ -11,7 +11,6 @@ import { BARS, barFill, barShown } from './barRules.js';
 import type { ImpPool } from './ImpPool.js';
 
 const _o = new Object3D();
-const _c = new Color();
 
 /** How far the chunk and the fill sit in front of the back, metres (no z-fighting). */
 const LIFT = 0.004;
@@ -20,8 +19,10 @@ export class HealthBars {
   readonly back: InstancedMesh;
   readonly chunk: InstancedMesh;
   readonly fill: InstancedMesh;
-  private fillColor = new Color(BARS.kinds.imp.color);
-  private chunkColor = new Color();
+  /** By kind number: fill and chunk colours, and the bar's scale. */
+  private fills: Color[] = [];
+  private chunks: Color[] = [];
+  private scales: number[] = [];
 
   constructor(parent: Object3D, max: number) {
     // A 1 × 1 plane facing +Z, left edge at x = 0, so scaling x grows it rightward.
@@ -39,23 +40,30 @@ export class HealthBars {
     this.back = make('Health bar backs', BARS.backColor);
     this.chunk = make('Health bar chunks', null);
     this.fill = make('Health bar fills', null);
+    const white = new Color('#ffffff');
+    for (const k of [BARS.kinds.imp, BARS.kinds.stalker, BARS.kinds.bruiser, BARS.kinds.boss]) { // KIND order
+      const f = new Color(k.color);
+      this.fills.push(f);
+      this.chunks.push(f.clone().lerp(white, BARS.chunkLighten));
+      this.scales.push(k.scale);
+    }
     // Colour attributes from the first frame (the shader never changes later).
-    this.chunkColor.copy(this.fillColor).lerp(_c.set('#ffffff'), BARS.chunkLighten);
-    for (let i = 0; i < max; i++) { this.chunk.setColorAt(i, this.chunkColor); this.fill.setColorAt(i, this.fillColor); }
+    for (let i = 0; i < max; i++) { this.chunk.setColorAt(i, this.chunks[0]); this.fill.setColorAt(i, this.fills[0]); }
   }
 
   /**
-   * Place a bar over every hurt imp. `groundAt` gives the floor height;
-   * `height` is how tall the body is (the bar floats `BARS.gap` above it).
+   * Place a bar over every hurt enemy, `BARS.gap` above its head, sized
+   * and coloured by its kind. `groundAt` gives the floor height.
    */
-  update(p: ImpPool, head: Vector3, groundAt: (x: number, z: number) => number, height: number): void {
-    const k = BARS.kinds.imp;
-    const W = BARS.width * k.scale, H = BARS.height * Math.sqrt(k.scale);
+  update(p: ImpPool, head: Vector3, groundAt: (x: number, z: number) => number): void {
     let n = 0;
     for (let i = 0; i < p.max; i++) {
       if (!barShown(p, i)) continue;
+      const kind = p.kind[i] < this.scales.length ? p.kind[i] : 0;
+      const sc = this.scales[kind];
+      const W = BARS.width * sc, H = BARS.height * Math.sqrt(sc);
       const x = p.x[i], z = p.z[i];
-      const y = groundAt(x, z) + height + BARS.gap;
+      const y = groundAt(x, z) + p.height[i] + BARS.gap * Math.sqrt(sc);
       const yaw = Math.atan2(head.x - x, head.z - z);
       const fill = barFill(p, i), trail = Math.max(fill, p.trail[i]);
       const cos = Math.cos(yaw), sin = Math.sin(yaw);
@@ -64,12 +72,16 @@ export class HealthBars {
       this.put(this.back, n, lx, y, lz, yaw, W, H, 0, sin, cos);
       this.put(this.chunk, n, lx, y, lz, yaw, W * trail, H, LIFT, sin, cos);
       this.put(this.fill, n, lx, y, lz, yaw, W * fill, H, LIFT * 2, sin, cos);
+      this.chunk.setColorAt(n, this.chunks[kind]);
+      this.fill.setColorAt(n, this.fills[kind]);
       n++;
     }
     for (const m of [this.back, this.chunk, this.fill]) {
       m.count = n;
       m.instanceMatrix.needsUpdate = true;
     }
+    if (this.chunk.instanceColor) this.chunk.instanceColor.needsUpdate = true;
+    if (this.fill.instanceColor) this.fill.instanceColor.needsUpdate = true;
   }
 
   /** One layer of one bar: left end at (lx, y, lz), `lift` toward you. */

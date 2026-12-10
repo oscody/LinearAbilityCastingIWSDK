@@ -5,6 +5,8 @@ import test from 'node:test';
 
 const { ImpPool } = await import('../src/imps/ImpPool.js');
 const { GAME } = await import('../src/game/gameSettings.js');
+/** The wave rules without the Phase 12 test extras on wave 1. */
+const NO_EXTRAS = { ...GAME, firstWaveExtras: [] };
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 
 const DT = 1 / 72;
@@ -113,7 +115,7 @@ test('imps never get faster than you (5 m/s), in any wave', () => {
 });
 
 test('a wave: break, a burst of 4, the rest one at a time, then a break with health back, then the next', () => {
-  const v = new Waves(GAME);
+  const v = new Waves(NO_EXTRAS);
   let alive = 0, spawned = [], t = 0;
   const spawn = (kind, hp, speed) => { spawned.push({ t, kind, hp, speed }); alive++; return true; };
   const events = [];
@@ -140,7 +142,7 @@ test('a wave: break, a burst of 4, the rest one at a time, then a break with hea
 });
 
 test('a full pool makes the wave wait, not lose imps', () => {
-  const v = new Waves(GAME);
+  const v = new Waves(NO_EXTRAS);
   let room = 2, spawned = 0;
   const spawn = () => { if (room <= 0) return false; room--; spawned++; return true; };
   for (let s = 0; s < GAME.firstBreak + 10; s += DT) v.step(DT, 99, spawn);
@@ -149,4 +151,12 @@ test('a full pool makes the wave wait, not lose imps', () => {
   room = 100;
   for (let s = 0; s < 15; s += DT) v.step(DT, 99, spawn);
   assert.equal(spawned, waveSize(1, GAME));
+});
+
+test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss', () => {
+  const v = new Waves(GAME);
+  const kinds = [];
+  v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
+  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'boss']);
+  assert.equal(kinds.length + v.queue.length, 3 + waveSize(1, GAME));
 });

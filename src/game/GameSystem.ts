@@ -12,6 +12,7 @@ import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
 import { impAttacks, takeHits } from './gameRules.js';
+import { KINDS, kindOf } from '../enemies/enemyKinds.js';
 import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
@@ -37,15 +38,18 @@ export class GameSystem extends createSystem({}) {
   private score = 0;
   private best = 0;
   private kills0 = 0;
+  /** Phase 12: each kind is worth its own points (`ImpPool.points`). */
+  private points0 = 0;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
   public audio!: GameAudio;
   /** Gates take turns (from a random one each wave), so a wave comes from all sides. */
   private gateTurn = 0;
-  private spawnOne = (_kind: string, health: number, speed: number): boolean => {
+  private spawnOne = (kindName: string, health: number, speed: number): boolean => {
     if (!this.imps || !impField.pool || impField.pool.count >= impField.pool.max) return false;
-    return this.imps.spawnAtGate(this.gateTurn++, health, speed) >= 0;
+    const kind = kindOf(kindName), k = KINDS[kind];
+    return this.imps.spawnAtGate(this.gateTurn++, health * k.health, k.speed || speed, kind) >= 0;
   };
 
   init(): void {
@@ -111,8 +115,9 @@ export class GameSystem extends createSystem({}) {
     if (p.kills !== this.kills0) {
       const n = p.kills - this.kills0;
       this.audio.play('impPop', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.25);
-      this.score += (p.kills - this.kills0) * GAME.pointsPerKill;
+      this.score += p.points - this.points0;
       this.kills0 = p.kills;
+      this.points0 = p.points;
       s.setValue(GameState, 'score', this.score);
       // The shown best follows the score the moment it passes it; it is
       // saved (localStorage) only when the wave ends or you die.
@@ -143,7 +148,7 @@ export class GameSystem extends createSystem({}) {
     const hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery);
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
-    if (takeHits(this.you, hits, dt, GAME)) {
+    if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
       if (god) this.you.health = before;
       s.setValue(GameState, 'hitsTaken', (s.getValue(GameState, 'hitsTaken') ?? 0) + 1);
       this.flashLeft = GAME.hurtFlashTime;
@@ -181,6 +186,7 @@ export class GameSystem extends createSystem({}) {
     this.waves.reset();
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
+    this.points0 = impField.pool?.points ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
     this.combos0 = impField.pool?.combos ?? 0;
     s.setValue(GameState, 'score', 0);

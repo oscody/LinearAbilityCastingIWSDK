@@ -193,3 +193,34 @@ kinds get theirs (colour and size per kind) as they are built.
 - **To judge in the headset:** the bars float at about eye height, so a
   crowd's bars line up along the horizon and the far rows run together.
   Near ones sit clearly over their heads.
+
+**E1 (enemy kinds): done 2026-12-09, Quest-checked.** Owner: "go and test it
+in the quest; for now make all enemies show on round 1".
+- `src/enemies/enemyKinds.js`: `KIND`/`KINDS` (size, health × an imp's,
+  speed, hit, points, how far spells push it). The imp's size comes from
+  `IMPS` (0.25 m, 1.0 m tall: smaller than the plan's table said).
+- All kinds live in the imp pool (`ImpPool.kind`, `radius`, `height`,
+  `damage`, `points`), so spells, walls, waves, score, sounds and health
+  bars already work for them. Each body's own size is used by: every spell
+  hit shape and shard (`impHits.js`), walking (stops further out, bigger
+  spacing, the heavier one holds its ground, pillars/ice/arena limits),
+  blocking you (`impBlock.js`), and their reach (`impAttacks`). Your hurt
+  is the biggest hit that frame (`takeHits(..., damage)`). Score = each
+  kind's points.
+- `src/enemies/KindMeshes.ts`: the E0 bodies drawn instanced, body + glow
+  per kind, up to 8 of a kind; tinted by hits, slow, root and the death pop
+  like imps. Health bars: colour and size per kind, set over each kind's
+  own height.
+- **Test setting (temporary):** `GAME.firstWaveExtras = ['stalker',
+  'bruiser', 'boss']` lead wave 1. Empty it when the real mix comes in.
+- They only walk and hit for now. The stalker's leap (E4), the bruiser
+  smashing ice and shrugging off snare (E3), the boss's attacks and wrist
+  bar (E5) are still to come.
+- Tests: `tests/enemyKinds.test.mjs` (7) + a wave-1 test. 138 pass; tsc
+  clean.
+- Quest (`scripts/perf/kinds-quest-test.mjs`, a real game, god mode;
+  picture `concept/kinds-in-game-v1.jpg`): wave 1 brought 10 imps, 1
+  stalker, 1 bruiser, 1 boss. After 14 s the stalker had reached you (1.0
+  m), the bruiser and boss were still walking in (8.8 and 9.9 m: slow, as
+  meant). **11.1 ms (p95 13.2).** Killing all 13 with one hit added 380
+  points, as expected (10 × 10 + 30 + 50 + 200). No errors.

@@ -4,6 +4,8 @@
  * at start-up; spawning and killing allocate nothing. No three.js, no DOM, so
  * it runs in node tests.
  */
+import { KINDS } from '../enemies/enemyKinds.js';
+
 export class ImpPool {
   /** @param {number} max slots */
   constructor(max) {
@@ -38,6 +40,16 @@ export class ImpPool {
     /** Phase 12 health bars: health at spawn, and the trailing chunk (0..1 of it). */
     this.maxHp = new Float32Array(max);
     this.trail = new Float32Array(max);
+    /** Phase 12 E1: kind (`KIND`), and from it the body's radius and height
+     *  (metres) and what one of its hits does to you. */
+    this.kind = new Uint8Array(max);
+    this.radius = new Float32Array(max);
+    this.height = new Float32Array(max);
+    this.damage = new Float32Array(max);
+    /** Points for every kill so far (each kind is worth its own). */
+    this.points = 0;
+    /** The biggest hit on you this frame (set by `impAttacks`). */
+    this.hitDamage = 0;
     this._next = 0;
   }
 
@@ -45,7 +57,7 @@ export class ImpPool {
    * Bring an imp to life in a free slot. `speed` 0 = the default walking speed.
    * @returns {number} its slot, or -1 when every slot is in use
    */
-  spawn(x, z, heading, hp, speed = 0) {
+  spawn(x, z, heading, hp, speed = 0, kind = 0) {
     for (let k = 0; k < this.max; k++) {
       const i = (this._next + k) % this.max;
       if (this.alive[i]) continue;
@@ -55,6 +67,11 @@ export class ImpPool {
       this.heading[i] = heading;
       this.hp[i] = hp;
       this.maxHp[i] = hp;
+      const def = KINDS[kind] ?? KINDS[0];
+      this.kind[i] = KINDS[kind] ? kind : 0;
+      this.radius[i] = def.radius;
+      this.height[i] = def.height;
+      this.damage[i] = def.damage;
       this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;

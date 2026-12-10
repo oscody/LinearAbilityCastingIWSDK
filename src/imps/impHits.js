@@ -16,6 +16,7 @@
  * front sweeping over an imp in several frames hits it once.
  */
 import { IMPS } from './impSettings.js';
+import { KINDS } from '../enemies/enemyKinds.js';
 
 /** Seconds of the white hit flash. */
 export const FLASH_TIME = 0.12;
@@ -42,20 +43,24 @@ export function hurtImp(p, i, effect, kx, kz) {
   if (!effect.tick) p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
   if (effect.root) p.root[i] = Math.max(p.root[i], effect.root);
-  if (effect.knock) { p.x[i] += kx * effect.knock; p.z[i] += kz * effect.knock; }
+  if (effect.knock) {
+    const k = effect.knock * (KINDS[p.kind[i]]?.knock ?? 1); // big ones barely move
+    p.x[i] += kx * k; p.z[i] += kz * k;
+  }
   if (p.hp[i] > 0) return false;
   p.hp[i] = 0;
   p.dying[i] = DEATH_TIME;
   p.kills++;
+  p.points += KINDS[p.kind[i]]?.points ?? 0;
   return true;
 }
 
 /** @returns {number} imps hit */
 export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect, mask) {
-  const R = IMPS.radius;
   let n = 0;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
+    const R = p.radius[i];
     const rx = p.x[i] - ox, rz = p.z[i] - oz;
     const along = rx * dx + rz * dz;
     if (along < -R || along > length + R) continue;
@@ -74,10 +79,10 @@ export function hitCircle(p, cx, cz, radius, effect, mask) {
 
 /** @returns {number} imps hit */
 export function hitRing(p, cx, cz, inner, outer, effect, mask) {
-  const R = IMPS.radius;
   let n = 0;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
+    const R = p.radius[i];
     const rx = p.x[i] - cx, rz = p.z[i] - cz;
     const d = Math.hypot(rx, rz);
     if (d > outer + R || d < inner - R) continue;
@@ -95,11 +100,11 @@ export function hitRing(p, cx, cz, inner, outer, effect, mask) {
  * @returns {number} imps hit
  */
 export function hitCone(p, ox, oz, dx, dz, range, halfAngle, effect, mask) {
-  const R = IMPS.radius;
   const tan = Math.tan(halfAngle);
   let n = 0;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
+    const R = p.radius[i];
     const rx = p.x[i] - ox, rz = p.z[i] - oz;
     const along = rx * dx + rz * dz;
     if (along < -R || along > range + R) continue;
@@ -116,10 +121,10 @@ export function hitCone(p, ox, oz, dx, dz, range, halfAngle, effect, mask) {
  * `reach` of its surface), or -1. For projectiles: below head height only.
  */
 export function impAt(p, x, y, z, reach) {
-  if (y > IMPS.height + reach) return -1;
-  const r = IMPS.radius + reach;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
+    if (y > p.height[i] + reach) continue;
+    const r = p.radius[i] + reach;
     const ex = p.x[i] - x, ez = p.z[i] - z;
     if (ex * ex + ez * ez <= r * r) return i;
   }
@@ -133,12 +138,12 @@ export function impAt(p, x, y, z, reach) {
  * between two frames. `t` of the hit (0..1 along the step) goes in `out[0]`.
  */
 export function impOnSegment(p, x0, y0, z0, x1, y1, z1, reach, out) {
-  const r = IMPS.radius + reach;
   const sx = x1 - x0, sz = z1 - z0;
   const ll = sx * sx + sz * sz;
   let best = -1, bestT = 2;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
+    const r = p.radius[i] + reach;
     const ex = p.x[i] - x0, ez = p.z[i] - z0;
     let t = ll > 1e-9 ? (ex * sx + ez * sz) / ll : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -147,7 +152,7 @@ export function impOnSegment(p, x0, y0, z0, x1, y1, z1, reach, out) {
     if (miss > r * r) continue;
     // Back from the closest point to where the step first touches the body.
     if (ll > 1e-9) t = Math.max(0, t - Math.sqrt((r * r - miss) / ll));
-    if (y0 + (y1 - y0) * t > IMPS.height + reach) continue;
+    if (y0 + (y1 - y0) * t > p.height[i] + reach) continue;
     if (t < bestT) { bestT = t; best = i; }
   }
   if (out) out[0] = bestT;

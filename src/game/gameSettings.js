@@ -44,4 +44,8 @@ export const GAME = Object.freeze({
   firstBreak: 3,
   /** Points per kill. */
   pointsPerKill: 10,
+  /** Phase 12 E1, for testing on the Quest (owner, 2026-12-09: "for now make
+   *  all enemies show on round 1"): these kinds lead wave 1. Empty it (or
+   *  set the plan's real mix) once each kind is built. */
+  firstWaveExtras: Object.freeze(['stalker', 'bruiser', 'boss']),
 });

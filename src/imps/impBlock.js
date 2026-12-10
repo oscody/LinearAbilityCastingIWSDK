@@ -1,3 +1,5 @@
+import { IMPS } from './impSettings.js';
+
 /**
  * Phase 11 pass G1: solid imps (devlog/Phase_11_Game/Plan.md).
  *
@@ -29,12 +31,13 @@
  * @param {number} [lead] seconds of warning (a stalled frame must fit in it)
  * @returns {boolean} true if anything was limited
  */
+
 export function blockMove(p, hx, hz, move, reach, lead = 0.15) {
   let vx = move[0], vz = move[1];
   if (vx === 0 && vz === 0) return false;
   const speed = Math.hypot(vx, vz);
-  const near = reach + speed * lead; // beyond this, full speed can't reach the edge in `lead`
-  const nn = near * near;
+  // Phase 12: `reach` is for an imp; bigger kinds add their extra size.
+  const near0 = reach + speed * lead; // beyond this, full speed can't reach the edge in `lead`
   let limited = false;
   // Two imps at once make a corner: limit against each in turn, and repeat,
   // since fixing the second can point back into the first.
@@ -42,12 +45,14 @@ export function blockMove(p, hx, hz, move, reach, lead = 0.15) {
     let changed = false;
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i] || p.dying[i] > 0) continue;
+      const r = reach + extra(p, i);
+      const nn = (near0 + extra(p, i)) ** 2;
       let nx = hx - p.x[i], nz = hz - p.z[i];
       const dd = nx * nx + nz * nz;
       if (dd >= nn || dd < 1e-8) continue;
       const d = Math.sqrt(dd);
       nx /= d; nz /= d;
-      const maxIn = Math.max(0, d - reach) / lead;
+      const maxIn = Math.max(0, d - r) / lead;
       const into = -(vx * nx + vz * nz);
       if (into > maxIn + 1e-6) {
         const fix = into - maxIn;
@@ -65,15 +70,20 @@ export function blockMove(p, hx, hz, move, reach, lead = 0.15) {
     let scale = 1;
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i] || p.dying[i] > 0) continue;
+      const r = reach + extra(p, i);
+      const nn = (near0 + extra(p, i)) ** 2;
       const nx = hx - p.x[i], nz = hz - p.z[i];
       const dd = nx * nx + nz * nz;
       if (dd >= nn || dd < 1e-8) continue;
       const d = Math.sqrt(dd);
       const into = -(vx * nx + vz * nz) / d;
-      if (into > 1e-9) scale = Math.min(scale, Math.max(0, d - reach) / lead / into);
+      if (into > 1e-9) scale = Math.min(scale, Math.max(0, d - r) / lead / into);
     }
     vx *= scale; vz *= scale;
   }
   move[0] = vx; move[1] = vz;
   return limited;
 }
+
+/** How much bigger than an imp slot i's body is (0 for an imp or an untyped pool). */
+function extra(p, i) { return p.radius ? Math.max(0, p.radius[i] - IMPS.radius) : 0; }

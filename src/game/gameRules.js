@@ -15,14 +15,19 @@
  * @param {number} every seconds between one imp's hits
  * @returns {number} hits this frame
  */
+import { IMPS } from '../imps/impSettings.js';
+
 export function impAttacks(p, dt, hx, hz, reach, every) {
-  const rr = reach * reach;
   let hits = 0;
+  p.hitDamage = 0;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) continue;
     if (p.attackCd[i] > 0) p.attackCd[i] = Math.max(0, p.attackCd[i] - dt);
     const dx = p.x[i] - hx, dz = p.z[i] - hz;
-    if (dx * dx + dz * dz > rr || p.attackCd[i] > 0) continue;
+    // Phase 12: bigger kinds stand further off, so reach further.
+    const r = reach + (p.radius ? Math.max(0, p.radius[i] - IMPS.radius) : 0);
+    if (dx * dx + dz * dz > r * r || p.attackCd[i] > 0) continue;
+    if (p.damage && p.damage[i] > p.hitDamage) p.hitDamage = p.damage[i];
     // Each slot swings at its own steady rhythm, 0.82-1.18 × `every`: imps
     // that arrive together would otherwise swing together, and the safe
     // window would cancel all but the first, so 8 round you hurt no more
@@ -41,12 +46,13 @@ export function impAttacks(p, dt, hx, hz, reach, every) {
  * @param {number} hits
  * @param {number} dt
  * @param {typeof import('./gameSettings.js').GAME} c
+ * @param {number} [damage] the biggest hit this frame (Phase 12 kinds); 0 = an imp's
  * @returns {boolean} true if you were hurt this frame
  */
-export function takeHits(s, hits, dt, c) {
+export function takeHits(s, hits, dt, c, damage = 0) {
   if (s.safe > 0) s.safe = Math.max(0, s.safe - dt);
   if (hits <= 0 || s.safe > 0 || s.health <= 0) return false;
-  s.health = Math.max(0, s.health - c.impDamage);
+  s.health = Math.max(0, s.health - (damage > 0 ? damage : c.impDamage));
   s.safe = c.safeWindow;
   return true;
 }

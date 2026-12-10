@@ -9,6 +9,7 @@ import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { HealthBars } from './HealthBars.js';
+import { KindMeshes } from '../enemies/KindMeshes.js';
 import { stepBars } from './barRules.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
@@ -43,6 +44,8 @@ export class ImpSystem extends createSystem({}) {
   private eyes!: InstancedMesh;
   /** Phase 12: a health bar over every hurt imp. */
   private bars!: HealthBars;
+  /** Phase 12: the stalker, bruiser and boss bodies. */
+  private kindMeshes!: KindMeshes;
   private bodyColor = new Color();
   private state!: Entity;
   private obstacles!: Float32Array;
@@ -84,19 +87,21 @@ export class ImpSystem extends createSystem({}) {
     }
     // Make the colour attribute now, so the shader is the same from the first frame.
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
+    this.kindMeshes = new KindMeshes(this.root);
+    this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
   }
 
   /** One imp walks in at a gate (random if not given), somewhere across its
    *  corridor. Phase 11: waves give its health and speed (0 = default). */
-  spawnAtGate(gateIndex = -1, health: number = IMPS.health, speed = 0): number {
+  spawnAtGate(gateIndex = -1, health: number = IMPS.health, speed = 0, kind = 0): number {
     const gate = GATES[gateIndex >= 0 ? gateIndex % GATES.length : (Math.random() * GATES.length) | 0];
     const [cx, cz] = compassToXZ(gate.angle, IMPS.spawnRadius);
     const side = (Math.random() * 2 - 1) * (GATE_HALF_WIDTH - 0.6);
     const x = cx + Math.cos(gate.angle) * side;
     const z = cz + Math.sin(gate.angle) * side;
-    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), health, speed);
+    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), health, speed, kind);
     if (slot >= 0) this.state.setValue(ImpState, 'spawned', (this.state.getValue(ImpState, 'spawned') ?? 0) + 1);
     return slot;
   }
@@ -178,13 +183,15 @@ export class ImpSystem extends createSystem({}) {
   private draw(): void {
     const p = this.pool;
     let n = 0;
+    this.kindMeshes.begin();
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
       const y = groundHeightAt(x, z);
+      const kind = p.kind[i];
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
-      _c.copy(this.bodyColor);
+      _c.copy(kind ? this.kindMeshes.base(kind) : this.bodyColor);
       if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
       else if (p.slow[i] > 0) _c.lerp(SLOW, 0.6);
       if (p.flash[i] > 0) _c.lerp(FLASH, p.flash[i] / FLASH_TIME);
@@ -203,6 +210,7 @@ export class ImpSystem extends createSystem({}) {
       _m.rotation.set(0, h, 0);
       _m.scale.setScalar(Math.max(0.001, size));
       _m.updateMatrix();
+      if (kind) { this.kindMeshes.add(kind, _m.matrix, _c); continue; }
       this.bodies.setMatrixAt(n, _m.matrix);
       this.bodies.setColorAt(n, _c);
 
@@ -220,8 +228,9 @@ export class ImpSystem extends createSystem({}) {
     }
     this.bodies.count = n;
     this.eyes.count = n * 2;
+    this.kindMeshes.end();
     this.camera.getWorldPosition(_head);
-    this.bars.update(p, _head, groundHeightAt, IMPS.height);
+    this.bars.update(p, _head, groundHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;

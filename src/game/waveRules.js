@@ -14,7 +14,7 @@ export const impSpeed = (w, c) => Math.min(c.speedMax, c.speedStart + c.speedGro
  * The wave loop: a break, then a wave's imps walk in (a burst, then one at a
  * time), and when all are spawned and none are left alive, a break with some
  * health back, then the next wave. The spawn queue is a list of enemy kinds
- * (only 'imp' this phase) so new kinds slot in later.
+ * ('imp', 'stalker', 'bruiser', 'boss'; the spawner scales health per kind).
  */
 export class Waves {
   /** @param {typeof import('./gameSettings.js').GAME} c */
@@ -57,6 +57,7 @@ export class Waves {
       this.wave++;
       this.queue.length = 0;
       for (let i = 0; i < waveSize(this.wave, c); i++) this.queue.push('imp');
+      if (this.wave === 1 && c.firstWaveExtras) this.queue.unshift(...c.firstWaveExtras);
       // The burst walks in now.
       for (let k = 0; k < c.waveBurst && this.queue.length > 0; k++) {
         if (!spawn(this.queue[0], impHealth(this.wave, c), impSpeed(this.wave, c))) break;
