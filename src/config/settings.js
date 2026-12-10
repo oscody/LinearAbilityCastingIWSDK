@@ -243,6 +243,10 @@ export const settings = {
     speed: 26.0, // how fast the fracture front travels, metres/second
     lifetime: 3.6, // seconds the field stands before it withdraws
     cooldown: 5, // seconds after the ice has fully disappeared (crystals and frost) before it can be armed again; owner 2026-12-03
+    /* --- Phase 10: what it does to imps (levels 5-10; shards and spray carry their own) --- */
+    damage: 100, // health off each imp the band crosses (imps have 100)
+    slowTime: 2.4, // seconds slowed (source's ice)
+    knock: 0.4, // metres pushed along the cast
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- the footprint the spikes fill --- */
@@ -411,6 +415,17 @@ export const settings = {
     fadeTime: 0.5, // seconds it takes to blow out
     cooldown: 0.5,
     castAnim: 'cast2', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps --- */
+    damage: 80, // health off each imp along the bolt (source 68)
+    hitWidth: 0.9, // half-width of the strip along the bolt that hurts, metres
+    hitRadius: 1.0, // circle that hurts where it lands (and where each extra bolt lands, ×its pop)
+    arcDps: 80, // the held arc (level 4): damage a second where it touches the floor
+    chainRange: 5.2, // a chain hop jumps to an imp this close, if there is one (source)
+    shockDamage: 15, // the thunderclap ring (levels 8+)
+    shockKnock: 1.2, // metres it pushes imps out
+    // PORT NOTE (Phase 6, v2 ladder): bolts called down from the sky along the
+    // line after it lands, nearest first; the last one hits the end point.
+    skyStrikes: 5,
 
     /* --- where the bolt leaves the caster --- */
     // The beam starts at the hand, not at the feet, so these are measured from
@@ -593,6 +608,12 @@ export const settings = {
     fadeTime: 1.6, // seconds everything takes to clear
     cooldown: 0.9,
     castAnim: 'cast1', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps --- */
+    damage: 100, // full damage inside the blast
+    blastRadius: 3.0, // metres; damage falls to half at the edge
+    knock: 1.6, // metres imps are thrown out from the centre
+    burnDps: 30, // the crater burns imps standing in it while it glows
+    burnRadius: 1.4, // metres
 
     /* --- the flight path --- */
     // The rock is thrown from a hand, so these are measured from the caster's
@@ -699,7 +720,8 @@ export const settings = {
     trailDensity: 2.09,
     trailSoot: 1.42, // absorption — how much the cool gas occludes
     trailCoreClarity: 0.54, // extinction left in the hottest gas (low = white blob)
-    trailSteps: 35, // raymarch samples per pixel (quality ↔ cost)
+    trailSteps: 16, // raymarch samples per pixel (quality ↔ cost). PORT NOTE (Phase 9): source 35 (Quest cost)
+    trailClear: 3.0, // PORT NOTE (Phase 9): no fire trail within this many metres of the hand (Quest cost: the hull filled the view)
     trailGlow: 3.06,
     trailOpacity: 0.96,
     trailTailFade: 0.71, // fraction of the trail that has already burnt out
@@ -766,11 +788,12 @@ export const settings = {
     colorSparkB: '#ffd27a',
     colorSparkC: '#ff6a12',
     colorSparkD: '#3d1103',
-    smokeRate: 70, // the trail and the column off the crater
+    smokeRate: 35, // the trail and the column off the crater. PORT NOTE (Phase 9): source 70 at opacity 0.12; half the puffs, about twice as opaque (Quest cost)
+    smokeClear: 3.0, // PORT NOTE (Phase 9): no trail smoke this close to the hand, metres (Quest cost)
     smokeSize: 1.1,
     smokeSpeed: 1.2,
     smokeLifetime: 3.0,
-    smokeOpacity: 0.12,
+    smokeOpacity: 0.22,
     smokeRise: 0.9,
     colorSmokeA: '#6b503f',
     colorSmokeB: '#3b2c25',
@@ -832,7 +855,7 @@ export const settings = {
     burstEmbers: 260, // extra embers thrown at the impact
     burstSparks: 180,
     burstDebris: 90,
-    burstSmoke: 70,
+    burstSmoke: 35, // PORT NOTE (Phase 9): source 70 (see smokeRate)
     impactShake: 1.0,
     shakeDuration: 1.1,
     impactFlash: 0.3,
@@ -883,6 +906,10 @@ export const settings = {
     fadeTime: 0.4, // seconds it takes to collapse
     cooldown: 1.6,
     castAnim: 'cast1', // which clip in `CAST_ANIMATIONS` the body throws
+    /* --- Phase 10: what it does to imps (it pierces: everything on its line) --- */
+    damage: 60, // as the leading edge passes each imp
+    dps: 60, // then a second, while it burns (and while a lance is held)
+    hitWidth: 0.85, // half-width of the strip that hurts, metres
 
     /* --- where it leaves the caster --- */
     // Both hands, so this one sits on the centre line rather than off a
@@ -1065,11 +1092,12 @@ export const settings = {
     intakeRate: 260, // motes pulled into the orb while it charges
     intakeRadius: 2.6, // how far out they are drawn from, metres
     intakeSpeed: 7.5, // how fast they fall in
-    smokeRate: 90, // steam scoured off the floor under the beam
+    smokeRate: 45, // steam scoured off the floor under the beam. PORT NOTE (Phase 9): source 90 at opacity 0.07; half the puffs, twice as opaque (Quest cost)
+    smokeClear: 3.0, // PORT NOTE (Phase 9): no steam this close to the caster, metres (Quest cost)
     smokeSize: 1.1,
     smokeSpeed: 1.4,
     smokeLifetime: 2.4,
-    smokeOpacity: 0.07,
+    smokeOpacity: 0.13,
     smokeRise: 0.7,
     colorSmokeA: '#41566d',
     colorSmokeB: '#35485e',
@@ -1160,6 +1188,9 @@ export const settings = {
     lifetime: 2.6, // seconds the snare stands
     fadeTime: 0.75, // seconds it takes to collapse
     cooldown: 1.4,
+    /* --- Phase 10: what it does to imps --- */
+    dps: 30, // health a second off every imp inside while it stands
+    root: true, // imps inside can't walk while it stands (and 0.5 s after)
     castAnim: 'cast2', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- the leash that plants it --- */
@@ -1423,7 +1454,7 @@ export const settings = {
   glacier: {
     /* --- the cast --- */
     range: 18.0, // maximum cast distance, metres
-    minRange: 0.0, // a wall of ice around your own feet is a legitimate play
+    minRange: 10.0, // PORT NOTE (Phase 9 L-G): source 0. Planted nearer, the crown fills the view: 21 ms a frame at 7 m on the Quest, 13.7 at 10 m // a wall of ice around your own feet is a legitimate play
     zoneRadius: 4.6, // the footprint — what the circle indicator measures out
     speed: 44.0, // how fast the front races to the point, metres/second
     snapTime: 0.22, // seconds the sheet takes to freeze out to the boundary
@@ -1432,6 +1463,11 @@ export const settings = {
     shatterStagger: 0.45, // seconds of random delay between neighbours
     sinkTime: 1.15, // seconds one shard takes to crumble and withdraw
     cooldown: 1.6,
+    /* --- Phase 10: what it does to imps --- */
+    damage: 90, // to each imp in the ring band as the blades come up through it
+    ringWidth: 1.4, // metres inside the rim that the blades fill
+    knock: 1.4, // metres the blades throw imps outward
+    slowTime: 3.0, // seconds slowed
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- where the front leaves the caster --- */
@@ -1609,14 +1645,17 @@ export const settings = {
     colorVeilCrest: '#ffffff',
 
     /* --- what the ground does --- */
-    trailFrostRate: 2.2, // rime patches laid per metre of front travel
+    trailFrostRate: 0.9, // PORT NOTE (Phase 9): source 2.2 (each patch bakes a frost texture; Quest cost)
+    frostCollarChance: 0.15, // PORT NOTE (Phase 9): share of ring blades with a rime collar, source 0.5 (Quest cost)
+    // rime patches laid per metre of front travel
     trailFrostRadius: 1.0, // radius of one, metres
     frostSpread: 1.5, // the rime sheet under the crown, × zoneRadius
     frostLife: 7.5, // seconds a rime patch lingers
     frostIntensity: 0.85,
     frostCrystals: 1.5, // grain of the packed snow
     frostCollar: 2.6, // rime around the foot of a blade, × its own radius
-    rimeRate: 3.0, // rime patches creeping around the boundary, per second
+    rimeRate: 1.2, // PORT NOTE (Phase 9): source 3.0 (Quest cost)
+    // rime patches creeping around the boundary, per second
     rimeRadius: 1.0, // radius of one, metres
     colorFrost: '#f0f9ff', // the lit face of the snow
     colorFrostEdge: '#79b6dd', // what it goes in its own shadow
@@ -1634,11 +1673,12 @@ export const settings = {
      * upward, and a slow fall inside the ring is what says the air over it is
      * freezing rather than burning.
      */
-    mistRate: 240, // cold air pouring off the rim, particles/second
-    mistSize: 1.1,
+    mistRate: 70, // cold air pouring off the rim, particles/second. PORT NOTE (Phase 9): source 240 at opacity 0.055; fewer, smaller, more opaque puffs (Quest cost)
+    mistClear: 3.0, // PORT NOTE (Phase 9): no fog along the front this close to the caster, metres (Quest cost)
+    mistSize: 0.6, // PORT NOTE (Phase 9): source 1.1 (each puff grew ~4 m; Quest cost)
     mistSpeed: 1.6,
     mistLifetime: 3.0,
-    mistOpacity: 0.055,
+    mistOpacity: 0.24, // PORT NOTE (Phase 9): source 0.055, raised with fewer, smaller puffs
     mistRise: -0.12, // negative: cold air is heavy, it falls and spreads
     mistTurbulence: 0.4,
     colorMistA: '#f2feff',
@@ -1694,7 +1734,7 @@ export const settings = {
     burstSize: 4.0, // the vapour shell thrown off at the bloom, metres
     burstIntensity: 1.1,
     burstShards: 120, // extra chips at the bloom
-    burstMist: 70,
+    burstMist: 35, // PORT NOTE (Phase 9): source 70 (see mistRate)
     burstGlitter: 140,
     vapourRate: 1.6, // vapour shells shed off the wall while it stands, /s
     vapourSize: 1.4, // radius of one, metres
@@ -1759,6 +1799,9 @@ export const settings = {
     shadowBias: -0.0008,
     shadowRadius: 2.2,
     floorColor: '#191f27',
+    // Phase 8: multiplies the painted flagstones (arena/textures.ts). White =
+    // the colours as painted; darken here to grade the whole floor.
+    paintedFloorTint: '#ffffff',
     floorTint: '#232b35',
     floorRoughness: 0.88,
     floorSheen: 0.34,

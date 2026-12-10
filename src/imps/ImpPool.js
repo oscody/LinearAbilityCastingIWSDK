@@ -1,0 +1,82 @@
+/**
+ * Phase 10: every imp is a row in these fixed arrays, not an entity or an
+ * Object3D (VR_BEST_PRACTICES rule 3: object count costs CPU time). Made once
+ * at start-up; spawning and killing allocate nothing. No three.js, no DOM, so
+ * it runs in node tests.
+ */
+export class ImpPool {
+  /** @param {number} max slots */
+  constructor(max) {
+    this.max = max;
+    this.x = new Float32Array(max);
+    this.z = new Float32Array(max);
+    /** Facing, radians: forward is (sin h, cos h) on x/z, as `rotation.y`. */
+    this.heading = new Float32Array(max);
+    this.hp = new Float32Array(max);
+    /** Seconds left slowed, rooted, and of the hit flash. */
+    this.slow = new Float32Array(max);
+    this.root = new Float32Array(max);
+    this.flash = new Float32Array(max);
+    /** Seconds left of the death pop (> 0: dying, no longer walks or takes hits). */
+    this.dying = new Float32Array(max);
+    /** Seconds since it appeared. */
+    this.age = new Float32Array(max);
+    /** Phase 11: seconds until it can hit the player again. */
+    this.attackCd = new Float32Array(max);
+    /** Phase 11: walking speed, m/s (0 = the default `IMPS.speed`); waves raise it. */
+    this.speed = new Float32Array(max);
+    this.alive = new Uint8Array(max);
+    /** How many are alive. */
+    this.count = 0;
+    /** Imps killed since made (each counted once, when its health ran out). */
+    this.kills = 0;
+    /** Phase 11 G5: spell hits that landed (each imp once per hit), for the hit sound. */
+    this.hits = 0;
+    /** Phase 11 G6: snare combos landed, and per imp the seconds left of its combo burst. */
+    this.combos = 0;
+    this.combo = new Float32Array(max);
+    this._next = 0;
+  }
+
+  /**
+   * Bring an imp to life in a free slot. `speed` 0 = the default walking speed.
+   * @returns {number} its slot, or -1 when every slot is in use
+   */
+  spawn(x, z, heading, hp, speed = 0) {
+    for (let k = 0; k < this.max; k++) {
+      const i = (this._next + k) % this.max;
+      if (this.alive[i]) continue;
+      this.alive[i] = 1;
+      this.x[i] = x;
+      this.z[i] = z;
+      this.heading[i] = heading;
+      this.hp[i] = hp;
+      this.slow[i] = 0;
+      this.root[i] = 0;
+      this.flash[i] = 0;
+      this.combo[i] = 0;
+      this.dying[i] = 0;
+      this.age[i] = 0;
+      this.attackCd[i] = 0;
+      this.speed[i] = speed;
+      this.count++;
+      this._next = (i + 1) % this.max;
+      return i;
+    }
+    return -1;
+  }
+
+  /** @returns {boolean} whether it was alive */
+  kill(i) {
+    if (!this.alive[i]) return false;
+    this.alive[i] = 0;
+    this.count--;
+    return true;
+  }
+
+  clear() {
+    this.alive.fill(0);
+    this.count = 0;
+    this._next = 0;
+  }
+}

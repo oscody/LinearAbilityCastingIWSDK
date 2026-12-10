@@ -1,0 +1,47 @@
+/**
+ * Phase 11: the game's numbers in one place (devlog/Phase_11_Game/Plan.md).
+ * Source: PillowFort's Arcane Tempest Arena v2 (`config.ts`, `game.ts`).
+ */
+export const GAME = Object.freeze({
+  /** Your health. Donor `PLAYER_MAX_HP`. */
+  maxHealth: 100,
+  /** One imp hit. Donor imp `damage` 9. */
+  impDamage: 9,
+  /** An imp hits at most this often (seconds). Donor `attackCd` 0.85. */
+  impAttackEvery: 0.85,
+  /** An imp hits you when its centre is this close to your head (metres). */
+  impReach: 1.0,
+  /** After a hit nothing can hurt you for this long (seconds), so a crowd
+   *  can't take all your health in one frame. Donor `playerInvuln` 0.45. */
+  safeWindow: 0.45,
+  /** Red glow at the edges of your view when hit: seconds, and strength. */
+  hurtFlashTime: 0.35,
+  hurtFlashStrength: 0.85,
+  /** Game over: how long before a trigger pull restarts. The trigger must
+   *  also be let go first, so a pull held as you died never restarts. */
+  restartDelay: 1.5,
+
+  // G3 waves. Donor `startWave` and its spawn loop (game.ts:562, 2053).
+  /** Imps in wave w: base + perWave × w (wave 1 = 10, wave 5 = 26). */
+  waveBase: 6,
+  wavePerWave: 4,
+  /** This many walk in at once when a wave starts; the rest one at a time. */
+  waveBurst: 4,
+  /** Seconds between the rest: max(min, start − drop × w). */
+  spawnGapStart: 1.05,
+  spawnGapDrop: 0.07,
+  spawnGapMin: 0.32,
+  /** Imp health: 100 × (1 + healthGrowth × (w − 1)). Donor 52 + 6w, scaled to our 100. */
+  healthGrowth: 0.115,
+  /** Imp speed: start + growth × (w − 1), never above max (you slide at 5 m/s). */
+  speedStart: 2.2,
+  speedGrowth: 0.15,
+  speedMax: 3.5,
+  /** Between waves: this long a break, and this much health back. */
+  breakTime: 4,
+  breakHeal: 15,
+  /** Before wave 1 (after entering VR or a restart). */
+  firstBreak: 3,
+  /** Points per kill. */
+  pointsPerKill: 10,
+});

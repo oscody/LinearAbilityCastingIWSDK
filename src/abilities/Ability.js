@@ -1,5 +1,6 @@
 import { Group, Vector3, Color } from '@iwsdk/core';
 import { settings } from '../config/settings.js';
+import { FrontHits } from '../imps/impField.js';
 import { levelOverrides, maxLevel } from '../config/levels.js';
 import { saturate, Easing } from '../utils/math.js';
 import { getColor } from '../utils/color.js';
@@ -55,6 +56,8 @@ export class Ability {
 
     /** Where the cast came from, on the floor. */
     this.origin = new Vector3();
+    /** Ground height under the caster's feet (the platform top, or 0). */
+    this.casterY = 0;
     /** Unit heading, flat. */
     this.direction = new Vector3(0, 0, 1);
     /** Unit lateral, `direction × up`. */
@@ -80,6 +83,8 @@ export class Ability {
 
     this.createShaders();
     this.createParticles();
+    /** Phase 10: imps already hit by this cast (see `FrontHits`). */
+    this.impHits = new FrontHits();
   }
 
   /**
@@ -98,6 +103,9 @@ export class Ability {
     const over = levelOverrides(this.element, this.level ?? maxLevel(this.element));
     if (!over) { this._config = base; return; }
     const merged = (this._merged ??= {});
+    // A level-only key (thunder's `fork`, `chain`) that the previous level set
+    // and this one doesn't would otherwise stay in the reused object.
+    for (const key in merged) if (!(key in base) && !(key in over)) delete merged[key];
     for (const key in base) merged[key] = base[key];
     for (const key in over) merged[key] = over[key];
     this._config = merged;
@@ -170,12 +178,15 @@ export class Ability {
   /**
    * Begin a cast.
    *
-   * @param {THREE.Vector3} origin     on the floor
+   * @param {THREE.Vector3} origin     the caster's feet; `y` is the ground they stand on
    * @param {THREE.Vector3} direction  unit, flat
    * @param {number} distance          metres
    */
   spawn(origin, direction, distance) {
     this.refreshConfig();
+    // The cast line itself stays on the floor plane (y = 0), where it lands;
+    // only effects at the caster's end lift by `casterY` / `floorY()`.
+    this.casterY = origin.y || 0;
     this.origin.set(origin.x, 0, origin.z);
     this.direction.copy(direction).setY(0).normalize();
     this.side.crossVectors(this.direction, _up).normalize();
@@ -184,6 +195,7 @@ export class Ability {
     this.front = 0;
     this.u = 0;
     this.age = 0;
+    this.impHits.reset(); // Phase 10: each imp is hit at most once a cast
     this.impactTime = 0;
     this.fadeTime = 0;
     this.lightBoost = 0;
@@ -194,6 +206,16 @@ export class Ability {
 
     this.group.visible = true;
     this.onSpawn();
+  }
+
+  /**
+   * Ground height at (x, z) for effects that sit "on the floor": the raised
+   * platform near the caster, 0 out on the arena. Falls back to 0 when the
+   * context has no ground lookup.
+   */
+  floorY(x, z) {
+    const ground = this.ctx.groundHeightAt;
+    return ground ? ground(x, z) : 0;
   }
 
   /** A point on the cast line. `s` is 0..1 along it. */

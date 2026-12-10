@@ -12,6 +12,8 @@ import { BurstMode } from '../effects/BurstSphere.js';
 import { LAYER } from '../core/Layers.js';
 import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
+import { hitCircle, hitCone, hurtImp, impField, impOnSegment } from '../imps/impField.js';
+import { IMPS } from '../imps/impSettings.js';
 
 /**
  * The ice spell's Shard form (levels 0-3) and Frost form (level 4, the
@@ -33,10 +35,14 @@ import { getColor } from '../utils/color.js';
  */
 export type ShardOptions = {
   count: number; speed: number; shatter: boolean; frostTrail: boolean; size: number;
+  /** Phase 10: damage to the imp it strikes and to imps within `splash` metres; seconds slowed. */
+  damage?: number; splash?: number; slow?: number;
 };
 /** Level 4, the Frost form: a cone of frost sprayed from the hand. */
 export type SprayOptions = {
   duration: number; rate: number; speed: number; cone: number; frostLife: number;
+  /** Phase 10: damage a second to imps in the cone, and seconds slowed. */
+  dps?: number; slow?: number;
 };
 
 const SPRAY_MAX = 160; // particles alive at once
@@ -83,6 +89,7 @@ type Shard = {
   mesh: Object3D; trail: Mesh; alive: boolean;
   pos: Vector3; dir: Vector3; speed: number; range: number; travelled: number;
   shatter: boolean; frostTrail: boolean; nextFrost: number; size: number;
+  damage: number; splash: number; slow: number;
 };
 type Spike = { mesh: Object3D; alive: boolean; age: number; height: number };
 
@@ -100,6 +107,8 @@ const _up = new Vector3(0, 1, 0);
 const _fwd = new Vector3(0, 0, -1);
 const _side = new Vector3();
 const _p = new Vector3();
+const _from = new Vector3(); // Phase 10: where a shard was at the start of this frame
+const _t = new Float32Array(1);
 
 export class ShardSystem extends createSystem({}) {
   private shards: Shard[] = [];
@@ -132,6 +141,9 @@ export class ShardSystem extends createSystem({}) {
   private sprayRange = 0;
   private sprayFront = 0;
   private sprayNextFrost = 0;
+  /** Phase 10: imps hit by one shard's splash; and the spray's hit clock. */
+  private splashMask = new Uint8Array(IMPS.max);
+  private sprayTick = 0;
 
   init(): void {
     this.cast = this.world.getSystem(CastSystem);
@@ -193,7 +205,7 @@ export class ShardSystem extends createSystem({}) {
       this.root.add(trail);
       this.shards.push({
         mesh, trail, alive: false, pos: new Vector3(), dir: new Vector3(), speed: 0, range: 0,
-        travelled: 0, shatter: false, frostTrail: false, nextFrost: 0, size: 1,
+        travelled: 0, shatter: false, frostTrail: false, nextFrost: 0, size: 1, damage: 0, splash: 0, slow: 0,
       });
     }
     for (let i = 0; i < MAX_SPIKES; i++) {
@@ -264,6 +276,9 @@ export class ShardSystem extends createSystem({}) {
       shard.frostTrail = o.frostTrail;
       shard.nextFrost = 1.0; // start the trail a little away from the feet
       shard.size = o.size;
+      shard.damage = o.damage ?? 0;
+      shard.splash = o.splash ?? 0;
+      shard.slow = o.slow ?? 0;
       shard.alive = true;
       shard.mesh.visible = true;
       shard.trail.visible = true;
@@ -298,6 +313,7 @@ export class ShardSystem extends createSystem({}) {
     this.sprayEmit = o.duration;
     this.sprayCarry = 0;
     this.sprayFront = 0;
+    this.sprayTick = 0;
     this.sprayNextFrost = 0.8;
     this.sprayPoints.visible = true;
     return { visibleDuration: o.duration + Math.max(SPRAY_LIFE, o.frostLife) };
@@ -309,12 +325,24 @@ export class ShardSystem extends createSystem({}) {
     for (const shard of this.shards) {
       if (!shard.alive) continue;
       const step = shard.speed * dt;
+      _from.copy(shard.pos);
       shard.pos.addScaledVector(shard.dir, step);
       shard.travelled += step;
       if (shard.frostTrail) this.layTrail(shard);
-      if (shard.pos.y <= 0 && shard.dir.y < 0) {
+      // Phase 10: it bursts on the first imp it touches.
+      const pool = impField.pool;
+      const struck = pool && shard.damage > 0
+        ? impOnSegment(pool, _from.x, _from.y, _from.z, shard.pos.x, shard.pos.y, shard.pos.z, SHARD_RADIUS * shard.size, _t)
+        : -1;
+      if (struck >= 0) {
+        // Back up to where it touched.
+        shard.pos.lerpVectors(_from, shard.pos, _t[0]);
+        this.hurtImps(shard, struck);
+        this.impact(shard, false);
+      } else if (shard.pos.y <= 0 && shard.dir.y < 0) {
         // Back up onto the floor so the impact sits exactly where it crossed.
         shard.pos.addScaledVector(shard.dir, -shard.pos.y / shard.dir.y);
+        this.hurtImps(shard, -1);
         this.impact(shard, true);
       } else if (shard.travelled >= shard.range) {
         this.impact(shard, false);
@@ -385,6 +413,13 @@ export class ShardSystem extends createSystem({}) {
       }
       // The icy floor spreads out with the spray's front.
       this.sprayFront = Math.min(this.sprayRange, this.sprayFront + o.speed * 0.75 * dt);
+      // Phase 10: imps in the cone, out to the front, take a hit every 0.1 s.
+      this.sprayTick -= dt;
+      if (impField.pool && (o.dps ?? 0) > 0 && this.sprayTick <= 0) {
+        this.sprayTick = 0.1;
+        hitCone(impField.pool, this.sprayOrigin.x, this.sprayOrigin.z, this.sprayFlat.x, this.sprayFlat.z,
+          this.sprayFront, Math.atan(o.cone) + 0.05, { damage: (o.dps ?? 0) * 0.1, slow: o.slow ?? 0 });
+      }
       this.layFrostTo(this.sprayFront, o.frostLife);
     }
     let alive = 0;
@@ -450,6 +485,19 @@ export class ShardSystem extends createSystem({}) {
         radius: 0.45 + Math.random() * 0.2, life: TRAIL_FROST_LIFE, width: settings.ice.frostCrystals,
         intensity: 0.7, colorA: getColor(settings.ice.colorFrost), colorB: getColor(settings.ice.colorFrostEdge),
       });
+    }
+  }
+
+  /** Phase 10: the struck imp (if any) and every imp in the splash. */
+  private hurtImps(shard: Shard, struck: number): void {
+    const pool = impField.pool;
+    if (!pool || shard.damage <= 0) return;
+    const effect = { damage: shard.damage, slow: shard.slow };
+    if (struck >= 0) hurtImp(pool, struck, effect, shard.dir.x, shard.dir.z);
+    if (shard.splash > 0) {
+      this.splashMask.fill(0);
+      if (struck >= 0) this.splashMask[struck] = 1;
+      hitCircle(pool, shard.pos.x, shard.pos.z, shard.splash, effect, this.splashMask);
     }
   }
 

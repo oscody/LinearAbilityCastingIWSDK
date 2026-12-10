@@ -1,17 +1,30 @@
 import { IceAbility } from './IceAbility.js';
+import { ThunderAbility } from './ThunderAbility.js';
+import { BeamAbility } from './BeamAbility.js';
+import { MeteorAbility } from './MeteorAbility.js';
+import { SnareAbility } from './SnareAbility.js';
+import { GlacierAbility } from './GlacierAbility.js';
 import { ELEMENTS } from '../config/settings.js';
 import { ObjectPool } from '../utils/ObjectPool.js';
 
 /**
  * Registry: adding an ability means adding one line here.
  *
- * PORT NOTE (Phase 3): only `ice` is ported so far. The other five entries from
- * the source return in Phase 5; `ELEMENTS` still lists all six, and `cast()`
- * already no-ops on an unregistered id, so nothing else has to know.
+ * PORT NOTE: spells arrive one at a time (Phase 6: ice, then thunder, ...).
+ * `ELEMENTS` still lists all six, and `cast()` no-ops on an unregistered id,
+ * so nothing else has to know. The B button cycles through `PORTED_ELEMENTS`.
  */
 const ABILITY_TYPES = {
-  ice: IceAbility
+  ice: IceAbility,
+  thunder: ThunderAbility,
+  beam: BeamAbility,
+  meteor: MeteorAbility,
+  snare: SnareAbility,
+  glacier: GlacierAbility
 };
+
+/** The spells that exist so far, in `ELEMENTS` order (the source's slot order). */
+export const PORTED_ELEMENTS = ELEMENTS.filter((element) => element in ABILITY_TYPES);
 
 /**
  * PORT NOTE: the source ships 4. Quest renders two views on an 11-14 ms budget
@@ -56,6 +69,22 @@ export class AbilityManager {
     }
   }
 
+  /**
+   * PORT NOTE: build one instance of a spell now and hand it back to the pool,
+   * so its meshes and materials exist before the first cast (which would
+   * otherwise build them, and compile their shaders, mid-game). Returns the
+   * instance's group, shown, for the caller to compile; hide it afterwards.
+   */
+  warm(element) {
+    const pool = this.pools.get(element);
+    if (!pool) return null;
+    const ability = pool.acquire();
+    pool.release(ability);
+    ability.prepareWarm?.(); // draw nothing visible while it compiles
+    ability.group.visible = true;
+    return ability.group;
+  }
+
   select(element) {
     if (!ABILITY_TYPES[element]) return;
     this.selected = element;
@@ -72,9 +101,11 @@ export class AbilityManager {
    * @param {number} distance          metres
    * @param {string} [element]
    * @param {number} [level]           spell level; omitted = the top level
+   * @param {{hand: THREE.Vector3, target: THREE.Vector3}|null} [pose]  fire from a
+   *   real hand to a 3D point (thunder's Spark and Arc); copied, not kept
    * @returns {import('./Ability.js').Ability|null}
    */
-  cast(origin, direction, distance, element = this.selected, level) {
+  cast(origin, direction, distance, element = this.selected, level, pose = null) {
     if (!ABILITY_TYPES[element]) return null;
 
     // Retire the oldest cast rather than letting the scene grow without bound.
@@ -86,6 +117,7 @@ export class AbilityManager {
 
     const ability = this.pools.get(element).acquire();
     ability.level = level; // undefined = the top level (the plain settings block)
+    ability.setPose?.(pose);
     ability.spawn(origin, direction, distance);
     this.active.push(ability);
     return ability;

@@ -36,12 +36,23 @@ import {
 } from '@iwsdk/core';
 import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
+import { ZoneIndicator } from '../effects/ZoneIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
-import { settings } from '../config/settings.js';
+import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
+import { CastShape, castShapeOf, settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { aimTarget, resolveAim } from './aimMath.js';
 import { AimState } from './AimState.js';
+import { groundHeightAt } from '../arena/layout.js';
 
+
+/** A held thunder Arc, as AimSystem drives it (see ThunderAbility). */
+interface HeldBolt {
+  castSerial: number;
+  holding: boolean;
+  steer(pose: { hand: Vector3; target: Vector3 }, origin: Vector3, direction: Vector3, distance: number): void;
+  letGo(): void;
+}
 
 /** Trigger travel (0..1) that starts aiming, and that counts as letting go. */
 const PRESS_ABOVE = 0.5;
@@ -52,8 +63,17 @@ const PAD_SETTLE_S = 0.25;
 const READY_BUZZ_MIN_S = 1;
 const FORWARD = new Vector3(0, 0, -1);
 
+/**
+ * Held forms start on the press, follow the hand while the trigger is down and
+ * stop on release: thunder's live wire (`arc`, level 4) and the beam's lance
+ * (`lance`, level 4, Phase 9).
+ */
+function isHeldForm(form: unknown): boolean {
+  return form === 'arc' || form === 'lance';
+}
+
 export class AimSystem extends createSystem({}) {
-  /** The ability being aimed. Only ice exists until Phase 5. */
+  /** The spell being aimed. Right B cycles through the ported spells (Phase 6). */
   public element = 'ice';
   /** Level of each spell (Phase 5). Starts at the top level: today's full spell. */
   public levels = new Map<string, number>();
@@ -81,7 +101,12 @@ export class AimSystem extends createSystem({}) {
    * set, the aim is held at this floor point and the trigger counts as held.
    * Set it from a CDP script via the system instance; null in normal play.
    */
-  public debugHold: { x: number; z: number; y?: number } | null = null;
+  public debugHold: { x: number; z: number; y?: number; fwd?: number } | null = null;
+  /** Test only: ignore the real controllers (a resting controller can hold its trigger down). */
+  public debugIgnorePad = false;
+  /** Phase 11: game over. No aiming or casting; after it, the trigger must
+   *  come off before a new aim can start (the restart pull must not cast). */
+  private disabled = false;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -119,11 +144,23 @@ export class AimSystem extends createSystem({}) {
   private aimLine!: Mesh;
   private aimLineMaterial!: MeshBasicMaterial;
   private indicator!: AimIndicator;
+  /** The circle aim, for spells cast on an area (Snare, Glacier; Phase 9). */
+  private zone!: ZoneIndicator;
   private rayOrigin!: Vector3;
   private rayDir!: Vector3;
   private stateEntity!: Entity;
   private stateHit!: Float32Array;
   private stateOrigin!: Float32Array;
+  private xrWarmFrames = 0;
+  /** Thunder's Spark/Arc: the real hand and where its ray lands (Phase 6 v2). */
+  private handPose!: { hand: Vector3; target: Vector3 };
+  private poseOrigin!: Vector3;
+  private poseDir!: Vector3;
+  private poseDistance = 0;
+  /** Thunder's Arc (level 4): the cast being held, and which cast it was. */
+  private heldCast: HeldBolt | null = null;
+  private heldSerial = 0;
+  private lastHum = 0;
 
   init(): void {
     this.origin = new Vector3();
@@ -131,6 +168,9 @@ export class AimSystem extends createSystem({}) {
     this.direction = new Vector3(0, 0, 1);
     this.rayOrigin = new Vector3();
     this.rayDir = new Vector3();
+    this.handPose = { hand: new Vector3(), target: new Vector3() };
+    this.poseOrigin = new Vector3();
+    this.poseDir = new Vector3();
     this.shownOrigin = new Vector3();
     this.shownDirection = new Vector3(0, 0, 1);
     this.handOrigin = new Vector3();
@@ -152,9 +192,14 @@ export class AimSystem extends createSystem({}) {
     const root = this.world.createTransformEntity();
     root.object3D!.name = 'Aim indicators';
     root.object3D!.add(this.indicator.object3D);
+    this.zone = new ZoneIndicator();
+    this.zone.setGround(groundHeightAt);
+    root.object3D!.add(this.zone.object3D);
     this.indicator.setVisible(true);
-    this.renderer.compile(this.indicator.object3D, this.camera, this.scene);
+    this.zone.setVisible(true);
+    this.renderer.compile(root.object3D!, this.camera, this.scene);
     this.indicator.setVisible(false);
+    this.zone.setVisible(false);
 
     this.castSystem = this.world.getSystem(CastSystem)!;
     this.shardSystem = this.world.getSystem(ShardSystem);
@@ -174,8 +219,16 @@ export class AimSystem extends createSystem({}) {
     this.renderer.compile(this.aimLine, this.camera, this.scene);
     this.aimLine.visible = false;
 
+    // VR draws with different shaders than the page did at start; show the
+    // arrow and line once (at zero size) when a session starts, so the first
+    // aim in VR can't compile them mid-game.
+    const onXRStart = () => { this.xrWarmFrames = 2; };
+    this.renderer.xr.addEventListener('sessionstart', onXRStart);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', onXRStart));
+
     this.cleanupFuncs.push(() => {
       this.indicator.dispose();
+      this.zone.dispose();
       lineGeometry.dispose();
       this.aimLineMaterial.dispose();
     });
@@ -190,6 +243,16 @@ export class AimSystem extends createSystem({}) {
   /** The form of the aimed spell at its level ('shard', 'frost'; undefined = ground eruption). */
   get form(): string | undefined {
     return levelValue(this.element, this.level, 'form');
+  }
+
+  /** Switch to the next ported spell (wraps). Each spell keeps its own level and cooldown. */
+  nextSpell(): void {
+    if (PORTED_ELEMENTS.length < 2) return;
+    const i = PORTED_ELEMENTS.indexOf(this.element);
+    this.element = PORTED_ELEMENTS[(i + 1) % PORTED_ELEMENTS.length];
+    // Two short pulses, unlike a level change's one.
+    this.buzz(0.5, 30);
+    setTimeout(() => this.buzz(0.5, 30), 110);
   }
 
   setLevel(level: number): void {
@@ -211,18 +274,24 @@ export class AimSystem extends createSystem({}) {
       if (left.getButtonDown(InputComponent.Y_Button)) this.setLevel(this.level + 1);
       if (left.getButtonDown(InputComponent.X_Button)) this.setLevel(this.level - 1);
     }
+    // Right B = next spell. Not while aiming, for the same reason.
+    const right = this.input.xr.gamepads.right;
+    if (right && !this.armed && right.getButtonDown(InputComponent.B_Button)) this.nextSpell();
     this.rangeConfig.range = levelValue(this.element, this.level, 'range');
     this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
 
     this.camera.getWorldPosition(this.origin);
-    this.origin.y = 0;
+    // The caster's feet: the ground under the head, so a cast from the raised
+    // platform starts on its top, not inside it. The landing side stays on the
+    // floor plane (y = 0) in `aimTarget`.
+    this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
 
     this.hasHit = false;
     const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     // Trigger with hysteresis: start aiming past halfway, let go below a
     // quarter, so a finger resting near the click point can't flicker
     // "release" and fire. A lost controller cancels instead of firing.
-    const pad = inXR ? this.input.xr.gamepads.right : undefined;
+    const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
     this.now += delta;
     this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
@@ -263,7 +332,7 @@ export class AimSystem extends createSystem({}) {
     }
     // A scripted hold waits out the cooldown too (a cooldown only starts on a
     // release, so it can't begin in the middle of a hold).
-    if (this.debugHold && ready) {
+    if (this.debugHold && ready && !this.disabled) {
       this.armed = true;
       this.heldByScript = true;
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
@@ -272,6 +341,13 @@ export class AimSystem extends createSystem({}) {
       // at `y` above the held point (default chest height; 0 = into the floor).
       this.camera.getWorldPosition(this.handOrigin);
       this.handOrigin.y -= 0.35;
+      // Optional: the hand `fwd` metres out in front (0 = under the eyes, as
+      // every measurement up to Phase 9 B2 used).
+      if (this.debugHold.fwd) {
+        this.camera.getWorldDirection(this.rayDir);
+        this.rayDir.y = 0;
+        this.handOrigin.addScaledVector(this.rayDir.normalize(), this.debugHold.fwd);
+      }
       this.handDir.set(this.debugHold.x, this.debugHold.y ?? 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
     } else if (inXR) {
       const space = this.player.raySpaces.right;
@@ -282,8 +358,11 @@ export class AimSystem extends createSystem({}) {
       this.handOrigin.copy(this.rayOrigin);
       this.handDir.copy(this.rayDir);
     }
-    // Shard and Frost forms come from the hand, aimed where it points.
-    const shardForm = this.form === 'shard' || this.form === 'frost';
+    // Shard and Frost (ice) and Spark and Arc (thunder) come from the hand,
+    // aimed where it points.
+    const form = this.form;
+    const heldForm = isHeldForm(form);
+    const shardForm = form === 'shard' || form === 'frost' || form === 'spark' || heldForm;
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
@@ -301,6 +380,12 @@ export class AimSystem extends createSystem({}) {
       // A shard can go anywhere the hand points: always legal.
       if (shardForm) this.shownLegal = true;
     }
+    // Arc (thunder level 4) is held: it starts on the press, follows the hand
+    // while held, and lets go on release (see release()).
+    if (heldForm && this.armed) {
+      if (!this.wasArmed) this.startArc();
+      else this.steerArc();
+    }
     if (this.wasArmed && !this.armed) this.release();
     this.wasArmed = this.armed;
 
@@ -311,12 +396,30 @@ export class AimSystem extends createSystem({}) {
     const target = this.armed ? 1 : 0;
     this.reveal = MathUtils.clamp(this.reveal + MathUtils.clamp(target - this.reveal, -step, step), 0, 1);
     const visible = this.reveal > 0.001;
-    // Shard form shows a line from the hand instead of the floor arrow.
-    this.indicator.setVisible(visible && !shardForm);
-    if (visible && !shardForm) {
+    // Shard form shows a line from the hand instead of the floor arrow; an
+    // area spell shows the circle (source's AimController: only one at a time).
+    const zoned = castShapeOf(this.element) === CastShape.ZONE;
+    this.indicator.setVisible(visible && !shardForm && !zoned);
+    this.zone.setVisible(visible && !shardForm && zoned);
+    if (visible && !shardForm && !zoned) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
+    } else if (visible && !shardForm && zoned) {
+      const radius = Math.max(0.05, Number(levelValue(this.element, this.level, 'zoneRadius') ?? 1));
+      this.zone.update(this.origin, this.aim.yaw, this.aim.distance, radius, this.rangeConfig.range, this.reveal, this.aim.valid);
     }
     this.aimLine.visible = visible && shardForm;
+    if (this.xrWarmFrames > 0) {
+      this.xrWarmFrames--;
+      if (!visible) {
+        this.indicator.setVisible(true);
+        this.indicator.update(this.origin, 0, 0, 0, true);
+        this.zone.setVisible(true);
+        this.zone.update(this.origin, 0, 0, 1, 1, 0, true);
+        this.aimLine.visible = true;
+        this.aimLineMaterial.opacity = 0;
+        this.aimLine.scale.set(1, 1, 0.001);
+      }
+    }
     if (this.aimLine.visible) {
       this.aimLine.position.copy(this.handOrigin);
       this.aimLine.quaternion.setFromUnitVectors(FORWARD, this.handDir);
@@ -340,29 +443,123 @@ export class AimSystem extends createSystem({}) {
     this.stateOrigin[0] = this.origin.x; this.stateOrigin[1] = this.origin.y; this.stateOrigin[2] = this.origin.z;
   }
 
+  /**
+   * A bolt from the hand (thunder Spark/Arc): ends where the hand's ray meets
+   * the floor within `range`, else `range` along the ray, in the air. Fills
+   * `handPose`, plus the floor line under it (`poseOrigin`, `poseDir`).
+   */
+  private aimHandPose(hand: Vector3, dir: Vector3, range: number): void {
+    const pose = this.handPose;
+    pose.hand.copy(hand);
+    const t = dir.y < -1e-3 ? -hand.y / dir.y : Infinity;
+    pose.target.copy(hand).addScaledVector(dir, Math.min(t, range));
+    if (t <= range) {
+      pose.target.y = 0;
+      // Phase 7: aimed at the raised platform, stop on its top, not inside it.
+      const top = groundHeightAt(pose.target.x, pose.target.z);
+      if (top > 0) {
+        pose.target.copy(hand).addScaledVector(dir, (top - hand.y) / dir.y);
+        pose.target.y = groundHeightAt(pose.target.x, pose.target.z);
+      }
+    }
+    // The caster's feet: the ground under the hand (the platform top, or 0).
+    this.poseOrigin.set(hand.x, groundHeightAt(hand.x, hand.z), hand.z);
+    this.poseDir.set(pose.target.x - hand.x, 0, pose.target.z - hand.z);
+    this.poseDistance = Math.max(0.1, this.poseDir.length());
+    if (this.poseDir.lengthSq() < 1e-6) this.poseDir.set(dir.x, 0, dir.z);
+    if (this.poseDir.lengthSq() < 1e-6) this.poseDir.set(0, 0, -1);
+    this.poseDir.normalize();
+  }
+
+  /**
+   * The floor-arrow cast from the real hand (thunder's Storm, owner 2026-12-06):
+   * the hand as it was when the arrow was last shown, the arrow's end on the floor.
+   * Spells without hand-fired bolts (ice) ignore it.
+   */
+  private floorPose(): { hand: Vector3; target: Vector3 } {
+    const pose = this.handPose;
+    pose.hand.copy(this.shownHandOrigin);
+    pose.target.copy(this.shownOrigin).addScaledVector(this.shownDirection, this.shownDistance);
+    pose.target.y = 0;
+    return pose;
+  }
+
   /** The aimed spell's cooldown at its level (read each time, so edits apply). */
   private cooldownSeconds(): number {
     return Math.max(0, levelValue(this.element, this.level, 'cooldown'));
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
+  /** Phase 11: switch aiming and casting off (game over) or back on. */
+  setDisabled(off: boolean): void {
+    if (off === this.disabled) return;
+    this.disabled = off;
+    if (off && this.armed) this.cancel();
+    this.needRelease = true;
+  }
+
   private cancel(): void {
+    if (this.wasArmed) this.letGoArc();
     this.armed = false;
     this.wasArmed = false;
     this.needRelease = true;
   }
 
+  /** Press with Arc: the live wire starts now, from the hand. */
+  private startArc(): void {
+    this.aimHandPose(this.handOrigin, this.handDir, this.rangeConfig.range);
+    const spawned = this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose) as unknown as HeldBolt | null;
+    this.heldCast = spawned && typeof spawned.steer === 'function' ? spawned : null;
+    this.heldSerial = this.heldCast?.castSerial ?? 0;
+    this.casts++;
+    this.buzz(0.5, 40);
+  }
+
+  /** Held: the wire follows the hand. Stops if the cast ended or was recycled. */
+  private steerArc(): void {
+    const held = this.heldCast;
+    if (!held) return;
+    if (!held.holding || held.castSerial !== this.heldSerial) { this.heldCast = null; return; }
+    this.aimHandPose(this.handOrigin, this.handDir, this.rangeConfig.range);
+    held.steer(this.handPose, this.poseOrigin, this.poseDir, this.poseDistance);
+    // A light hum in the hand while it crackles, ten pulses a second.
+    if (this.now - this.lastHum >= 0.1) { this.lastHum = this.now; this.buzz(0.15, 12); }
+  }
+
+  /** Let go of a held arc (release, or a lost controller); its cooldown starts now. */
+  private letGoArc(): boolean {
+    // Phase 9 bug hunt: what is held decides, not the current level's form. A
+    // level change while holding (left X/Y works mid-hold) used to make the
+    // release fire a second cast on top of the held one.
+    if (!this.heldCast && !isHeldForm(this.form)) return false;
+    const held = this.heldCast;
+    if (held && held.castSerial === this.heldSerial) held.letGo();
+    this.heldCast = null;
+    const cooldown = this.cooldownSeconds();
+    this.readyAt.set(this.element, this.now + cooldown);
+    this.cooldownTotals.set(this.element, cooldown);
+    this.cooldownTotal = cooldown;
+    this.cooldownLeft = cooldown;
+    this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+    return true;
+  }
+
   private release(): void {
+    if (this.letGoArc()) return;
     if (this.shownLegal) {
       this.casts++;
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const spray = levelValue(this.element, this.level, 'spray') as SprayOptions | undefined;
       const range = this.rangeConfig.range;
+      const handBolt = this.form === 'spark' || isHeldForm(this.form);
+      if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
       const spawned = shard && this.shardSystem
         ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
         : spray && this.shardSystem
           ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
-          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level);
+          : handBolt
+            ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
+            : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element, this.floorPose());
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

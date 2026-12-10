@@ -1,0 +1,82 @@
+/**
+ * Phase 11 pass G3: waves (devlog/Phase_11_Game/Plan.md). Pure, no three.js,
+ * node-tested. The owner of a `Waves` (GameSystem) supplies how an imp walks
+ * in (`spawn`), so the rules don't know about gates or meshes.
+ */
+
+/** @param {number} w wave number (1 = first) @param {typeof import('./gameSettings.js').GAME} c */
+export const waveSize = (w, c) => c.waveBase + c.wavePerWave * w;
+export const spawnGap = (w, c) => Math.max(c.spawnGapMin, c.spawnGapStart - c.spawnGapDrop * w);
+export const impHealth = (w, c) => 100 * (1 + c.healthGrowth * (w - 1));
+export const impSpeed = (w, c) => Math.min(c.speedMax, c.speedStart + c.speedGrowth * (w - 1));
+
+/**
+ * The wave loop: a break, then a wave's imps walk in (a burst, then one at a
+ * time), and when all are spawned and none are left alive, a break with some
+ * health back, then the next wave. The spawn queue is a list of enemy kinds
+ * (only 'imp' this phase) so new kinds slot in later.
+ */
+export class Waves {
+  /** @param {typeof import('./gameSettings.js').GAME} c */
+  constructor(c) {
+    this.c = c;
+    /** @type {string[]} */
+    this.queue = [];
+    /** Wave number now (0 = before the first). */
+    this.wave = 0;
+    this.spawnTimer = 0;
+    /** Seconds of break left (> 0: between waves). */
+    this.breakLeft = 0;
+    this.reset();
+  }
+
+  /** Back to before wave 1. */
+  reset() {
+    this.wave = 0;
+    this.queue.length = 0;
+    this.spawnTimer = 0;
+    this.breakLeft = this.c.firstBreak;
+  }
+
+  /** True while between waves (or before the first). */
+  get onBreak() { return this.breakLeft > 0; }
+
+  /**
+   * Advance by `dt`.
+   * @param {number} dt
+   * @param {number} alive imps alive now
+   * @param {(kind: string, health: number, speed: number) => boolean} spawn walks one in; false if it couldn't (pool full)
+   * @returns {'wave' | 'cleared' | null} a wave started, or a wave was just cleared (heal now)
+   */
+  step(dt, alive, spawn) {
+    const c = this.c;
+    if (this.breakLeft > 0) {
+      this.breakLeft -= dt;
+      if (this.breakLeft > 0) return null;
+      this.breakLeft = 0;
+      this.wave++;
+      this.queue.length = 0;
+      for (let i = 0; i < waveSize(this.wave, c); i++) this.queue.push('imp');
+      // The burst walks in now.
+      for (let k = 0; k < c.waveBurst && this.queue.length > 0; k++) {
+        if (!spawn(this.queue[0], impHealth(this.wave, c), impSpeed(this.wave, c))) break;
+        this.queue.shift();
+      }
+      this.spawnTimer = spawnGap(this.wave, c);
+      return 'wave';
+    }
+    if (this.queue.length > 0) {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        if (spawn(this.queue[0], impHealth(this.wave, c), impSpeed(this.wave, c))) this.queue.shift();
+        this.spawnTimer = spawnGap(this.wave, c);
+      }
+      return null;
+    }
+    if (this.wave > 0 && alive === 0) {
+      this.breakLeft = c.breakTime;
+      return 'cleared';
+    }
+    return null;
+  }
+}

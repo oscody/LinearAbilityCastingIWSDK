@@ -4,28 +4,28 @@
   "components": {
     "com.iwsdk.components.DomeGradient": {
       "sky": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.0045,
+        0.0068,
+        0.0108,
         1
       ],
       "equator": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.03,
+        0.019,
+        0.034,
         1
       ],
       "ground": [
-        0.00605,
-        0.00913,
-        0.01444,
+        0.0045,
+        0.0068,
+        0.0108,
         1
       ],
       "intensity": 1
     },
     "com.iwsdk.components.IBLTexture": {
       "src": "stage-hdr",
-      "intensity": 0.32,
+      "intensity": 0.26,
       "rotation": [
         0,
         0,
@@ -33,15 +33,40 @@
       ]
     }
   },
+  "player": {
+    "transform": {
+      "position": [
+        0,
+        0.3,
+        0
+      ]
+    }
+  },
   "resources": {},
   "nodes": [
     {
-      "id": "ground-board",
-      "name": "Ground Board",
+      "id": "arena",
+      "name": "Arena",
       "content": {
         "type": "asset",
-        "asset": "ground-board",
+        "asset": "arena",
         "receiveShadow": true
+      },
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "framingRole": "support"
+    },
+    {
+      "id": "arena-collider",
+      "name": "Arena Collider",
+      "content": {
+        "type": "asset",
+        "asset": "arena-collider"
       },
       "transform": {
         "position": [
@@ -65,10 +90,15 @@
       "transform": {
         "position": [
           0,
-          1.6,
-          -2
+          3.4,
+          -2.2
         ],
-        "scale": 0.4
+        "rotationDeg": [
+          34,
+          0,
+          0
+        ],
+        "scale": 0.5
       },
       "components": {
         "RayInteractable": {},

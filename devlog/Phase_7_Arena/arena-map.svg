@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1000" font-family="Helvetica,Arial" font-size="14">
+<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#d04545"/></marker></defs>
+<rect width="760" height="1000" fill="#0d1018"/>
+<text x="380" y="30" fill="#e8e8f0" font-size="20" text-anchor="middle" font-weight="bold">Phase 7 arena (graybox) - seen from above</text>
+<path d="M420.1,94.8 A288,288 0 0 1 665.2,339.9" stroke="#3a3530" stroke-width="22" fill="none"/>
+<path d="M665.2,420.1 A288,288 0 0 1 420.1,665.2" stroke="#3a3530" stroke-width="22" fill="none"/>
+<path d="M339.9,665.2 A288,288 0 0 1 94.8,420.1" stroke="#3a3530" stroke-width="22" fill="none"/>
+<path d="M94.8,339.9 A288,288 0 0 1 339.9,94.8" stroke="#3a3530" stroke-width="22" fill="none"/>
+<circle cx="380" cy="380" r="216" fill="#24262b" stroke="#33363d" stroke-width="2"/>
+<circle cx="380" cy="380" r="135" fill="none" stroke="#7fd4ff" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.8"/>
+<text x="481" y="479" fill="#7fd4ff" font-size="12">Ice 15 m</text>
+<circle cx="380" cy="380" r="180" fill="none" stroke="#ff8a4c" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.8"/>
+<text x="513" y="511" fill="#ff8a4c" font-size="12">Meteor 20 m</text>
+<circle cx="380" cy="380" r="216" fill="none" stroke="#f5e663" stroke-width="1.5" stroke-dasharray="6 6" opacity="0.8"/>
+<text x="539" y="537" fill="#f5e663" font-size="12">Thunder 24 m</text>
+<rect x="451.1" y="160.3" width="14.4" height="14.4" fill="#77736b" transform="rotate(20 458.3 167.5)"/>
+<rect x="442.2" y="150.9" width="6.6" height="6.6" fill="#45423d" transform="rotate(82 445.5 154.2)"/>
+<rect x="523.8" y="205.9" width="14.4" height="14.4" fill="#77736b" transform="rotate(42 531.0 213.1)"/>
+<rect x="517.8" y="215.7" width="7.5" height="7.5" fill="#45423d" transform="rotate(11 521.5 219.5)"/>
+<rect x="587.8" y="273.6" width="14.4" height="14.4" fill="#77736b" transform="rotate(65 595.0 280.8)"/>
+<rect x="575.9" y="272.8" width="6.5" height="6.5" fill="#45423d" transform="rotate(12 579.1 276.1)"/>
+<rect x="590.4" y="280.0" width="6.6" height="6.6" fill="#45423d" transform="rotate(50 593.7 283.2)"/>
+<rect x="579.0" y="463.8" width="14.4" height="14.4" fill="#77736b" transform="rotate(114 586.2 471.0)"/>
+<rect x="580.0" y="469.0" width="4.7" height="4.7" fill="#45423d" transform="rotate(5 582.3 471.3)"/>
+<rect x="549.4" y="532.2" width="14.4" height="14.4" fill="#77736b" transform="rotate(132 556.6 539.4)"/>
+<rect x="540.8" y="548.4" width="5.8" height="5.8" fill="#45423d" transform="rotate(22 543.7 551.3)"/>
+<rect x="540.1" y="539.3" width="4.8" height="4.8" fill="#45423d" transform="rotate(27 542.5 541.7)"/>
+<rect x="459.4" y="586.6" width="14.4" height="14.4" fill="#77736b" transform="rotate(158 466.6 593.8)"/>
+<rect x="462.0" y="579.4" width="7.2" height="7.2" fill="#45423d" transform="rotate(14 465.6 583.0)"/>
+<rect x="289.3" y="580.7" width="14.4" height="14.4" fill="#77736b" transform="rotate(202 296.5 587.9)"/>
+<rect x="300.3" y="582.8" width="6.3" height="6.3" fill="#45423d" transform="rotate(72 303.4 586.0)"/>
+<rect x="312.2" y="579.5" width="5.5" height="5.5" fill="#45423d" transform="rotate(63 315.0 582.2)"/>
+<rect x="218.9" y="555.9" width="10.8" height="10.8" fill="#55524c" transform="rotate(221 224.3 561.3)"/>
+<rect x="228.2" y="556.5" width="6.9" height="6.9" fill="#45423d" transform="rotate(2 231.7 559.9)"/>
+<rect x="233.2" y="566.8" width="4.9" height="4.9" fill="#45423d" transform="rotate(5 235.7 569.2)"/>
+<rect x="161.3" y="449.4" width="10.8" height="10.8" fill="#55524c" transform="rotate(251 166.7 454.8)"/>
+<rect x="153.6" y="456.1" width="5.1" height="5.1" fill="#45423d" transform="rotate(36 156.2 458.6)"/>
+<rect x="174.4" y="462.8" width="6.0" height="6.0" fill="#45423d" transform="rotate(50 177.4 465.8)"/>
+<rect x="149.5" y="273.1" width="14.4" height="14.4" fill="#77736b" transform="rotate(294 156.7 280.3)"/>
+<rect x="136.9" y="287.2" width="5.1" height="5.1" fill="#45423d" transform="rotate(21 139.5 289.7)"/>
+<rect x="159.8" y="280.5" width="6.6" height="6.6" fill="#45423d" transform="rotate(24 163.1 283.8)"/>
+<rect x="196.8" y="225.2" width="10.8" height="10.8" fill="#55524c" transform="rotate(310 202.2 230.6)"/>
+<rect x="195.0" y="213.4" width="6.4" height="6.4" fill="#45423d" transform="rotate(56 198.2 216.6)"/>
+<rect x="183.4" y="238.2" width="7.7" height="7.7" fill="#45423d" transform="rotate(70 187.2 242.1)"/>
+<rect x="299.3" y="146.3" width="10.8" height="10.8" fill="#55524c" transform="rotate(342 304.7 151.7)"/>
+<rect x="301.9" y="151.7" width="5.9" height="5.9" fill="#45423d" transform="rotate(17 304.9 154.6)"/>
+<rect x="295.6" y="137.6" width="4.9" height="4.9" fill="#45423d" transform="rotate(54 298.1 140.1)"/>
+<circle cx="380.0" cy="146.0" r="5" fill="#d04545"/>
+<text x="380" y="56" fill="#ff7070" text-anchor="middle" font-weight="bold">Gate N</text>
+<line x1="380.0" y1="65.0" x2="380.0" y2="119.0" stroke="#d04545" stroke-width="2" marker-end="url(#ar)"/>
+<circle cx="614.0" cy="380.0" r="5" fill="#d04545"/>
+<text x="708" y="385" fill="#ff7070" text-anchor="middle" font-weight="bold">Gate E</text>
+<line x1="695.0" y1="380.0" x2="641.0" y2="380.0" stroke="#d04545" stroke-width="2" marker-end="url(#ar)"/>
+<circle cx="380.0" cy="614.0" r="5" fill="#d04545"/>
+<text x="380" y="714" fill="#ff7070" text-anchor="middle" font-weight="bold">Gate S</text>
+<line x1="380.0" y1="695.0" x2="380.0" y2="641.0" stroke="#d04545" stroke-width="2" marker-end="url(#ar)"/>
+<circle cx="146.0" cy="380.0" r="5" fill="#d04545"/>
+<text x="52" y="385" fill="#ff7070" text-anchor="middle" font-weight="bold">Gate W</text>
+<line x1="65.0" y1="380.0" x2="119.0" y2="380.0" stroke="#d04545" stroke-width="2" marker-end="url(#ar)"/>
+<circle cx="380" cy="380" r="13.5" fill="#5c6270" stroke="#9aa3b5" stroke-width="2"/>
+<circle cx="380" cy="380" r="4" fill="#ffffff"/>
+<text x="380" y="409.5" fill="#cfd5e0" text-anchor="middle" font-size="12">platform (you start here)</text>
+<line x1="40" y1="745" x2="130" y2="745" stroke="#ccc" stroke-width="3"/><text x="40" y="765" fill="#ccc" font-size="12">10 m</text>
+<rect x="40" y="788" width="16" height="16" fill="#24262b" stroke="#666"/><text x="66" y="801" fill="#ddd">Floor: flat, walkable, 24 m radius (48 m across)</text>
+<rect x="40" y="812" width="16" height="16" fill="#77736b" stroke="#666"/><text x="66" y="825" fill="#ddd">Pillar (gray) / broken pillar (darker)</text>
+<rect x="40" y="836" width="16" height="16" fill="#45423d" stroke="#666"/><text x="66" y="849" fill="#ddd">Rubble</text>
+<rect x="40" y="860" width="16" height="16" fill="#3a3530" stroke="#666"/><text x="66" y="873" fill="#ddd">Low cliff wall at ~32 m: the edge of the world</text>
+<rect x="40" y="884" width="16" height="16" fill="#d04545" stroke="#666"/><text x="66" y="897" fill="#ddd">Gates: gaps where enemies come in (later)</text>
+<text x="40" y="924" fill="#aaa" font-size="12">Dashed rings = how far each spell reaches from the centre. Sky: the current dome, made darker.</text>
+<text x="420" y="790" fill="#e8e8f0" font-weight="bold">Side view (centre to edge)</text>
+<line x1="420.0" y1="935" x2="724.0" y2="935" stroke="#555" stroke-width="2"/>
+<rect x="420.0" y="932" width="14.25" height="3" fill="#9aa3b5"/>
+<rect x="657.5" y="875" width="10" height="60" fill="#77736b"/><rect x="674.6" y="905" width="10" height="30" fill="#55524c"/>
+<rect x="714.5" y="900" width="20" height="35" fill="#3a3530"/>
+<line x1="424.0" y1="932" x2="424.0" y2="915" stroke="#fff" stroke-width="3"/>
+<text x="420.0" y="957" fill="#aaa" font-size="11">0</text>
+<text x="648.0" y="957" fill="#aaa" font-size="11">24 m</text>
+<text x="724.0" y="957" fill="#aaa" font-size="11">32 m</text>
+</svg>

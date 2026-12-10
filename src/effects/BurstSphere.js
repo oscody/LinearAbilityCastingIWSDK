@@ -9,7 +9,7 @@ import {
 } from '@iwsdk/core';
 import { noiseGLSL } from '../shaders/lib/noise.glsl.js';
 import { commonGLSL } from '../shaders/lib/common.glsl.js';
-import { sharedUniforms } from '../core/FrameUniforms.js';
+import { frame, sharedUniforms } from '../core/FrameUniforms.js';
 import { LAYER } from '../core/Layers.js';
 import { ObjectPool } from '../utils/ObjectPool.js';
 import { Easing } from '../utils/math.js';
@@ -229,6 +229,11 @@ export class BurstSystem {
    * @param {THREE.Vector3} position
    */
   spawn(mode, position, options = {}) {
+    // PORT NOTE (Quest): a burst fades by the scene depth texture (`softFade`,
+    // 0.6 m), and that texture is not built yet (D2), so every burst pixel is
+    // transparent. Each one still cost ~2 ms a bolt on the Quest for nothing,
+    // so skip them until the texture exists; they come back by themselves.
+    if (!frame.uSceneDepth.value) return null;
     const {
       radius = 0.4,
       endRadius = 3,

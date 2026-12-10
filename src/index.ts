@@ -15,6 +15,9 @@ import { AimSystem } from './aim/AimSystem.js';
 import { ShardSystem } from './shards/ShardSystem.js';
 import { PerfSystem } from './core/PerfSystem.js';
 import { CrystalBench } from './debug/CrystalBench.js';
+import { ImpSystem } from './imps/ImpSystem.js';
+import { GameSystem } from './game/GameSystem.js';
+import { GameHudSystem } from './game/GameHud.js';
 
 World.create(
   document.getElementById('scene-container') as HTMLDivElement,
@@ -29,6 +32,11 @@ World.create(
   // Phase 5: the ice spell's Shard form (levels 0-3). Before AimSystem, which fires it.
   world.registerSystem(ShardSystem);
   world.registerSystem(AimSystem);
+  // Phase 10: imps walk in through the gates. Spells hurt them (they read ImpSystem).
+  world.registerSystem(ImpSystem);
+  // Phase 11: imps hit you, your health, game over and restart. After ImpSystem.
+  world.registerSystem(GameSystem);
+  world.registerSystem(GameHudSystem);
   // DEBUG BRANCH ONLY (Phase_3_IceCrystalDebug).
   world.registerSystem(CrystalBench, { priority: 50 });
 

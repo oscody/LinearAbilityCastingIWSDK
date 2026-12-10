@@ -15,6 +15,7 @@ import { BurstMode } from '../effects/BurstSphere.js';
 import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
+import { impField, hitCircle } from '../imps/impField.js';
 import { getColor } from '../utils/color.js';
 import { saturate, lerp, smoothstep, Easing, randRange } from '../utils/math.js';
 
@@ -582,7 +583,7 @@ export class IceAbility extends Ability {
 
     const mistCount = Math.round(this.mistEmitter.tick(dt, c.mistRate) * g.particleCount);
     if (mistCount > 0) {
-      _emit.position = _pos.copy(this.position).setY(0.18);
+      _emit.position = _pos.copy(this.position).setY(this.floorY(this.position.x, this.position.z) + 0.18);
       _emit.radius = halfWidth * 0.9;
       _emit.direction = _dir.set(0, 1, 0);
       _emit.speed = c.mistSpeed;
@@ -602,7 +603,7 @@ export class IceAbility extends Ability {
 
     const glitterCount = Math.round(this.glitterEmitter.tick(dt, c.sparkleRate) * g.particleCount);
     if (glitterCount > 0) {
-      _emit.position = _pos.copy(this.position).setY(0.5);
+      _emit.position = _pos.copy(this.position).setY(this.floorY(this.position.x, this.position.z) + 0.5);
       _emit.radius = halfWidth;
       _emit.direction = _dir.set(0, 1, 0);
       _emit.speed = c.sparkleSpeed;
@@ -642,7 +643,19 @@ export class IceAbility extends Ability {
   /* Phases                                                              */
   /* ------------------------------------------------------------------ */
 
+  /**
+   * Phase 10: imps in the band take `damage` and are slowed as the front
+   * crosses them (the band is as wide as the spikes' footprint there).
+   */
+  _hurtImps(upTo) {
+    const c = this.config;
+    const s = upTo / Math.max(0.01, this.length);
+    this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, upTo,
+      this._halfWidth(s, c), { damage: c.damage, slow: c.slowTime, knock: c.knock });
+  }
+
   onTravel(dt) {
+    this._hurtImps(this.front);
     this._syncUniforms();
     this._triggerUpTo(this.u, false);
     this._updateSpikes(dt, 0);
@@ -658,6 +671,12 @@ export class IceAbility extends Ability {
 
     // Everything still buried goes up now, including the terminal cluster.
     this._triggerUpTo(1, true);
+    this._hurtImps(this.length);
+    if (impField.pool) {
+      // The terminal cluster: a ring of ice round the end point.
+      const end = this.pointAt(1, _pos);
+      hitCircle(impField.pool, end.x, end.z, this._halfWidth(1, c), { damage: c.damage, slow: c.slowTime, knock: c.knock }, this.impHits.mask);
+    }
 
     // One scratch vector for the whole sequence: every consumer below copies
     // what it needs out of it, so it can be re-aimed in place.

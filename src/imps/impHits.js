@@ -1,0 +1,178 @@
+/**
+ * Phase 10 pass I3: what a spell does to the imps it covers. Pure functions
+ * over an `ImpPool`, no three.js, no allocation; each spell calls one of them
+ * at its damage moment with sizes from its own level settings.
+ *
+ * Shapes count an imp as hit when any part of its body (radius `IMPS.radius`)
+ * is inside:
+ *   line   start (ox, oz), unit direction (dx, dz), `length` long, `halfWidth` either side
+ *   circle centre (cx, cz), `radius`
+ *   ring   centre (cx, cz), between `inner` and `outer`
+ *
+ * An effect is `{ damage, slow?, root?, knock? }`: health off, seconds slowed,
+ * seconds rooted, metres pushed (away from the centre; along the line for a
+ * line). Dying imps are not hit again. An optional `mask` (Uint8Array over
+ * slots) skips imps already hit by this cast and marks the ones hit now, so a
+ * front sweeping over an imp in several frames hits it once.
+ */
+import { IMPS } from './impSettings.js';
+
+/** Seconds of the white hit flash. */
+export const FLASH_TIME = 0.12;
+/** Seconds of the death pop. */
+export const DEATH_TIME = 0.3;
+
+/**
+ * Apply `effect` to imp `i`; push it `knock` metres along (kx, kz) (a unit vector).
+ * Phase 11: `effect.tick` marks a steady drain (the snare's 0.25 s ticks): it
+ * isn't counted as a hit (no hit sound four times a second) and can't combo.
+ * Snare combo (G6): any other hit on a held imp does `IMPS.comboDamage` ×.
+ * @returns {boolean} whether this hit killed it
+ */
+export function hurtImp(p, i, effect, kx, kz) {
+  if (!p.alive[i] || p.dying[i] > 0) return false;
+  let damage = effect.damage;
+  if (!effect.tick && !effect.root && p.root[i] > 0 && damage > 0) {
+    damage *= IMPS.comboDamage;
+    p.combo[i] = IMPS.comboTime;
+    p.combos++;
+  }
+  p.hp[i] -= damage;
+  p.flash[i] = FLASH_TIME;
+  if (!effect.tick) p.hits++;
+  if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
+  if (effect.root) p.root[i] = Math.max(p.root[i], effect.root);
+  if (effect.knock) { p.x[i] += kx * effect.knock; p.z[i] += kz * effect.knock; }
+  if (p.hp[i] > 0) return false;
+  p.hp[i] = 0;
+  p.dying[i] = DEATH_TIME;
+  p.kills++;
+  return true;
+}
+
+/** @returns {number} imps hit */
+export function hitLine(p, ox, oz, dx, dz, length, halfWidth, effect, mask) {
+  const R = IMPS.radius;
+  let n = 0;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const rx = p.x[i] - ox, rz = p.z[i] - oz;
+    const along = rx * dx + rz * dz;
+    if (along < -R || along > length + R) continue;
+    if (Math.abs(rx * -dz + rz * dx) > halfWidth + R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
+    hurtImp(p, i, effect, dx, dz);
+    n++;
+  }
+  return n;
+}
+
+/** @returns {number} imps hit */
+export function hitCircle(p, cx, cz, radius, effect, mask) {
+  return hitRing(p, cx, cz, 0, radius, effect, mask);
+}
+
+/** @returns {number} imps hit */
+export function hitRing(p, cx, cz, inner, outer, effect, mask) {
+  const R = IMPS.radius;
+  let n = 0;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const rx = p.x[i] - cx, rz = p.z[i] - cz;
+    const d = Math.hypot(rx, rz);
+    if (d > outer + R || d < inner - R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
+    const e = d || 1;
+    hurtImp(p, i, effect, d ? rx / e : 1, d ? rz / e : 0);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * A cone on the floor from (ox, oz) along unit (dx, dz): out to `range`,
+ * `halfAngle` radians either side (the body counts). Pushes along the cone.
+ * @returns {number} imps hit
+ */
+export function hitCone(p, ox, oz, dx, dz, range, halfAngle, effect, mask) {
+  const R = IMPS.radius;
+  const tan = Math.tan(halfAngle);
+  let n = 0;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const rx = p.x[i] - ox, rz = p.z[i] - oz;
+    const along = rx * dx + rz * dz;
+    if (along < -R || along > range + R) continue;
+    if (Math.abs(rx * -dz + rz * dx) > Math.max(0, along) * tan + R) continue;
+    if (mask) { if (mask[i]) continue; mask[i] = 1; }
+    hurtImp(p, i, effect, dx, dz);
+    n++;
+  }
+  return n;
+}
+
+/**
+ * The first live imp whose body a point at height `y` touches (within
+ * `reach` of its surface), or -1. For projectiles: below head height only.
+ */
+export function impAt(p, x, y, z, reach) {
+  if (y > IMPS.height + reach) return -1;
+  const r = IMPS.radius + reach;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const ex = p.x[i] - x, ez = p.z[i] - z;
+    if (ex * ex + ez * ez <= r * r) return i;
+  }
+  return -1;
+}
+
+/**
+ * The first live imp a projectile touches while moving from (x0, y0, z0) to
+ * (x1, y1, z1) this frame (within `reach` of the body; below head height), or
+ * -1. Sweeping the whole step means a fast shard can't skip past an imp
+ * between two frames. `t` of the hit (0..1 along the step) goes in `out[0]`.
+ */
+export function impOnSegment(p, x0, y0, z0, x1, y1, z1, reach, out) {
+  const r = IMPS.radius + reach;
+  const sx = x1 - x0, sz = z1 - z0;
+  const ll = sx * sx + sz * sz;
+  let best = -1, bestT = 2;
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    const ex = p.x[i] - x0, ez = p.z[i] - z0;
+    let t = ll > 1e-9 ? (ex * sx + ez * sz) / ll : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const cx = ex - sx * t, cz = ez - sz * t;
+    const miss = cx * cx + cz * cz;
+    if (miss > r * r) continue;
+    // Back from the closest point to where the step first touches the body.
+    if (ll > 1e-9) t = Math.max(0, t - Math.sqrt((r * r - miss) / ll));
+    if (y0 + (y1 - y0) * t > IMPS.height + reach) continue;
+    if (t < bestT) { bestT = t; best = i; }
+  }
+  if (out) out[0] = bestT;
+  return best;
+}
+
+/**
+ * Up to `max` live imps nearest (x, z) within `range`, closest first, not in
+ * `skip` (a Uint8Array over slots). For chains and forks.
+ * @param {Int32Array} out filled with slots; returns how many
+ */
+export function nearestImps(p, x, z, range, max, skip, out) {
+  let n = 0;
+  for (let k = 0; k < max; k++) {
+    let best = -1, bestD = range;
+    for (let i = 0; i < p.max; i++) {
+      if (!p.alive[i] || p.dying[i] > 0 || (skip && skip[i])) continue;
+      let taken = false;
+      for (let m = 0; m < n; m++) if (out[m] === i) { taken = true; break; }
+      if (taken) continue;
+      const d = Math.hypot(p.x[i] - x, p.z[i] - z);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) break;
+    out[n++] = best;
+  }
+  return n;
+}

@@ -755,7 +755,9 @@ export class CrystalBench extends createSystem({}) {
       active: unknown[];
       pools: Map<string, { free: unknown[] }>;
     };
-    for (const a of manager.active) fn(a as never);
+    // Only ice: other spells have no `meshes` list, and a throw here stops the
+    // whole frame loop (Phase 10: a meteor cast froze the game this way).
+    for (const a of manager.active) if ((a as { element?: string }).element === 'ice') fn(a as never);
     const pool = manager.pools.get('ice');
     if (pool) for (const a of pool.free) fn(a as never);
   }

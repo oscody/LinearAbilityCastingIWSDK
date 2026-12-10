@@ -78,7 +78,8 @@ export class ParticleSystemV2 {
     stretch = false,
     swirl = false,
     lit = false,
-    softFade = 0.6
+    softFade = 0.6,
+    cheapSmoke = false
   }) {
     this.name = name;
     this.capacity = capacity;
@@ -117,6 +118,7 @@ export class ParticleSystemV2 {
     if (stretch) defines.USE_STRETCH = '';
     if (swirl) defines.USE_SWIRL = '';
     if (lit) defines.USE_LIT = '';
+    if (cheapSmoke) defines.CHEAP_SMOKE = '';
 
     this.material = new ShaderMaterial({
       defines,

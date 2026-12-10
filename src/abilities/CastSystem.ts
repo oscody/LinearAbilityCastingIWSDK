@@ -9,9 +9,9 @@ import { createSystem, Vector3 } from '@iwsdk/core';
 import { AbilityManager } from './AbilityManager.js';
 import { ParticleEngine } from '../particles/ParticleEngine.js';
 import { LightPool } from '../effects/LightPool.js';
-import { DecalSystem } from '../effects/GroundDecals.js';
+import { DecalSystem, DecalType } from '../effects/GroundDecals.js';
 import { FissureSystem } from '../effects/GroundFissures.js';
-import { BurstSystem } from '../effects/BurstSphere.js';
+import { BurstMode, BurstSystem } from '../effects/BurstSphere.js';
 import { CameraShake } from '../effects/CameraShake.js';
 import { ScreenFlash } from '../effects/ScreenFlash.js';
 import { patchOnBeforeCompile } from '../utils/shaderPatch.js';
@@ -23,6 +23,7 @@ import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js
 import { FrostGridV2 } from '../v2/FrostGridV2.js';
 import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
 import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
+import { groundHeightAt } from '../arena/layout.js';
 
 /**
  * Casting: the shared VFX services, the ability pool, and the per-frame order
@@ -36,6 +37,9 @@ import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
  * let go of the trigger to fire). The Phase 3 automatic test spell at the
  * bottom of this file only runs with `?debug=cycle`.
  */
+/** Spells built and compiled at start (ice is upgraded on its first cast instead). */
+const WARMED = ['thunder', 'beam', 'meteor', 'snare', 'glacier'];
+
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
   /** Exposed for telemetry (PerfSystem). */
@@ -50,6 +54,11 @@ export class CastSystem extends createSystem({}) {
 
   private origin!: Vector3;
   private direction!: Vector3;
+
+  /** Thunder's pooled instance built at start, drawn once more when VR starts. */
+  private warmGroups: Array<{ visible: boolean }> = [];
+  /** Frames left of the VR warm-up (see `warmInXR`). */
+  private xrWarmFrames = 0;
 
   /** Phase 3 automatic test spell: on only with `?debug=cycle`. */
   public debugCycleEnabled = DEBUG_CYCLE;
@@ -116,9 +125,29 @@ export class CastSystem extends createSystem({}) {
       bursts: this.bursts,
       shake: this.shake,
       flash: this.flash,
+      // Height of the walkable ground at (x, z): lets effects near the caster
+      // sit on the raised platform instead of inside it (`Ability.floorY`).
+      groundHeightAt,
     };
 
     this.abilities = new AbilityManager(this.ctx);
+
+    // Build thunder and the Phase 9 spells now and compile their shaders, so the first cast
+    // can't hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2
+    // material is upgraded on its first cast, which would compile it twice.
+    for (const element of WARMED) {
+      const warm = this.abilities.warm(element);
+      if (warm) this.warmGroups.push(warm);
+    }
+    if (this.warmGroups.length) {
+      this.renderer.compile(vfxScene, this.camera, this.scene);
+      for (const group of this.warmGroups) group.visible = false;
+    }
+    // Shaders compiled outside VR are not the ones VR uses (VR draws both eyes
+    // at once, a different program), so warm up again once a session starts.
+    const onXRStart = () => { this.xrWarmFrames = 3; };
+    this.renderer.xr.addEventListener('sessionstart', onXRStart);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', onXRStart));
 
     if (V2_ENABLED) this.setVfxV2(true, true);
     if (V2_FROST_GRID) (this.decals as FrostGridV2).setFrostGrid(true);
@@ -158,12 +187,15 @@ export class CastSystem extends createSystem({}) {
   }
 
   /**
-   * Fire the selected ability along a line. This is the signature
-   * `AimController` emits in Phase 4, unchanged.
+   * Fire a spell along a line. This is the signature `AimController` emits in
+   * Phase 4, plus which spell (default: the manager's selected one) and level.
+   * Returns the spawned ability (or null), so callers can read its timing.
    */
-  /** Returns the spawned ability (or null), so callers can read its timing. */
-  cast(origin: Vector3, direction: Vector3, distance: number, level?: number): { visibleDuration?: number } | null {
-    const spawned = this.abilities.cast(origin, direction, distance, undefined, level);
+  cast(
+    origin: Vector3, direction: Vector3, distance: number, level?: number, element?: string,
+    pose?: { hand: Vector3; target: Vector3 } | null,
+  ): { visibleDuration?: number } | null {
+    const spawned = this.abilities.cast(origin, direction, distance, element, level, pose ?? null);
     // V2 only: cheaper crystal shading on the (pooled) ice material. Idempotent,
     // and applied before the crystals' first render, so no extra compile.
     if (V2_ENABLED) {
@@ -184,6 +216,47 @@ export class CastSystem extends createSystem({}) {
     (this.decals as DecalSystemV2).setFrostV2(frost);
   }
 
+  /**
+   * The first frames of a VR session: draw thunder's bolt (nothing shows, its
+   * strike front is at 0) and spawn its floor marks and burst at zero strength,
+   * so their VR shaders are compiled now instead of on the first cast.
+   * Measured on the Quest: 7 programs were compiled during the first bolt.
+   */
+  private warmInXR(): void {
+    this.xrWarmFrames--;
+    if (this.xrWarmFrames === 2) {
+      for (const group of this.warmGroups) group.visible = true;
+      // 3 m in front of the eyes, on the floor: in view, so they get drawn
+      // (at the feet they were out of view, skipped and not compiled).
+      this.camera.getWorldPosition(this.origin);
+      this.camera.getWorldDirection(this.direction);
+      this.direction.y = 0;
+      this.direction.normalize();
+      this.origin.addScaledVector(this.direction, 3);
+      this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
+      const quiet = { radius: 0.2, life: 0.3, intensity: 0 };
+      this.decals.spawn(DecalType.ARC, this.origin, quiet);
+      this.decals.spawn(DecalType.SCORCH, this.origin, quiet);
+      this.decals.spawn(DecalType.SHOCKWAVE, this.origin, quiet);
+      this.decals.spawn(DecalType.DUSTRING, this.origin, quiet); // beam (Phase 9)
+      this.decals.spawn(DecalType.CRACK, this.origin, quiet); // meteor (Phase 9)
+      this.decals.spawn(DecalType.FROST, this.origin, quiet); // glacier (Phase 9), ice
+      // The frost cache's bake shader: that decal is retired before the cache
+      // bakes it (the first VR frames have long time steps), so bake once here.
+      (this.decals as { warmBake?: () => void }).warmBake?.();
+      // Meteor's molten cracks, 1 m under the floor: drawn (so compiled), not seen.
+      this.fissures.spawn(this.origin, { life: 0.3, radius: 0.2, height: -1 });
+      this.bursts.spawn(BurstMode.STORM, this.origin, { radius: 0.2, endRadius: 0.2, life: 0.3, intensity: 0, opacity: 0 });
+    } else if (this.xrWarmFrames === 0) {
+      // The warmed instances went back to the pool, so a cast in these first
+      // frames may be using one: hiding it then made that cast invisible.
+      const active = this.abilities.active as Array<{ group?: unknown }>;
+      for (const group of this.warmGroups) {
+        if (!active.some((a) => a.group === group)) group.visible = false;
+      }
+    }
+  }
+
   update(delta: number): void {
     // Scaled simulation time, written by FrameUniformSystem at priority -10.
     const dt = frame.uDelta.value;
@@ -197,6 +270,10 @@ export class CastSystem extends createSystem({}) {
     this.lights.update(dt);
     this.shake.update(delta);
     this.flash.update(delta);
+    // After the services have aged their effects: the first VR frames have a
+    // long time step, and a warm-up decal spawned before `decals.update` was
+    // retired in the same frame, never drawn, and never compiled.
+    if (this.xrWarmFrames > 0) this.warmInXR();
 
     // Decide whether to start another manual-view run only after every service
     // has advanced and had a chance to retire its final effect this frame.
@@ -248,7 +325,7 @@ export class CastSystem extends createSystem({}) {
     this.debugRunState = 'running';
 
     this.player.getWorldPosition(this.origin);
-    this.origin.y = 0;
+    this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
     this.direction.set(1, 0, 0);
     this.cast(this.origin, this.direction, 6);
   }

@@ -20,7 +20,8 @@ class Material extends Resource { constructor(options = {}) { super(); Object.as
 class Mesh { constructor(geometry) { this.geometry = geometry; this.material = new Material(); } }
 class Target extends Resource { constructor(width, height) { super(); this.width = width; this.height = height; this.texture = {}; } }
 class Base {
-  constructor() { this.active = []; this.pools = new Map([[6, { free: [] }]]); }
+  constructor() { this.active = []; this.pools = new Map([[6, { free: [], release(d) { this.free.push(d); } }]]); }
+  _poolFor(type) { return this.pools.get(type); }
   _createDecal(type) {
     return { type, material: new Material({ fragmentShader: fragment, uniforms: {
       uSeed: { value: 0 }, uWidth: { value: 0.12 }, uRadius: { value: 1 },
@@ -140,4 +141,46 @@ test('enabling cache on existing frost defers new bakes to the next world update
   assert.equal(decal.material.uniforms.uFrostCached.value, 1);
   cache.update(1 / 72);
   assert.equal(r.calls, 1);
+});
+
+test('targets of dead frost decals are reused: a full budget does not stay full (Phase 9)', () => {
+  const { cache, r } = setup();
+  cache.setFrostCache(true);
+  // 128 x 256 px half-float targets = the whole 64 MB budget.
+  const first = [];
+  for (let i = 0; i < 128; i++) first.push(cache.spawn(6, {}, { radius: 1 }));
+  cache.update(1 / 72);
+  assert.equal(cache.cacheBytes, 64 * 1024 * 1024);
+  assert.equal(cache.cacheFallbacks, 0);
+  // They all die (as DecalSystemV2.update releases them) ...
+  const pool = cache._poolFor(6);
+  for (const d of first) pool.release(d);
+  cache.active.length = 0;
+  assert.ok(first.every(d => d.cacheTarget === null && d.material.uniforms.uFrostCached.value === 0));
+  // ... and a new wave, built partly from fresh decals, bakes into the freed targets.
+  pool.free.length = 64;
+  for (let i = 0; i < 128; i++) cache.spawn(6, {}, { radius: 1 });
+  cache.update(1 / 72);
+  assert.equal(cache.cacheFallbacks, 0);
+  assert.equal(cache.cacheBytes, 64 * 1024 * 1024);
+  assert.equal(r.calls, 256);
+  assert.ok(cache.active.every(d => d.material.uniforms.uFrostCached.value === 1));
+  cache.dispose();
+});
+
+test('warmBake compiles the bake shader once and leaves its texture for the first patch (Phase 9)', () => {
+  const { cache, r } = setup();
+  cache.warmBake(); // no frost decal created yet: nothing to bake with
+  assert.equal(r.calls, 0);
+  cache.setFrostCache(true);
+  cache._createDecal(6); // creates the bake material, as the warm-up's frost decal does
+  cache.warmBake();
+  assert.equal(r.calls, 1);
+  const bytes = cache.cacheBytes;
+  const d = cache.spawn(6, {}, { radius: 1 });
+  cache.update(1 / 72);
+  assert.equal(r.calls, 2);
+  assert.equal(cache.cacheBytes, bytes); // reused the warm-up's texture
+  assert.equal(d.material.uniforms.uFrostCached.value, 1);
+  cache.dispose();
 });

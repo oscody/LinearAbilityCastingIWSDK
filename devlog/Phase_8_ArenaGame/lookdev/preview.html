@@ -1,0 +1,299 @@
+<!doctype html>
+<!-- Phase 8 look sheet: a concept preview of the map makeover, built from code on
+     the real arena layout (layout.json, written by make-look-sheet.mjs) with the
+     real painted textures (floor.png, stone.png). Plain three.js, not the game:
+     the shapes here are the proposal that steps A3-A6 rebuild in src/arena/. -->
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const L = await (await fetch('layout.json')).json();
+const W = 1280, H = 720;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+
+// Deterministic random for the preview's own choices (battlement gaps etc.).
+let s = L.seed >>> 0;
+const rnd = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+const loader = new THREE.TextureLoader();
+const tex = async (url, metres) => {
+  const t = await loader.loadAsync(url);
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.userData.metres = metres; return t;
+};
+const floorTex = await tex('floor.png', L.floorTile);
+const stoneTex = await tex('stone.png', L.stoneTile);
+
+// World-space box UVs, so blocks are the same size on every surface.
+function boxUV(geo, metres) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ay >= ax && ay >= az) { u = p.getX(i); v = p.getZ(i); }
+    else if (ax >= az) { u = p.getZ(i); v = p.getY(i); }
+    else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u / metres; uv[i * 2 + 1] = v / metres;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+// Cylinders: wrap around (u by arc length), v by height.
+function cylUV(geo, radius, metres) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(n.getY(i)) > 0.7) { uv[i * 2] = p.getX(i) / metres; uv[i * 2 + 1] = p.getZ(i) / metres; continue; }
+    const a = Math.atan2(p.getX(i), p.getZ(i)) + Math.PI;
+    uv[i * 2] = (a * radius) / metres; uv[i * 2 + 1] = p.getY(i) / metres;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+// Darken vertices near the floor: fake contact shadow baked into vertex colours.
+function groundAO(geo, depth = 1.2, min = 0.45) {
+  const p = geo.attributes.position, c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const k = min + (1 - min) * Math.min(1, Math.max(0, p.getY(i) / depth)); c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return geo;
+}
+const place = (geo, x, y, z, yaw = 0, tiltX = 0, tiltZ = 0) => {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, yaw, tiltZ, 'YXZ')), new THREE.Vector3(1, 1, 1));
+  return geo.applyMatrix4(m);
+};
+
+// Batches: one merged mesh per material, as the real arena does.
+const batches = { stone: [], stoneUV: [], dark: [], rune: [], ember: [], metal: [] };
+const stoneMat = new THREE.MeshLambertMaterial({ map: stoneTex, vertexColors: true });
+const darkMat = new THREE.MeshLambertMaterial({ color: 0x15191e, vertexColors: true });
+const metalMat = new THREE.MeshLambertMaterial({ color: 0x2b2420, vertexColors: true });
+const runeMat = new THREE.MeshBasicMaterial({ color: 0x3fc4ff });
+const emberMat = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
+const addStone = (geo) => batches.stone.push(groundAO(geo));
+
+// --- Floor -------------------------------------------------------------------
+{
+  // Paved right up to the wall (the fight still aims to floorRadius). Rings of
+  // vertices every ~1.5 m carry large soft light/dark patches (vertex colour),
+  // so the 4 m tile doesn't read as a grid from afar. Still one texture read.
+  const paved = L.wall.radius - L.wall.thickness / 2;
+  const geo = new THREE.RingGeometry(0.01, paved, 128, 20); geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3);
+  const vn = (x, z) => { const h = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), w = zf * zf * (3 - 2 * zf);
+    return h(xi, zi) * (1 - u) * (1 - w) + h(xi + 1, zi) * u * (1 - w) + h(xi, zi + 1) * (1 - u) * w + h(xi + 1, zi + 1) * u * w; };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    uv.setXY(i, x / L.floorTile, z / L.floorTile);
+    const n = vn(x / 7 + 3.1, z / 7 + 1.7) * 0.65 + vn(x / 3 + 9.2, z / 3 + 4.4) * 0.35;
+    const r = Math.hypot(x, z);
+    const k = (0.72 + 0.5 * n) * (r > L.floorRadius ? 0.85 : 1) * (0.8 + 0.2 * Math.min(1, Math.abs(r - paved) / 2.5));
+    col[i * 3] = k; col[i * 3 + 1] = k; col[i * 3 + 2] = k * 0.97;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: floorTex, vertexColors: true })));
+  const outer = new THREE.RingGeometry(paved, 40, 96, 1); outer.rotateX(-Math.PI / 2);
+  scene.add(new THREE.Mesh(outer, new THREE.MeshLambertMaterial({ color: 0x101318 })));
+}
+
+// --- Platform + centre ring -------------------------------------------------------
+{
+  const g = new THREE.CylinderGeometry(L.platform.radius, L.platform.footRadius, L.platform.height, 24);
+  g.translate(0, L.platform.height / 2, 0); cylUV(g, L.platform.radius, L.stoneTile); addStone(g);
+  const ring = new THREE.RingGeometry(2.45, 2.6, 64); ring.rotateX(-Math.PI / 2); ring.translate(0, 0.02, 0);
+  scene.add(new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: 0x3fa8e0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+  // Faint compass marks at the 4 gates.
+  for (const gate of L.gates) {
+    const mark = new THREE.PlaneGeometry(0.12, 0.9); mark.rotateX(-Math.PI / 2);
+    place(mark, gate.dir[0] * 3.2, 0.021, gate.dir[1] * 3.2, Math.atan2(gate.dir[0], gate.dir[1]));
+    scene.add(new THREE.Mesh(mark, new THREE.MeshBasicMaterial({ color: 0x3fa8e0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })));
+  }
+}
+
+// --- Pillar shape ------------------------------------------------------------------
+function pillar(x, z, height, broken, yaw, tiltX, tiltZ, scale = 1) {
+  const parts = [];
+  const r = 0.55 * scale;
+  const plinth = new THREE.BoxGeometry(r * 2.8, 0.3, r * 2.8); plinth.translate(0, 0.15, 0); parts.push(boxUV(plinth, L.stoneTile));
+  const base = new THREE.CylinderGeometry(r * 1.2, r * 1.35, 0.35, 8); base.translate(0, 0.475, 0); parts.push(cylUV(base, r * 1.3, L.stoneTile));
+  const shaftH = Math.max(0.6, height - (broken ? 0.65 : 1.15));
+  const shaft = new THREE.CylinderGeometry(r * 0.9, r, shaftH, 8, broken ? 1 : 3); shaft.translate(0, 0.65 + shaftH / 2, 0);
+  if (broken) { // jagged top: push the top ring's vertices up and down
+    const p = shaft.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.65 + shaftH - 0.01) p.setY(i, p.getY(i) - rnd() * 0.45);
+    shaft.computeVertexNormals();
+  }
+  parts.push(cylUV(shaft, r, L.stoneTile));
+  const top = 0.65 + shaftH;
+  const stone = mergeGeometries(parts.map((g) => g.toNonIndexed()));
+  if (!broken) {
+    const collar = new THREE.CylinderGeometry(r * 1.08, r * 1.08, 0.18, 8); collar.translate(0, top + 0.09, 0); cylUV(collar, r, L.stoneTile);
+    const capital = new THREE.BoxGeometry(r * 2.4, 0.32, r * 2.4); capital.translate(0, top + 0.18 + 0.16, 0); boxUV(capital, L.stoneTile);
+    const full = mergeGeometries([stone, collar.toNonIndexed(), capital.toNonIndexed()]);
+    place(full, x, 0, z, yaw, tiltX, tiltZ); addStone(full);
+    const rune = new THREE.CylinderGeometry(r * 0.93, r * 0.93, 0.08, 8, 1, true); rune.translate(0, 0.65 + shaftH * 0.62, 0);
+    batches.rune.push(place(rune, x, 0, z, yaw, tiltX, tiltZ));
+  } else {
+    place(stone, x, 0, z, yaw, tiltX, tiltZ); addStone(stone);
+  }
+}
+for (const p of L.pillars) pillar(p.x, p.z, p.height, p.broken, p.yaw, p.tiltX, p.tiltZ);
+for (const p of L.coverPillars) pillar(p.x, p.z, p.height, p.broken, p.yaw, 0, 0, 1.25);
+
+// Rubble: chunky low blocks.
+for (const b of L.rubble) {
+  const g = new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]); g.translate(0, b.size[1] / 2, 0);
+  place(g, b.x, 0, b.z, b.yaw, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3); boxUV(g, L.stoneTile); addStone(g);
+}
+
+// --- Courtyard wall with battlements, gaps at the gates --------------------------
+{
+  const R = L.wall.radius, T = L.wall.thickness;
+  const seg = 2.4; const n = Math.round((2 * Math.PI * R) / seg);
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) / n * Math.PI * 2;
+    const dir = [Math.sin(a), -Math.cos(a)];
+    // Skip segments in a gate corridor (plus the gatepost width).
+    const inGate = L.gates.some((g) => { const along = dir[0] * g.dir[0] + dir[1] * g.dir[1]; return along > 0 && Math.abs(dir[0] * g.dir[1] - dir[1] * g.dir[0]) * R < L.gateHalfWidth + 1.2; });
+    if (inGate) continue;
+    const ruined = rnd() < 0.18;
+    const h = ruined ? L.wall.height * (0.45 + rnd() * 0.3) : L.wall.height;
+    const len = (2 * Math.PI * R) / n + 0.02;
+    const g = new THREE.BoxGeometry(len, h, T); g.translate(0, h / 2, 0);
+    place(g, dir[0] * R, 0, dir[1] * R, -a); boxUV(g, L.stoneTile); addStone(g.toNonIndexed());
+    // Battlements: 2 merlons per segment, some missing or chipped.
+    if (!ruined) for (const off of [-0.6, 0.6]) {
+      if (rnd() < 0.22) continue;
+      const mh = 0.55 + rnd() * 0.35;
+      const m = new THREE.BoxGeometry(0.75, mh, T * 1.04); m.translate(off, h + mh / 2, 0);
+      place(m, dir[0] * R, 0, dir[1] * R, -a); boxUV(m, L.stoneTile); addStone(m.toNonIndexed());
+    }
+    // Buttress every 4th segment.
+    if (i % 4 === 0 && !ruined) {
+      const b = new THREE.BoxGeometry(0.8, h * 0.8, 0.9); b.translate(0, h * 0.4, -T / 2 - 0.45);
+      place(b, dir[0] * R, 0, dir[1] * R, -a); boxUV(b, L.stoneTile); addStone(b.toNonIndexed());
+    }
+  }
+}
+// Gateposts (from the layout) + a lintel across each gate, one fallen.
+for (const p of L.gateposts) {
+  const g = new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2]); g.translate(0, p.size[1] / 2, 0);
+  place(g, p.x, 0, p.z, p.yaw); boxUV(g, L.stoneTile); addStone(g.toNonIndexed());
+}
+// Lintel across each gate, resting on its two gateposts; the south one has fallen.
+L.gates.forEach((gate, i) => {
+  const posts = L.gateposts.filter((p) => p.x * gate.dir[0] + p.z * gate.dir[1] > 0 && Math.abs(p.x * gate.dir[1] - p.z * gate.dir[0]) < L.gateHalfWidth + 3);
+  if (posts.length < 2) return;
+  const [a, b] = posts, top = Math.min(a.size[1], b.size[1]);
+  const span = Math.hypot(b.x - a.x, b.z - a.z) + a.size[0];
+  const g = new THREE.BoxGeometry(span, 0.7, a.size[2] * 1.1);
+  if (i === 2) { // fallen: lies broken on the ground beside the gate
+    g.translate(0, 0.35, 0); place(g, (a.x + b.x) / 2 + gate.dir[0] * 2.2, 0, (a.z + b.z) / 2 + gate.dir[1] * 2.2, Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2 + 0.35, 0, 0.12);
+  } else {
+    g.translate(0, top + 0.35, 0); place(g, (a.x + b.x) / 2, 0, (a.z + b.z) / 2, -Math.atan2(b.z - a.z, b.x - a.x));
+  }
+  boxUV(g, L.stoneTile); addStone(g.toNonIndexed());
+});
+
+// --- Cliffs behind (as today) --------------------------------------------------------
+for (const c of L.cliffs) {
+  const g = new THREE.BoxGeometry(c.width, c.height, 3); g.translate(0, c.height / 2, 0);
+  const d = [Math.sin(c.angle), -Math.cos(c.angle)];
+  place(g, d[0] * 33.5, 0, d[1] * 33.5, -c.angle, c.lean); batches.dark.push(groundAO(g.toNonIndexed(), 2, 0.6));
+}
+
+// --- Braziers ------------------------------------------------------------------------
+const flames = [];
+for (const b of L.braziers) {
+  const legs = [];
+  for (let k = 0; k < 3; k++) {
+    const leg = new THREE.CylinderGeometry(0.05, 0.07, 1.25, 5); leg.translate(0, 0.62, 0);
+    place(leg, Math.sin(k * 2.094) * 0.32, 0, Math.cos(k * 2.094) * 0.32, 0, Math.cos(k * 2.094) * 0.22, -Math.sin(k * 2.094) * 0.22);
+    legs.push(leg.toNonIndexed());
+  }
+  const bowl = new THREE.CylinderGeometry(0.62, 0.32, 0.38, 10, 1, true); bowl.translate(0, 1.38, 0); legs.push(bowl.toNonIndexed());
+  const rim = new THREE.TorusGeometry(0.62, 0.05, 4, 10); rim.rotateX(Math.PI / 2); rim.translate(0, 1.57, 0); legs.push(rim.toNonIndexed());
+  for (const g of legs) g.deleteAttribute('uv');
+  const all = mergeGeometries(legs); place(all, b.x, 0, b.z); batches.metal.push(groundAO(all, 1.5, 0.7));
+  const coals = new THREE.CircleGeometry(0.56, 10); coals.rotateX(-Math.PI / 2); coals.translate(b.x, 1.5, b.z); coals.deleteAttribute('uv'); batches.ember.push(coals);
+  flames.push([b.x, 1.5, b.z]);
+}
+// Flame: 3 crossed quads, shaped and coloured in the shader (no texture, no light).
+{
+  const quads = [];
+  for (const [x, y, z] of flames) for (let k = 0; k < 3; k++) {
+    const q = new THREE.PlaneGeometry(1.1, 1.7); q.translate(0, 0.85, 0); q.rotateY((k * Math.PI) / 3); q.translate(x, y - 0.1, z); quads.push(q);
+  }
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 1.3 } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv=uv; vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
+    fragmentShader: `varying vec2 vUv; varying vec3 vW; uniform float uTime;
+      float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){ vec2 p=vUv; float t=uTime*2.;
+        float w=n(vec2(p.x*4.+vW.x, p.y*3.-t))*0.35+n(vec2(p.x*9., p.y*6.-t*1.7))*0.2;
+        float shape=(1.-p.y)*(1.-p.y)*0.9 - abs(p.x-0.5)*(1.6+p.y*1.4) + w*0.55 - 0.08;
+        float a=smoothstep(0.,0.25,shape);
+        vec3 c=mix(vec3(1.,0.25,0.03), vec3(1.,0.8,0.35), smoothstep(0.15,0.6,shape));
+        gl_FragColor=vec4(c*a*1.2, a); }`,
+  });
+  scene.add(new THREE.Mesh(mergeGeometries(quads), mat));
+}
+// Warm glow on the floor round each brazier: one soft additive disc each (merged), no light.
+{
+  const discs = L.braziers.map((b) => { const g = new THREE.CircleGeometry(3.6, 32); g.rotateX(-Math.PI / 2); g.translate(b.x, 0.015, b.z); return g; });
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec2 vUv; void main(){ float d=length(vUv-0.5)*2.; float a=pow(max(0.,1.-d),2.2); gl_FragColor=vec4(vec3(1.,0.42,0.12)*a*0.55,1.); }',
+  });
+  scene.add(new THREE.Mesh(mergeGeometries(discs), mat));
+}
+
+// --- Merge batches, count draw calls -----------------------------------------------
+const mk = (list, mat) => { if (!list.length) return; scene.add(new THREE.Mesh(mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))), mat)); };
+for (const g of batches.stone) if (!g.attributes.uv) boxUV(g, L.stoneTile);
+mk(batches.stone, stoneMat); mk(batches.dark, darkMat); mk(batches.metal, metalMat);
+mk(batches.rune, runeMat); mk(batches.ember, emberMat);
+
+// --- Sky and light (dusk) ---------------------------------------------------------
+{
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec3 vP; float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+      void main(){ float y=vP.y; vec3 c=mix(vec3(0.16,0.11,0.17), vec3(0.025,0.035,0.07), smoothstep(0.,0.45,y));
+        c=mix(c, vec3(0.012,0.015,0.03), smoothstep(-0.05,-0.2,y));
+        float s=step(0.9985,h(floor(vP*300.)))*smoothstep(0.15,0.5,y); gl_FragColor=vec4(c+s*0.6,1.); }`,
+  }));
+  scene.add(sky);
+  scene.add(new THREE.HemisphereLight(0x6f7fae, 0x2a2018, 1.5));
+  const moon = new THREE.DirectionalLight(0xb8c6ff, 0.9); moon.position.set(-10, 20, -14); scene.add(moon);
+}
+
+// --- Views -------------------------------------------------------------------------------
+const cam = new THREE.PerspectiveCamera(80, W / H, 0.1, 300);
+const views = {
+  platformNE: [[0, 1.9, 0.4], [9, 1.3, -9]],
+  platformS: [[0, 1.9, -0.4], [0, 1.4, 12]],
+  high: [[30, 26, 30], [0, 0, 0]],
+  closeup: [[L.braziers[0].x - 5.5, 1.7, L.braziers[0].z + 4], [L.braziers[0].x, 1.2, L.braziers[0].z]],
+};
+window.renderView = (name) => {
+  const [p, t] = views[name];
+  cam.fov = name === 'high' ? 50 : name === 'closeup' ? 60 : 80; cam.updateProjectionMatrix();
+  cam.position.set(...p); cam.lookAt(...t);
+  renderer.render(scene, cam);
+  return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+};
+let arenaTris = 0, arenaCalls = 0;
+scene.traverse((o) => { if (o.isMesh && o.geometry.attributes.position && o.material.type !== 'ShaderMaterial') { arenaCalls++; arenaTris += o.geometry.attributes.position.count / 3; } });
+window.stats = { arenaCalls: arenaCalls + 2, arenaTris: Math.round(arenaTris) };
+window.ready = true;
+</script></body></html>

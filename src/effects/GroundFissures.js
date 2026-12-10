@@ -468,7 +468,8 @@ class Fissure {
     this.group.position.set(position.x, options.height ?? 0.02, position.z);
     this.group.rotation.y = Math.random() * TAU;
 
-    this._generate(Math.max(2, Math.round(c.fissureArms)), c.fissureWander);
+    // Phase 9: a meteor level can ask for fewer arms (`options.arms`).
+    this._generate(Math.max(2, Math.round(options.arms ?? c.fissureArms)), c.fissureWander);
     this._poseLips(0, 0);
     this.sync(0);
   }
