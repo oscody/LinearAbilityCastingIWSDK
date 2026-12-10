@@ -6,13 +6,15 @@
  */
 import { IMPS } from './impSettings.js';
 import { Walls } from './iceWalls.js';
+import { Bolts } from '../enemies/bossAttacks.js';
 import { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps } from './impHits.js';
 
 /** Phase 11: `frozen` = game over, imps stand still and none walk in;
  * `waves` = the game's waves decide who walks in (ImpSystem's `wanted` test
  * hook is off). Phase 12: `walls` = standing ice imps can't walk through.
- * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean, walls: Walls }} */
-export const impField = { pool: null, frozen: false, waves: false, walls: new Walls() };
+ * Phase 12 E5: `bolts` = the boss's bolts in flight.
+ * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean, walls: Walls, bolts: Bolts }} */
+export const impField = { pool: null, frozen: false, waves: false, walls: new Walls(), bolts: new Bolts() };
 
 export { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps };
 

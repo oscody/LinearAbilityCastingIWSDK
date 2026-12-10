@@ -92,7 +92,7 @@ export function stepLeaps(p, dt, hx, hz, walls = null, c = LEAP) {
     const ex = hx - p.x[i], ez = hz - p.z[i];
     if (ex * ex + ez * ez <= c.hitRadius * c.hitRadius) {
       p.landHits++;
-      p.landDamage = KINDS[KIND.stalker].damage;
+      p.landDamage = Math.max(p.landDamage, KINDS[KIND.stalker].damage);
       p.attackCd[i] = Math.max(p.attackCd[i], 0.6); // no extra swing at once
     }
   }

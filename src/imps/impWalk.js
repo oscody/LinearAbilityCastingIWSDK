@@ -72,7 +72,7 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
     // Phase 12 E4: a stalker waiting on its leap keeps its distance.
     const lurk = p.kind[i] === KIND.stalker && p.leapCd[i] > 0;
     if (lurk) stop = LEAP.hold;
-    if (p.leap[i]) continue; // Phase 12 E4: a stalker marking or mid-leap moves itself
+    if (p.leap[i] || p.atk[i]) continue; // Phase 12 E4/E5: a leaping stalker or an attacking boss moves itself
     const x = p.x[i], z = p.z[i];
     let dx = tx - x, dz = tz - z;
     const d = Math.hypot(dx, dz) || 1e-6;

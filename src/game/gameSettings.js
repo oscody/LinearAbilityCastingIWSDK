@@ -58,5 +58,11 @@ export const GAME = Object.freeze({
    *  (Plan: donor 0.85 a wave + 1; ours start lower.) */
   stalkerFrom: 3,
   stalkersPerWave: 0.4,
+  /** Phase 12 E5: every `bossEvery`th wave is a boss wave: the boss walks
+   *  in first and the rest of the wave is × `bossWaveShare` (donor: "boss
+   *  first, with fewer others"). Killing it gives `bossHeal` health back. */
+  bossEvery: 3,
+  bossWaveShare: 0.5,
+  bossHeal: 25,
   firstWaveExtras: Object.freeze(['stalker', 'bruiser', 'boss']),
 });

@@ -10,10 +10,12 @@ import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { HealthBars } from './HealthBars.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
-import { KINDS } from '../enemies/enemyKinds.js';
+import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { stepBars } from './barRules.js';
 import { stepLeaps, LEAP, LEAP_MARK } from '../enemies/stalkerLeap.js';
 import { LeapMarks } from '../enemies/LeapMarks.js';
+import { ATK_CHARGE, isAngry, stepBoss, warnTime } from '../enemies/bossAttacks.js';
+import { BossMarks } from '../enemies/BossMarks.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -51,6 +53,10 @@ export class ImpSystem extends createSystem({}) {
   private kindMeshes!: KindMeshes;
   /** Phase 12 E4: the floor marks where stalkers will land. */
   private marks!: LeapMarks;
+  /** Phase 12 E5: the boss's floor warnings and bolts. */
+  private bossMarks!: BossMarks;
+  private angryShown = false;
+  private time = 0;
   private bodyColor = new Color();
   private state!: Entity;
   private obstacles!: Float32Array;
@@ -95,6 +101,8 @@ export class ImpSystem extends createSystem({}) {
     this.kindMeshes = new KindMeshes(this.root);
     this.marks = new LeapMarks(this.root);
     this.cleanupFuncs.push(() => this.marks.dispose());
+    this.bossMarks = new BossMarks(this.root, impField.bolts.max);
+    this.cleanupFuncs.push(() => this.bossMarks.dispose());
     this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
@@ -172,6 +180,8 @@ export class ImpSystem extends createSystem({}) {
     }
     this.camera.getWorldPosition(_head);
     stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
+    stepBoss(this.pool, impField.bolts, dt, _head.x, _head.z, impField.walls, IMPS.wallRadius);
+    this.time += dt;
     stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
     stepBars(this.pool, dt);
     this.draw();
@@ -222,6 +232,13 @@ export class ImpSystem extends createSystem({}) {
         if (p.windup[i] > 0 && def.windup > 0) lean = 1 - p.windup[i] / def.windup;
         else if (p.smash[i] > 0 && def.smash > 0) lean = p.smash[i] / def.smash;
         else if (p.leap[i] === LEAP_MARK) lean = -Math.min(1, p.leapT[i] / LEAP.markTime); // crouches forward
+        else if (p.atk[i]) {
+          // Phase 12 E5: the boss rears back for a slam or the bolts, and
+          // hunches forward for a charge (and stays hunched as it runs).
+          const k = Math.min(1, p.atkT[i] / warnTime(p, i, p.atk[i]));
+          lean = p.atk[i] === ATK_CHARGE ? -k : k;
+        }
+        if (kind === KIND.boss && p.dying[i] <= 0 && isAngry(p, i)) _c.lerp(this.kindMeshes.glow(kind), 0.3); // angry: it glows
         if (lean !== 0 && p.dying[i] <= 0) _c.lerp(this.kindMeshes.glow(kind), 0.55 * Math.abs(lean));
       }
       _m.position.set(x, y, z);
@@ -248,6 +265,10 @@ export class ImpSystem extends createSystem({}) {
     this.eyes.count = n * 2;
     this.kindMeshes.end();
     this.marks.update(p, groundHeightAt);
+    let angry = false;
+    for (let i = 0; i < p.max; i++) if (p.alive[i] && p.kind[i] === KIND.boss && isAngry(p, i)) { angry = true; break; }
+    if (angry !== this.angryShown) { this.angryShown = angry; this.bossMarks.setAngry(angry); }
+    this.bossMarks.update(p, impField.bolts, groundHeightAt, this.time);
     this.camera.getWorldPosition(_head);
     this.bars.update(p, _head, groundHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;

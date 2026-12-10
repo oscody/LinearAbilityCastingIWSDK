@@ -16,7 +16,7 @@
  * front sweeping over an imp in several frames hits it once.
  */
 import { IMPS } from './impSettings.js';
-import { KINDS } from '../enemies/enemyKinds.js';
+import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { cancelLeap } from '../enemies/stalkerLeap.js';
 
 /** Seconds of the white hit flash. */
@@ -56,6 +56,7 @@ export function hurtImp(p, i, effect, kx, kz) {
   p.dying[i] = DEATH_TIME;
   p.kills++;
   p.points += KINDS[p.kind[i]]?.points ?? 0;
+  if (p.kind[i] === KIND.boss) { p.bossKills++; if (p.atk[i]) p.atk[i] = 0; }
   return true;
 }
 

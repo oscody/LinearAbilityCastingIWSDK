@@ -20,6 +20,8 @@ function spreadIn(queue, kind, n, burst) {
 }
 /** Phase 12 E3: bruisers in wave w. */
 export const bruiserCount = (w, c) => (c.bruiserFrom && w >= c.bruiserFrom ? Math.floor(c.bruisersPerWave * w) : 0);
+/** Phase 12 E5: every `bossEvery`th wave has the boss. */
+export const isBossWave = (w, c) => !!c.bossEvery && w > 0 && w % c.bossEvery === 0;
 export const impSpeed = (w, c) => Math.min(c.speedMax, c.speedStart + c.speedGrowth * (w - 1));
 
 /**
@@ -68,10 +70,14 @@ export class Waves {
       this.breakLeft = 0;
       this.wave++;
       this.queue.length = 0;
-      for (let i = 0; i < waveSize(this.wave, c); i++) this.queue.push('imp');
+      const boss = isBossWave(this.wave, c);
+      const share = boss ? c.bossWaveShare : 1;
+      for (let i = 0; i < Math.round(waveSize(this.wave, c) * share); i++) this.queue.push('imp');
       // Bruisers and stalkers spread through the wave (never in the opening burst).
-      spreadIn(this.queue, 'bruiser', bruiserCount(this.wave, c), c.waveBurst);
-      spreadIn(this.queue, 'stalker', stalkerCount(this.wave, c), c.waveBurst);
+      spreadIn(this.queue, 'bruiser', Math.floor(bruiserCount(this.wave, c) * share), c.waveBurst);
+      spreadIn(this.queue, 'stalker', Math.floor(stalkerCount(this.wave, c) * share), c.waveBurst);
+      // Phase 12 E5: a boss wave's boss walks in first.
+      if (boss) this.queue.unshift('boss');
       if (this.wave === 1 && c.firstWaveExtras) this.queue.unshift(...c.firstWaveExtras);
       // The burst walks in now.
       for (let k = 0; k < c.waveBurst && this.queue.length > 0; k++) {

@@ -37,7 +37,7 @@ export class GameHudSystem extends createSystem({}) {
   private overEntity: Entity | undefined;
   private el: Record<string, El | null> = {};
   // Last values written, so text changes only when they do.
-  private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false };
+  private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false, boss: -2, angry: false };
 
   init(): void {
     void this.build();
@@ -66,8 +66,9 @@ export class GameHudSystem extends createSystem({}) {
     holder.position.set(0, PARKED_Y, 0);
     this.overEntity = this.world.createTransformEntity(holder);
     holder.add(over);
-    for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text']) this.el[id] = hud.getElementById(id) as El | null;
+    for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
     for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button']) this.el[id] = over.getElementById(id) as El | null;
+    this.set('boss-row', { display: 'none' }); // shown while a boss is alive
     const restart = () => this.game?.setValue(GameState, 'restart', true);
     this.el['restart-button']?.addEventListener('click', restart);
     this.cleanupFuncs.push(() => this.el['restart-button']?.removeEventListener('click', restart));
@@ -106,6 +107,17 @@ export class GameHudSystem extends createSystem({}) {
       } else {
         this.set('wave-text', { text: `Wave ${wave}` });
         this.set('left-text', { text: `${left} left` });
+      }
+    }
+    // Phase 12 E5: the boss's health, shown only while one is alive (steps of 1%).
+    const boss = Math.round((g.getValue(GameState, 'boss') ?? -1) * 100);
+    const angry = !!g.getValue(GameState, 'bossAngry');
+    if (boss !== L.boss || angry !== L.angry) {
+      if ((boss < 0) !== (L.boss < 0)) this.set('boss-row', { display: boss < 0 ? 'none' : 'flex' });
+      L.boss = boss; L.angry = angry;
+      if (boss >= 0) {
+        this.set('boss-fill', { width: Math.max(0.01, (BAR_WIDTH * boss) / 100), backgroundColor: angry ? '#ff3030' : '#e04dff' });
+        this.set('boss-text', { text: angry ? 'Angry!' : 'Boss' });
       }
     }
     const score = g.getValue(GameState, 'score') ?? 0;

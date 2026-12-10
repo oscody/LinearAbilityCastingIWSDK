@@ -12,7 +12,8 @@ import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
 import { impAttacks, takeHits } from './gameRules.js';
-import { KINDS, kindOf } from '../enemies/enemyKinds.js';
+import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
+import { isAngry } from '../enemies/bossAttacks.js';
 import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
@@ -44,6 +45,9 @@ export class GameSystem extends createSystem({}) {
   private smashes0 = 0;
   /** Phase 12 E4: stalker landings on you so far. */
   private landHits0 = 0;
+  /** Phase 12 E5: bosses killed so far (health back for each). */
+  private bossKills0 = 0;
+  private bossAttacks0 = 0;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
@@ -154,11 +158,32 @@ export class GameSystem extends createSystem({}) {
 
     this.camera.getWorldPosition(_head);
     let hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
-    // Phase 12 E4: a stalker landing on you counts as a hit too.
+    // Phase 12 E4/E5: a stalker landing on you, or a boss attack, counts as a hit too.
     if (p.landHits !== this.landHits0) {
       hits += p.landHits - this.landHits0;
       this.landHits0 = p.landHits;
       if (p.landDamage > p.hitDamage) p.hitDamage = p.landDamage;
+    }
+    p.landDamage = 0;
+    // Phase 12 E5: the boss on the wrist panel; health back when it dies.
+    let boss = -1, angry = false;
+    for (let i = 0; i < p.max; i++) {
+      if (!p.alive[i] || p.dying[i] > 0 || p.kind[i] !== KIND.boss) continue;
+      boss = Math.max(0, p.hp[i] / (p.maxHp[i] || 1));
+      angry = isAngry(p, i);
+      break;
+    }
+    s.setValue(GameState, 'boss', boss);
+    s.setValue(GameState, 'bossAngry', angry);
+    if (p.bossAttacks !== this.bossAttacks0) {
+      this.bossAttacks0 = p.bossAttacks;
+      this.audio.play('impHit', 1.6, 0.35); // stand-in until E6: a low rumble as it starts
+    }
+    if (p.bossKills !== this.bossKills0) {
+      this.bossKills0 = p.bossKills;
+      this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.bossHeal);
+      this.buzz(0.8, 250);
+      this.audio.play('waveCleared');
     }
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
@@ -201,6 +226,9 @@ export class GameSystem extends createSystem({}) {
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
     this.landHits0 = impField.pool?.landHits ?? 0;
+    this.bossKills0 = impField.pool?.bossKills ?? 0;
+    this.bossAttacks0 = impField.pool?.bossAttacks ?? 0;
+    impField.bolts.clear();
     this.points0 = impField.pool?.points ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
     this.combos0 = impField.pool?.combos ?? 0;

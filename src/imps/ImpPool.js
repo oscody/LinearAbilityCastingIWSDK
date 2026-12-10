@@ -61,7 +61,26 @@ export class ImpPool {
     this.leapZ = new Float32Array(max);
     this.leapCd = new Float32Array(max);
     this.lift = new Float32Array(max);
-    /** Running counts: leaps started, cancelled (snare), landing hits on you. */
+    /** Phase 12 E5, the boss's attacks (`bossAttacks.js`): which one (0
+     *  none, 1 slam, 2 barrage, 3 charge), its time, whether the charge has
+     *  hit you, how many it has done, time to the next; the charge's start,
+     *  direction, length and how far it has run. */
+    this.atk = new Uint8Array(max);
+    this.atkT = new Float32Array(max);
+    this.atkHit = new Uint8Array(max);
+    this.atkTurn = new Uint8Array(max);
+    this.atkCd = new Float32Array(max);
+    this.atkX = new Float32Array(max);
+    this.atkZ = new Float32Array(max);
+    this.atkDX = new Float32Array(max);
+    this.atkDZ = new Float32Array(max);
+    this.atkLen = new Float32Array(max);
+    this.atkRun = new Float32Array(max);
+    /** Running counts: boss attacks started, bosses killed. */
+    this.bossAttacks = 0;
+    this.bossKills = 0;
+    /** Running counts: leaps started, cancelled (snare), hits on you from
+     *  landings and boss attacks, and the biggest of them since last read. */
     this.leaps = 0;
     this.leapsCancelled = 0;
     this.landHits = 0;
@@ -98,6 +117,11 @@ export class ImpPool {
       this.leapT[i] = 0;
       this.lift[i] = 0;
       this.leapCd[i] = 0.8; // LEAP.firstAfter (kept here: no import cycle)
+      this.atk[i] = 0;
+      this.atkT[i] = 0;
+      this.atkRun[i] = 0;
+      this.atkTurn[i] = 0;
+      this.atkCd[i] = 4; // BOSS.firstAfter
       this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;

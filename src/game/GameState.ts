@@ -18,6 +18,8 @@ export const GameState = createComponent('GameState', {
   left: { type: Types.Int32, default: 0, help: 'Imps of this wave still to walk in or alive' },
   score: { type: Types.Int32, default: 0, help: 'Points this game (10 a kill)' },
   best: { type: Types.Int32, default: 0, help: 'Best score on this device' },
+  boss: { type: Types.Float32, default: -1, help: 'Phase 12 E5: the boss\'s health, 0..1 of full (-1 = no boss)' },
+  bossAngry: { type: Types.Boolean, default: false, help: 'Phase 12 E5: the boss is below half health' },
   restart: { type: Types.Boolean, default: false, help: 'Test hook: set true to restart now' },
   godMode: { type: Types.Boolean, default: false, help: 'Test hook: imps still hit, but your health never drops' },
 });

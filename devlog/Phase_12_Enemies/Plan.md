@@ -313,3 +313,59 @@ headset sits on the desk; god mode, hits counted.
   (`impWalk`: `held` while `windup > 0`). The node dodge test had moved
   you but never let the bruiser walk, so it passed. It now walks it too.
   151 pass; tsc clean.
+
+**E5 (boss): done 2026-12-10, Quest-checked (no picture yet).** Owner: "go".
+- `src/enemies/bossAttacks.js` (`BOSS`, `stepBoss`, `Bolts`): every 5.5 s
+  (first 4 s after it walks in) the boss stops and does one attack, each
+  with a warning first. It watches you while it warns.
+  - **Slam** (you within 3 m): a ring 3.5 m round it fills in for 1.15 s,
+    then hits (25) if you're inside. Smaller than the donor's 6.2 m so you
+    can slide out from where it stands (~0.6 s).
+  - **Bolts** (further): it rears back 0.75 s, then throws 5 bolts in a
+    60° fan at where you are (6.5 m/s, chest height, 12 each). Step
+    sideways between them. Ice stops them.
+  - **Charge** (5 m or more, taking turns with bolts): a lane on the floor
+    points at you for 1 s, then it rushes 11 m/s (donor 16.5) to 3 m past
+    where you were (22 if it runs into you). Snare slows the rush to 35%;
+    it crashes through ice.
+  - **Angry** below half health: warnings × 0.72, attacks × 0.7 as often,
+    7 faster bolts; its body glows, the floor warnings turn red, the wrist
+    says "Angry!".
+- Hits go in the same running count as a stalker landing
+  (`ImpPool.landHits`), so the safe window and god mode work as before.
+  While it attacks it doesn't walk or swing.
+- `src/enemies/BossMarks.ts`: slam ring + filling disc, charge lane +
+  fill running toward you, small ring at its feet for the bolts, and the
+  bolts. Four instanced meshes, drawn only while something is up.
+- **Wrist panel:** a magenta boss bar under your health, shown while a
+  boss is alive (`GameState.boss`, `bossAngry`).
+- **Killing it** gives +25 health (`GAME.bossHeal`) with a buzz.
+- **Waves:** every 3rd wave the boss walks in first and the rest of the
+  wave is halved (`GAME.bossEvery`, `bossWaveShare`). Wave 1 still has
+  the test extras.
+- Sounds: stand-ins until E6 (a low crack as it starts an attack; the
+  wave-cleared chime when it dies).
+- Tests: `tests/boss.test.mjs` (11: each attack hits standing and misses
+  when dodged, slam timing, ice stops bolts, snare slows the charge, the
+  charge breaks ice, angry, no walking mid-attack, kill, boss waves).
+  162 pass; tsc clean.
+- Quest (`scripts/perf/boss-quest-test.mjs`, player moved by the stick
+  input, god mode):
+
+  | case | moved | result |
+  | --- | --- | --- |
+  | slam, stand | 0 | hit |
+  | slam, step back | 2.32 m | 4.35 m from it: **missed** |
+  | bolts, stand | 0 | 1 bolt of 5 hit |
+  | bolts, sidestep after the throw | 1.25 m | **all missed** |
+  | charge, stand | 0 | hit |
+  | charge, step aside in the warning | 2.18 m | **missed** |
+  | boss attacking + 2 bruisers + 13 imps | | **11.1 ms** (p95 13.2, worst 20), 3 attacks, 10 bolts |
+  | boss at 40% | | wrist 0.40, angry; killed: +25 health (50 → 75), wrist bar gone |
+
+  No errors. Speed goal (13.9 ms) met.
+- **No picture:** the headset showed the room (passthrough) instead of the
+  game while the session ran, probably its boundary on the desk. To retake
+  once the headset is set right.
+- **On the way, a Quest gotcha (lesson 8.29):** the browser had been closed
+  in the headset, so the page got no frames and the game never started.
