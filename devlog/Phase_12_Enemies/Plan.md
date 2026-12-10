@@ -427,6 +427,7 @@ if the owner made that game), or free sounds found online.
   tsc clean.
 - Quest, plain URL: no benchmark, readout up ("ICE L10 READY"). In 25 s
   only one cast, fired by a trigger release.
-- Still: the plain URL uses the original ice effects ("ORIGINAL" on the
-  readout), not V2 (`?vfx=v2`), which all our measurements use. The owner
-  decides whether V2 becomes the default.
+- Owner: V2 effects are now the default on the plain URL (play what we
+  measure); `?vfx=original` brings back the originals, and the `on`/`frost`
+  benchmark suites keep them. Quest, plain URL: readout "V2 • LIVE VIEW",
+  90 FPS (p95 12.0 ms); no benchmark.
