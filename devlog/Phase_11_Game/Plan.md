@@ -337,3 +337,13 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   shown best now follows the score the moment it passes it; it is still
   saved only at wave end or death. Quest: score 700 over a saved 640 showed
   "Best 700" at once, storage stayed 640 until death, then 700.
+
+**Starter panel back in VR (owner, 2026-12-09).** G4 had hidden the
+"Hello, Immersive Web!" panel in VR. The owner wants it, with its "Exit to
+Browser" button, in the middle of the arena: it now stands high above the
+middle (0, 3.4, -2.2), tilted 34° down to face you, at scale 0.5
+(`public/scenes/main.iwsdk.scene.json`, `src/panel.ts`). Quest: it shows in
+VR with "Exit to Browser", up out of the way; the ray has no length limit,
+so it can be clicked from anywhere it can be seen. Not tested: a real click
+(controllers on the desk), and whether it can overlap the game-over panel
+if you die looking up at it.

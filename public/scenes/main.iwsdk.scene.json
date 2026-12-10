@@ -90,10 +90,15 @@
       "transform": {
         "position": [
           0,
-          1.6,
-          -2
+          3.4,
+          -2.2
         ],
-        "scale": 0.4
+        "rotationDeg": [
+          34,
+          0,
+          0
+        ],
+        "scale": 0.5
       },
       "components": {
         "RayInteractable": {},
