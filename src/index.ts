@@ -18,11 +18,16 @@ import { CrystalBench } from './debug/CrystalBench.js';
 import { ImpSystem } from './imps/ImpSystem.js';
 import { GameSystem } from './game/GameSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
+import { loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
+
+// Phase 13 S1: every game file has arrived and run by now.
+loadingStep(50, 'Raising the courtyard…', 'code');
 
 World.create(
   document.getElementById('scene-container') as HTMLDivElement,
   projectOptions,
 ).then((world) => {
+  loadingStep(75, 'Waking the imps…', 'world');
   // Shared VFX uniforms and the scaled simulation clock. Runs before anything
   // that samples them.
   world.registerSystem(FrameUniformSystem, { priority: -10 });
@@ -43,4 +48,12 @@ World.create(
   // Last, so its renderer.info read reflects a full frame of work.
   world.registerSystem(PerfSystem, { priority: 100 });
   world.registerSystem(PanelSystem);
+  loadingStep(90, 'Lighting the braziers…', 'systems');
+  // Ready once a few frames have drawn (the first ones build the art).
+  let frames = 0;
+  const tick = () => { if (++frames < 4) requestAnimationFrame(tick); else { loadingStep(100, 'Ready', 'frames'); loadingReady(world); } };
+  requestAnimationFrame(tick);
+}).catch((err) => {
+  loadingFailed(err);
+  throw err;
 });

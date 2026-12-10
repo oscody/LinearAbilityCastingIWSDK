@@ -1,0 +1,48 @@
+# Roadmap after Phase 12 (2026-12-10)
+
+Where the VR spell game stands after the enemies phase, what is missing, and the order we agreed to work in. Written by Claude Code from our session on 2026-12-10.
+
+Related: `devlog/Pillowfort/GooglePillowfort.md` (the feature checklist), `devlog/Phase_12_Enemies/Plan.md`, `devlog/Phase_13_StartScreens/Plan.md`.
+
+## Where we are (Phase 12, enemies)
+
+Branch `Phase_12_Enemies`, not merged to master yet.
+
+- Built: bruiser (smashes ice, wound up swing you can dodge), stalker (marks the floor and leaps on you), boss (slam, bolts, charge, angry at half health, wrist health bar, every 3rd wave).
+- Sounds for the new enemies are made in code. I compared them with the PillowFort v2 sound files, played the game, and kept the code ones.
+- Fixed: the plain game address used to start an old ice benchmark that cast ice by itself and hid the spell readout. The plain address is now the game, with the V2 effects by default.
+- Bot play test on the Quest (5 minutes): no errors, no stuck enemies, all sounds fire, about 11.7 ms a frame.
+
+### Still to do in Phase 12
+
+- Wave 1 still has every enemy kind including the boss (left from testing). Switch to the real mix: imps first, bruiser from wave 2, stalker from wave 3, boss every 3rd wave.
+- The boss seems too slow to kill (2500 health in wave 1, spells do 60 to 90 a hit). Measure damage per spell, then lower its health if needed.
+- Find one 1.9 second freeze seen in the bot test (probably a restart).
+- Bot play test again, then I play a final round.
+- Report, then decide on merging to master.
+
+## Missing: the start of the game
+
+A new player today would not know what to do.
+
+- **Loading screen:** none. The Quest browser shows a blank page while the game builds its art in code. Load time not measured yet.
+- **Title screen / UI:** the panel in VR is still the IWSDK sample panel ("Hello, Immersive Web!", "Enter XR", "Exit to Browser"). Our own UI is only the wrist panel (health, boss bar, wave, score) and the game over panel. The floating spell readout (FPS, spell, level, countdown) is a test tool, not game UI. No settings (volume, left handed, comfort).
+- **Tutorial:** none. Nothing teaches casting (hold trigger, aim, let go), switching spells (B), levels (X/Y), walking, or what each enemy warning means (floor mark, slam ring, charge lane).
+
+Reference for the look: the PillowFort v2 title screen (dark navy panel, gold border, gold title in the MedievalSharp font, a one line story, a controls list, a big Start button). `/Users/bogle/Dev/VR/open_source/PillowFort/v2/arcane-tempest-arena-20b4a651-fadd-4559-a44b-a28619f60238/index.html`. It has no real loading screen.
+
+## Options after Phase 12
+
+1. **Earning your power:** start at low spell levels, level up from kills or cleared waves, maybe pick an upgrade between waves. Today any level 0 to 10 is picked with X/Y, so there is nothing to work toward.
+2. **Escapes when surrounded:** Thunder pulse (shockwave around you) and Blink dash (teleport to a clear spot).
+3. **Polish:** death sounds for bruiser and stalker, music, bigger hit effects, the boss stunned when it charges into a pillar.
+4. **Arena extras:** breakable pillars, exploding crystals, rune tiles.
+5. **Two players casting against each other** (planned since 2026-12-03). Biggest job; we have never built multiplayer.
+6. **Speed check of the snare combo:** snare plus thunder measured 19 ms a frame, over budget.
+
+## Agreed order
+
+- **Now: title screen and loading screen**, based on the PillowFort v2 look (Phase 13 started 2026-12-10).
+- Finish Phase 12 (the list above) and merge.
+- Tutorial and real spell UI (spell picker or icons on the hand, test readout off for players).
+- Earning your power, then escapes.
