@@ -5,13 +5,14 @@
  * Keeps the spells free of an import on the imp system.
  */
 import { IMPS } from './impSettings.js';
+import { Walls } from './iceWalls.js';
 import { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps } from './impHits.js';
 
 /** Phase 11: `frozen` = game over, imps stand still and none walk in;
  * `waves` = the game's waves decide who walks in (ImpSystem's `wanted` test
- * hook is off).
- * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean }} */
-export const impField = { pool: null, frozen: false, waves: false };
+ * hook is off). Phase 12: `walls` = standing ice imps can't walk through.
+ * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean, walls: Walls }} */
+export const impField = { pool: null, frozen: false, waves: false, walls: new Walls() };
 
 export { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps };
 

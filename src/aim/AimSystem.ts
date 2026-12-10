@@ -31,8 +31,8 @@
  * devlog/Phase_4_Aiming/Plan.md.
  */
 import {
-  AdditiveBlending, createSystem, CylinderGeometry, Entity, InputComponent, MathUtils, Mesh, MeshBasicMaterial, Vector3,
-  VisibilityState,
+  AdditiveBlending, createSystem, CylinderGeometry, Entity, InputComponent, MathUtils, Mesh, MeshBasicMaterial, Quaternion,
+  Vector3, VisibilityState,
 } from '@iwsdk/core';
 import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
@@ -41,7 +41,8 @@ import { CastSystem } from '../abilities/CastSystem.js';
 import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
 import { CastShape, castShapeOf, settings } from '../config/settings.js';
 import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
-import { aimTarget, resolveAim } from './aimMath.js';
+import { acrossLine, aimTarget, resolveAim, twisted } from './aimMath.js';
+import { ICE_WALL } from '../config/iceWall.js';
 import { AimState } from './AimState.js';
 import { groundHeightAt } from '../arena/layout.js';
 
@@ -62,6 +63,8 @@ const PAD_SETTLE_S = 0.25;
 /** Cooldowns at least this long buzz when they end; shorter ones would buzz after every cast. */
 const READY_BUZZ_MIN_S = 1;
 const FORWARD = new Vector3(0, 0, -1);
+/** Scratch: the fence's start on the floor, for the indicator. */
+const _fenceStart = new Vector3();
 
 /**
  * Held forms start on the press, follow the hand while the trigger is down and
@@ -101,7 +104,14 @@ export class AimSystem extends createSystem({}) {
    * set, the aim is held at this floor point and the trigger counts as held.
    * Set it from a CDP script via the system instance; null in normal play.
    */
-  public debugHold: { x: number; z: number; y?: number; fwd?: number } | null = null;
+  public debugHold: { x: number; z: number; y?: number; fwd?: number; across?: boolean } | null = null;
+  /** Phase 12 E2: the ice line goes across (a fence) rather than ahead: wrist twisted, ice level 7+. */
+  public across = false;
+  private twistedNow = false;
+  private shownAcross = false;
+  private fence = { x: 0, z: 0, dirX: 0, dirZ: 1, yaw: 0 };
+  private handQuat = new Quaternion();
+  private handSide = new Vector3();
   /** Test only: ignore the real controllers (a resting controller can hold its trigger down). */
   public debugIgnorePad = false;
   /** Phase 11: game over. No aiming or casting; after it, the trigger must
@@ -357,7 +367,12 @@ export class AimSystem extends createSystem({}) {
       this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
       this.handOrigin.copy(this.rayOrigin);
       this.handDir.copy(this.rayDir);
+      // Wrist twist: how far the hand's sideways axis tips up or down.
+      space.getWorldQuaternion(this.handQuat);
+      this.handSide.set(1, 0, 0).applyQuaternion(this.handQuat);
+      this.twistedNow = twisted(this.handSide.y, this.twistedNow, ICE_WALL.twistOn, ICE_WALL.twistOff);
     }
+    if (this.debugHold) this.twistedNow = !!this.debugHold.across;
     // Shard and Frost (ice) and Spark and Arc (thunder) come from the hand,
     // aimed where it points.
     const form = this.form;
@@ -366,14 +381,24 @@ export class AimSystem extends createSystem({}) {
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
+    // Ice from level 7: a twisted wrist lays the line across, centred where you aim.
+    this.across = this.twistedNow && this.element === 'ice' && this.level >= ICE_WALL.acrossFrom && !shardForm;
+    if (this.across) acrossLine(this.origin, this.aim, ICE_WALL.acrossLength, this.fence);
 
     // While held, remember what the arrow shows. Letting go fires exactly that,
     // so a wobble (or the ray leaving the floor) as the finger lifts can't move
     // or cancel the shot. Then fire if legal, otherwise refuse (source's confirm()).
     if (this.armed) {
-      this.shownOrigin.copy(this.origin);
-      this.shownDirection.copy(this.direction);
-      this.shownDistance = this.aim.distance;
+      this.shownAcross = this.across;
+      if (this.across) {
+        this.shownOrigin.set(this.fence.x, this.origin.y, this.fence.z);
+        this.shownDirection.set(this.fence.dirX, 0, this.fence.dirZ);
+        this.shownDistance = ICE_WALL.acrossLength;
+      } else {
+        this.shownOrigin.copy(this.origin);
+        this.shownDirection.copy(this.direction);
+        this.shownDistance = this.aim.distance;
+      }
       this.shownLegal = this.hasHit && this.aim.valid;
       this.shownHandOrigin.copy(this.handOrigin);
       this.shownHandDir.copy(this.handDir);
@@ -401,7 +426,11 @@ export class AimSystem extends createSystem({}) {
     const zoned = castShapeOf(this.element) === CastShape.ZONE;
     this.indicator.setVisible(visible && !shardForm && !zoned);
     this.zone.setVisible(visible && !shardForm && zoned);
-    if (visible && !shardForm && !zoned) {
+    if (visible && !shardForm && !zoned && this.across) {
+      // The fence: the floor arrow lies across, from one end to the other.
+      _fenceStart.set(this.fence.x, this.origin.y, this.fence.z);
+      this.indicator.update(_fenceStart, this.fence.yaw, ICE_WALL.acrossLength, this.reveal, this.aim.valid);
+    } else if (visible && !shardForm && !zoned) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
     } else if (visible && !shardForm && zoned) {
       const radius = Math.max(0.05, Number(levelValue(this.element, this.level, 'zoneRadius') ?? 1));
@@ -560,6 +589,8 @@ export class AimSystem extends createSystem({}) {
           : handBolt
             ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
             : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element, this.floorPose());
+      // Phase 12 E2: tell ice it is a fence (it lays its pillars evenly along it).
+      if (spawned && this.shownAcross) (spawned as unknown as { across: boolean }).across = true;
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;

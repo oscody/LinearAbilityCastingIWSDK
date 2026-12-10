@@ -43,6 +43,8 @@ export class ImpSystem extends createSystem({}) {
   private state!: Entity;
   private obstacles!: Float32Array;
   private spawnTimer = 0;
+  /** The shared field (pool, walls), for tests: a fresh import can be a second copy (lesson 8.26). */
+  public readonly field = impField;
   /** Phase 11 G1: the locomotor's `slide`, wrapped so imps are solid. */
   private solid = false;
   private blockedFrames = 0;
@@ -151,7 +153,7 @@ export class ImpSystem extends createSystem({}) {
       }
     }
     this.camera.getWorldPosition(_head);
-    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS);
+    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
     this.state.setValue(ImpState, 'killed', this.pool.kills);

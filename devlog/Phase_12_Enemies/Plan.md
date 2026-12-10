@@ -124,3 +124,44 @@ Each new kind adds one or two draw calls, not one per enemy.
   out to the surface. The test now takes the game's own components rather
   than importing them again: after a branch switch, a fresh import of
   `GameState.ts` was a second copy and threw "already exists".
+
+**E2 (ice wall): done 2026-12-09 (owner: "go", ahead of E1), Quest-checked.**
+- `src/imps/iceWalls.js`: up to 6 walls, each a strip on the floor (segment
+  + radius). `wayRound`: if a wall is between an imp and you, it heads past
+  the nearer end (on its own side; once past the end, round the corner to
+  your side). `pushOut`: an imp is never inside one. Used by `stepImps`
+  (`impField.walls`).
+- `src/abilities/IceAbility.js`: while its pillars stand (levels 5-10) a
+  line holds a wall slot covering the stretch where pillars taller than
+  0.9 m have risen, as wide as the band there (×0.8, the gaps between
+  pillars); freed when they sink. Ankle-high crystals near you don't count.
+- **Across** (`src/config/iceWall.js`, `aimMath.acrossLine`/`twisted`,
+  `AimSystem`): from ice level 7, a wrist twist (the hand's sideways axis
+  tipped past 0.6 up or down, back below 0.45) lays a 7 m fence across,
+  centred where you aim; the floor arrow lies across to show it. The fence
+  stands full height all along, pillars spread evenly, 0.6 m half-width.
+- **Bug found by the test, fixed:** imps walked to a point past the end of
+  the fence on their side, but the line from there to you still clipped
+  the end, so they were sent back to the same point and stood there (0 of
+  10 got round). Once past an end they now aim round the corner.
+- Tests: `tests/iceWall.test.mjs` (8: distances, slots, way round, push
+  out, a crowd of 10 behind a 7 m fence never inside it and 8+ reach you
+  round the ends, the fence's place, the twist's on/off gap). 125 pass; tsc
+  clean.
+- Quest (`scripts/perf/wall-quest-test.mjs`, 12 imps walking in from 12 m,
+  ice cast 6-8 m out; picture `concept/ice-fence-v1.jpg`):
+
+  | | wall | imps inside the ice | reached you in 5 s | frame time |
+  | --- | --- | --- | --- | --- |
+  | L7 across (twisted) | 6.8 m fence | 0 | 4 of 12 (round the ends) | 11.3 ms (p95 13.9) |
+  | L10 lane | 5.0 m, 1.6 m wide | 0 | 2 | 11.8 (p95 15.0) |
+  | L7 lane (not twisted) | 4.5 m | 0 | 2 | 11.3 (p95 13.5) |
+
+  Wall slots all freed afterwards; no errors. Being solid costs nothing.
+- **Not tested: the twist with a real controller in a hand.** On the desk
+  the headset tracked hands, not controllers (lesson 8.18), and a resting
+  hand reads as twisted (-0.89). With a controller held normally its
+  sideways axis is level (ahead); a 90° wrist turn tips it up (across).
+- The wall stands as long as the spell's own pillars: 2.8-3.6 s by level,
+  not the 5 s assumed in the plan. Tune after playing.
+- Bruisers and the boss smashing through comes with them (E3, E5).

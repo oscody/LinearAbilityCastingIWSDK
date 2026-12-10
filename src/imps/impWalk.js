@@ -9,7 +9,15 @@
  *
  * 64 imps make 2,016 pairs, a few microseconds, so separation checks every
  * pair instead of keeping a grid.
+ *
+ * Phase 12 E2: standing ice is a wall (`iceWalls.js`): an imp whose way to
+ * the player is blocked heads round the nearer end, and is never inside one.
  */
+import { pushOut, wayRound } from './iceWalls.js';
+
+/** Scratch for the wall helpers (no allocation per frame). */
+const _round = new Float32Array(2);
+const _out = new Float32Array(2);
 
 /**
  * Every round obstacle on the floor as packed [x, z, radius] triples.
@@ -36,8 +44,9 @@ export function buildObstacles(layout, brazierFootprint) {
  * @param {number} tz player z
  * @param {Float32Array} obs from `buildObstacles`
  * @param {typeof import('./impSettings.js').IMPS} c
+ * @param {import('./iceWalls.js').Walls | null} [walls] standing ice
  */
-export function stepImps(p, dt, tx, tz, obs, c) {
+export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
   const R = c.radius;
   const nObs = obs.length / 3;
   const maxTurn = c.turnRate * dt;
@@ -63,6 +72,12 @@ export function stepImps(p, dt, tx, tz, obs, c) {
 
     let face = Math.atan2(dx, dz);
     if (p.root[i] <= 0 && d > c.stopDistance) {
+      // Ice in the way: head for the way round instead of straight at you.
+      if (walls && wayRound(walls, x, z, tx, tz, R, _round)) {
+        const rx = _round[0] - x, rz = _round[1] - z;
+        const rl = Math.hypot(rx, rz) || 1e-6;
+        dx = rx / rl; dz = rz / rl;
+      }
       // Steer: for each pillar ahead and in the way, lean sideways off it.
       let sx = dx, sz = dz;
       for (let k = 0; k < nObs; k++) {
@@ -125,6 +140,7 @@ export function stepImps(p, dt, tx, tz, obs, c) {
       x = obs[k * 3] + (ox / e) * rr;
       z = obs[k * 3 + 1] + (oz / e) * rr;
     }
+    if (walls && pushOut(walls, x, z, R, _out)) { x = _out[0]; z = _out[1]; }
     const fromCentre = Math.hypot(x, z);
     if (fromCentre > c.wallRadius) { x *= c.wallRadius / fromCentre; z *= c.wallRadius / fromCentre; }
     const px = x - tx, pz = z - tz;
