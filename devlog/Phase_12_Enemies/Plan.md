@@ -416,3 +416,17 @@ if the owner made that game), or free sounds found online.
   No errors. Speed goal met.
 - Still to come: separate death sounds for the bruiser and stalker (now the
   imp pop), music (later).
+
+**Fix (owner report, 2026-12-10): ice casting by itself, spell readout gone.**
+- Cause: the owner opened the plain URL (no `?bench=off`). There, the old
+  Phase 4-5 ice benchmark (CrystalBench) took control and cast ice on its
+  own schedule, and the head-locked readout (FPS, spell, level, countdown)
+  was only built with `?bench=off`.
+- Fix (`src/v2/VfxVersion.ts`): a plain URL is now the game, the same as
+  `?bench=off`. The original ice suite needs `?bench=on`. 170 tests pass;
+  tsc clean.
+- Quest, plain URL: no benchmark, readout up ("ICE L10 READY"). In 25 s
+  only one cast, fired by a trigger release.
+- Still: the plain URL uses the original ice effects ("ORIGINAL" on the
+  readout), not V2 (`?vfx=v2`), which all our measurements use. The owner
+  decides whether V2 becomes the default.

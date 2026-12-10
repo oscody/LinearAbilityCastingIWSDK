@@ -5,6 +5,10 @@ The original `src/particles/ParticleSystem.js`, `src/effects/GroundDecals.js`,
 contains independent copies of the two effect implementations, plus opt-in wiring.
 Plain URLs use the original services. This is not a second application scaffold.
 
+**Since 2026-12-10 a plain URL is the normal game** (you cast, the readout
+shows), the same as `?bench=off`. The original ice benchmark suite, which used
+to start on a plain URL, now needs `?bench=on`.
+
 - `ParticleSystemV2.js`: original particle implementation with an alternative
   SMOKE mask. Two animated 2D value-noise octaves replace three 3D simplex octaves.
   Only `ice.mist` uses this copy, through `ParticleEngineV2.js`.
