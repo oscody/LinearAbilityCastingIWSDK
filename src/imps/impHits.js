@@ -30,6 +30,7 @@ export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
   p.hp[i] -= effect.damage;
   p.flash[i] = FLASH_TIME;
+  p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
   if (effect.root) p.root[i] = Math.max(p.root[i], effect.root);
   if (effect.knock) { p.x[i] += kx * effect.knock; p.z[i] += kz * effect.knock; }

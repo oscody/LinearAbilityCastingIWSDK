@@ -30,6 +30,8 @@ export class ImpPool {
     this.count = 0;
     /** Imps killed since made (each counted once, when its health ran out). */
     this.kills = 0;
+    /** Phase 11 G5: spell hits that landed (each imp once per hit), for the hit sound. */
+    this.hits = 0;
     this._next = 0;
   }
 

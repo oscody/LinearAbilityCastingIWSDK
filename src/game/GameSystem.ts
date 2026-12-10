@@ -7,6 +7,7 @@
  */
 import { createSystem, type Entity, InputComponent, Object3D, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimSystem } from '../aim/AimSystem.js';
+import { GameAudio } from './GameAudio.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
@@ -36,6 +37,9 @@ export class GameSystem extends createSystem({}) {
   private score = 0;
   private best = 0;
   private kills0 = 0;
+  private hits0 = 0;
+  /** G5: the game's sounds (made in code). Public for tests. */
+  public audio!: GameAudio;
   /** Gates take turns (from a random one each wave), so a wave comes from all sides. */
   private gateTurn = 0;
   private spawnOne = (_kind: string, health: number, speed: number): boolean => {
@@ -51,11 +55,25 @@ export class GameSystem extends createSystem({}) {
     this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best });
     this.flash = new HurtFlash(this.camera);
     this.cleanupFuncs.push(() => this.flash.dispose());
+    this.audio = new GameAudio();
+    this.cleanupFuncs.push(() => this.audio.dispose());
+    // The Quest starts audio suspended, and entering VR from the browser's
+    // own button is no user gesture (lesson 7.3): try on every change of
+    // view, and below on every trigger pull until it runs. Quiet while the
+    // headset menu covers the game (lesson 7.8).
+    this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
+      if (v === VisibilityState.VisibleBlurred) this.audio.sleep();
+      else this.audio.wake();
+    }));
   }
 
   update(delta: number): void {
     const dt = Math.min(delta, 0.1);
     const s = this.state;
+    if (!this.audio.running) {
+      const pad = this.input.xr.gamepads.right;
+      if (pad?.getButtonDown(InputComponent.Trigger)) this.audio.wake();
+    }
     if (s.getValue(GameState, 'restart')) { s.setValue(GameState, 'restart', false); this.restart(); }
 
     if (s.getValue(GameState, 'over')) {
@@ -79,7 +97,15 @@ export class GameSystem extends createSystem({}) {
     if (vis === VisibilityState.VisibleBlurred) return;
 
     // Score: every kill since the last frame (the pool counts each once).
+    // Sounds for spell hits and kills: one per frame, louder for a crowd.
+    if (p.hits !== this.hits0) {
+      const n = p.hits - this.hits0;
+      this.hits0 = p.hits;
+      this.audio.play('impHit', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.2);
+    }
     if (p.kills !== this.kills0) {
+      const n = p.kills - this.kills0;
+      this.audio.play('impPop', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.25);
       this.score += (p.kills - this.kills0) * GAME.pointsPerKill;
       this.kills0 = p.kills;
       s.setValue(GameState, 'score', this.score);
@@ -92,10 +118,12 @@ export class GameSystem extends createSystem({}) {
       if (event === 'wave') {
         this.gateTurn = (Math.random() * 4) | 0;
         this.buzz(0.5, 120);
+        this.audio.play('waveStart');
       } else if (event === 'cleared') {
         this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.breakHeal);
         this.saveBest();
         this.buzz(0.4, 60);
+        this.audio.play('waveCleared');
       }
       s.setValue(GameState, 'wave', this.waves.wave);
       s.setValue(GameState, 'onBreak', this.waves.onBreak);
@@ -112,6 +140,7 @@ export class GameSystem extends createSystem({}) {
       s.setValue(GameState, 'hitsTaken', (s.getValue(GameState, 'hitsTaken') ?? 0) + 1);
       this.flashLeft = GAME.hurtFlashTime;
       this.buzz(0.7, 80);
+      this.audio.play('youHurt', 1, 0.95 + Math.random() * 0.1);
     }
     s.setValue(GameState, 'health', this.you.health);
     this.flashLeft = Math.max(0, this.flashLeft - dt);
@@ -130,6 +159,7 @@ export class GameSystem extends createSystem({}) {
     impField.frozen = true;
     this.world.getSystem(AimSystem)?.setDisabled(true);
     this.buzz(1, 400);
+    this.audio.play('gameOver');
   }
 
   private restart(): void {
@@ -143,6 +173,7 @@ export class GameSystem extends createSystem({}) {
     this.waves.reset();
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
+    this.hits0 = impField.pool?.hits ?? 0;
     s.setValue(GameState, 'score', 0);
     s.setValue(GameState, 'wave', 0);
     s.setValue(GameState, 'onBreak', true);

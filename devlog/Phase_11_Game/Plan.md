@@ -247,3 +247,33 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
 
 - Not tested: the wrist panel's place on a real wrist, the ray click by a
   hand (controllers untracked on the desk).
+
+**G5 (sound): done 2026-12-09, Quest-checked (except by ear).**
+- `src/game/sounds.js`: six sounds made in code from seeded noise and sine
+  waves (imp hit, imp pop, you hurt, wave start, wave cleared, game over),
+  each faded out over its last 20 ms so none ends in a click. Volumes set by
+  measured loudness (lesson 7.6): hurt and game over loudest, a hit quietest.
+- `src/game/GameAudio.ts`: one AudioContext; every sound rendered into a
+  buffer once at start; a compressor on the master. At most 4 of one sound at
+  once and 40 ms apart; a hit on several imps in one frame is one louder
+  sound; small pitch changes so repeats don't drone. Not positional (7.8).
+  Wakes on any change of view and on every trigger pull until it runs; sleeps
+  while the headset menu is up.
+- `ImpPool.hits` counts spell hits (set in `hurtImp`), as `kills` already
+  counted kills; `GameSystem` plays a sound when either goes up.
+- Tests: `tests/sounds.test.mjs` (every sample finite and within ±1, each
+  sound audible, no click at the end, same every load, the loudness order).
+  116 pass; tsc clean.
+- Quest (`scripts/perf/sound-quest-test.mjs`):
+
+  | | Result |
+  | --- | --- |
+  | audio in VR | running, 48 kHz, 4 ms base latency |
+  | frame time, quiet vs a 3 s storm of ~800 sounds | 11.2 ms vs 11.1 ms (p95 13.4 vs 13.2) |
+  | wave fight (god mode, 14 s) | hit, pop and hurt sounds fire; game over plays once |
+  | errors | none |
+
+- Not tested: how it sounds (needs a person wearing the headset), and
+  whether audio starts by itself in real use. It was already running before
+  VR here, but the test script's commands count as a user gesture, so that
+  proves nothing. The trigger-pull wake-up is there for that case.
