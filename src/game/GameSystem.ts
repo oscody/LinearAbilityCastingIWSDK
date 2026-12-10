@@ -38,6 +38,7 @@ export class GameSystem extends createSystem({}) {
   private best = 0;
   private kills0 = 0;
   private hits0 = 0;
+  private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
   public audio!: GameAudio;
   /** Gates take turns (from a random one each wave), so a wave comes from all sides. */
@@ -102,6 +103,10 @@ export class GameSystem extends createSystem({}) {
       const n = p.hits - this.hits0;
       this.hits0 = p.hits;
       this.audio.play('impHit', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.2);
+    }
+    if (p.combos !== this.combos0) {
+      this.combos0 = p.combos;
+      this.audio.play('impHit', 1.8, 1.7); // the combo: a bright, louder crack
     }
     if (p.kills !== this.kills0) {
       const n = p.kills - this.kills0;
@@ -174,6 +179,7 @@ export class GameSystem extends createSystem({}) {
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
+    this.combos0 = impField.pool?.combos ?? 0;
     s.setValue(GameState, 'score', 0);
     s.setValue(GameState, 'wave', 0);
     s.setValue(GameState, 'onBreak', true);

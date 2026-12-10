@@ -48,6 +48,7 @@ export function stepImps(p, dt, tx, tz, obs, c) {
     if (p.slow[i] > 0) p.slow[i] = Math.max(0, p.slow[i] - dt);
     if (p.root[i] > 0) p.root[i] = Math.max(0, p.root[i] - dt);
     if (p.flash[i] > 0) p.flash[i] = Math.max(0, p.flash[i] - dt);
+    if (p.combo[i] > 0) p.combo[i] = Math.max(0, p.combo[i] - dt);
     if (p.dying[i] > 0) {
       // The death pop: stands still, then the slot is freed.
       p.dying[i] -= dt;

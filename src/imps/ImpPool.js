@@ -32,6 +32,9 @@ export class ImpPool {
     this.kills = 0;
     /** Phase 11 G5: spell hits that landed (each imp once per hit), for the hit sound. */
     this.hits = 0;
+    /** Phase 11 G6: snare combos landed, and per imp the seconds left of its combo burst. */
+    this.combos = 0;
+    this.combo = new Float32Array(max);
     this._next = 0;
   }
 
@@ -51,6 +54,7 @@ export class ImpPool {
       this.slow[i] = 0;
       this.root[i] = 0;
       this.flash[i] = 0;
+      this.combo[i] = 0;
       this.dying[i] = 0;
       this.age[i] = 0;
       this.attackCd[i] = 0;

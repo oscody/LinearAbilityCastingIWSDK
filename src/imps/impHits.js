@@ -24,13 +24,22 @@ export const DEATH_TIME = 0.3;
 
 /**
  * Apply `effect` to imp `i`; push it `knock` metres along (kx, kz) (a unit vector).
+ * Phase 11: `effect.tick` marks a steady drain (the snare's 0.25 s ticks): it
+ * isn't counted as a hit (no hit sound four times a second) and can't combo.
+ * Snare combo (G6): any other hit on a held imp does `IMPS.comboDamage` ×.
  * @returns {boolean} whether this hit killed it
  */
 export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
-  p.hp[i] -= effect.damage;
+  let damage = effect.damage;
+  if (!effect.tick && !effect.root && p.root[i] > 0 && damage > 0) {
+    damage *= IMPS.comboDamage;
+    p.combo[i] = IMPS.comboTime;
+    p.combos++;
+  }
+  p.hp[i] -= damage;
   p.flash[i] = FLASH_TIME;
-  p.hits++;
+  if (!effect.tick) p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
   if (effect.root) p.root[i] = Math.max(p.root[i], effect.root);
   if (effect.knock) { p.x[i] += kx * effect.knock; p.z[i] += kz * effect.knock; }

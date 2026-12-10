@@ -25,6 +25,8 @@ const SLOW = new Color(0.12, 0.35, 0.95);
 const ROOT = new Color(0.1, 0.85, 0.45);
 const FLASH = new Color(1.6, 1.4, 1.2);
 const POP = new Color(2.0, 1.1, 0.5);
+/** G6 snare combo burst: bright teal (the donor's 0x5effd8, pushed past 1 to glow). */
+const COMBO = new Color(0.6, 2.2, 1.7);
 
 /**
  * Phase 10 imps (devlog/Phase_10_Imps/Plan.md). The imps are rows in an
@@ -177,6 +179,12 @@ export class ImpSystem extends createSystem({}) {
       if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
       else if (p.slow[i] > 0) _c.lerp(SLOW, 0.6);
       if (p.flash[i] > 0) _c.lerp(FLASH, p.flash[i] / FLASH_TIME);
+      if (p.combo[i] > 0) {
+        // Swells 35% and back, glowing teal.
+        const k = p.combo[i] / IMPS.comboTime;
+        size = 1 + 0.35 * Math.sin(Math.PI * k);
+        _c.lerp(COMBO, Math.min(1, k * 1.5));
+      }
       if (p.dying[i] > 0) {
         const t = 1 - p.dying[i] / DEATH_TIME;
         size = t < 0.3 ? 1 + (t / 0.3) * 0.25 : 1.25 * (1 - (t - 0.3) / 0.7);

@@ -46,4 +46,9 @@ export const IMPS = Object.freeze({
   wallRadius: 27.5,
   /** Keeping `wanted` alive: one walks in this often (seconds) until there are enough. */
   spawnEvery: 0.15,
+  /** Phase 11 G6, snare combo (donor game.ts:811): any other spell hitting a
+   *  held (rooted) imp does this many times its damage, and it bursts. */
+  comboDamage: 1.75,
+  /** Seconds of the combo burst (a teal swell). */
+  comboTime: 0.35,
 });

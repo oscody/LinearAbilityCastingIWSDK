@@ -277,3 +277,34 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   whether audio starts by itself in real use. It was already running before
   VR here, but the test script's commands count as a user gesture, so that
   proves nothing. The trigger-pull wake-up is there for that case.
+
+**G6 (snare combo): built 2026-12-09, Quest-checked; misses the speed goal (not its own code).**
+- `hurtImp` (`src/imps/impHits.js`): any spell hitting a held (rooted) imp
+  does ×1.75 (`IMPS.comboDamage`) and starts a 0.35 s burst (`ImpPool.combo`):
+  the imp swells 35% and glows teal (`ImpSystem.draw`). `ImpPool.combos`
+  counts them; `GameSystem` plays a bright, louder hit for each.
+- The snare's own 0.25 s drain ticks are marked `tick`: they can't combo with
+  themselves, and they no longer count as hits. **Bug caught on the way:** G5
+  would have played the hit sound four times a second while a snare held imps.
+- Test: `tests/imps.test.mjs` (×1.75 on a held imp, plain once the hold runs
+  out, ticks neither combo nor count). 117 pass; tsc clean.
+- Quest (`scripts/perf/combo-quest-test.mjs`: 7 imps of 300 health in a
+  cluster 8 m ahead, snare L10, then thunder L10 into the trap):
+
+  | | Result |
+  | --- | --- |
+  | combo | all 7 held, 18 combo hits, 1760 health lost (thunder alone on the same imps: 665) |
+  | burst | teal swell, clearly visible at 8 m (picture) |
+  | idle, 7 imps | 11.2 ms |
+  | burst held on 7 imps, no spells | 11.7 ms |
+  | snare L10 alone / thunder L10 alone (no imps) | 12.2 / 12.7 ms |
+  | **snare + thunder together** | **19.0 ms** (p95 24-27), the same with or without imps |
+
+- **Speed:** the combo's own cost is 0.5 ms. What misses the budget is two
+  level-10 spells on screen at once, which the combo asks the player to do.
+  Until now that was treated as a two-player case only (owner, 2026-12-03).
+  Making two spells fit is a spell-effects job, not this pass, so no speed
+  fixes were tried here: **the owner decides** (keep the combo and make the
+  pair cheaper later; keep it but only for lower levels; or drop it).
+- Test note: the first combo of a fresh page sometimes fires no snare (the
+  first `nextSpell` + cast); the second run is the measured one.

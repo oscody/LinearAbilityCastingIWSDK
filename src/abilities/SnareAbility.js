@@ -44,7 +44,7 @@ const UPDRAFT_BATCHES = 4;
 const TAU = Math.PI * 2;
 
 const _impCentre = new Vector3(); // Phase 10
-const _impEffect = { damage: 0, root: 0 };
+const _impEffect = { damage: 0, root: 0, tick: true };
 const _emit = {};
 const _pos = new Vector3();
 const _dir = new Vector3();

@@ -243,3 +243,27 @@ test('I5 spam: every hit shape thrown at 60 walking imps for 40 s stays sane', a
   // Every imp ever made is alive, dying, or was killed and freed.
   assert.equal(spawned, alive + deaths - [...p.dying].filter((d, i) => p.alive[i] && d > 0).length);
 });
+
+// Phase 11 G6: snare combo.
+test('snare combo: another spell on a held imp does ×1.75 and bursts; the snare\'s own ticks don\'t', () => {
+  const p = row([2]);
+  // The snare's tick roots it: plain damage, quiet (no hit counted), no combo.
+  hurtImp(p, 0, { damage: 5, root: 0.75, tick: true }, 0, 0);
+  assert.equal(p.hp[0], 95);
+  assert.equal(p.hits, 0, 'snare ticks are not hits (no hit sound 4×/s)');
+  assert.equal(p.combos, 0);
+  // Another tick while held: still no combo.
+  hurtImp(p, 0, { damage: 5, root: 0.75, tick: true }, 0, 0);
+  assert.equal(p.hp[0], 90);
+  // A beam hit on the held imp: 20 × 1.75 = 35.
+  hurtImp(p, 0, { damage: 20 }, 0, 0);
+  assert.equal(p.hp[0], 55);
+  assert.equal(p.combos, 1);
+  assert.equal(p.hits, 1);
+  assert.ok(p.combo[0] > 0 && p.combo[0] <= IMPS.comboTime);
+  // Once the hold runs out, back to plain damage.
+  p.root[0] = 0;
+  hurtImp(p, 0, { damage: 20 }, 0, 0);
+  assert.equal(p.hp[0], 35);
+  assert.equal(p.combos, 1);
+});
