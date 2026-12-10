@@ -114,6 +114,9 @@ export class GameSystem extends createSystem({}) {
       this.score += (p.kills - this.kills0) * GAME.pointsPerKill;
       this.kills0 = p.kills;
       s.setValue(GameState, 'score', this.score);
+      // The shown best follows the score the moment it passes it; it is
+      // saved (localStorage) only when the wave ends or you die.
+      if (this.score > this.best) s.setValue(GameState, 'best', this.score);
     }
     // Waves: only in VR (nobody walks in while you put the headset on).
     const wavesOn = !!s.getValue(GameState, 'waves');

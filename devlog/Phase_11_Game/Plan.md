@@ -332,5 +332,8 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
 - Not tested by the bot (needs a person wearing it): how it feels to run
   from imps, the wrist panel on a real wrist, the "Play again" ray click,
   restart by trigger, the buzz, how the sounds sound, the held aim arc.
-- Small thing seen: the score can pass "Best" mid-wave and "Best" only
-  catches up when the wave ends or you die.
+- Small thing seen: the score could pass "Best" mid-wave and "Best" only
+  caught up when the wave ended or you died. **Fixed (owner: "go"):** the
+  shown best now follows the score the moment it passes it; it is still
+  saved only at wave end or death. Quest: score 700 over a saved 640 showed
+  "Best 700" at once, storage stayed 640 until death, then 700.
