@@ -5,7 +5,7 @@ Branch `Phase_10_Imps` (from `Integration_Thunder_Arena`: 6 spells with levels
 Tempest Arena (`devlog/Phase_8_ArenaGame/Review.md`, "Suggested order" steps
 1-2; `devlog/Pillowfort/GooglePillowfort.md`).
 
-**Status: approved by the owner 2026-12-07; running as a loop.**
+**Status: done 2026-12-07 (I1-I5 built, tested, Quest-checked). Open: ice L10 speed (28.2 ms, ice's own cost), held arc and held lance untested with imps (need a person), close-imp stall (answered by Phase 11: run, solid imps).**
 
 ## Owner decisions (2026-12-07)
 
@@ -93,7 +93,7 @@ own (nothing cast) ≤ 12 ms at 60.
 
 (empty)
 
-**I1 (imp pool and drawing): built 2026-12-07; Quest check pending.**
+**I1 (imp pool and drawing): built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - `src/imps/`: `impSettings.js` (every number), `ImpPool.js` (64 slots in
   typed arrays, spawn/kill allocate nothing, node-tested), `ImpSystem.ts`
   (one root entity, 2 instanced meshes: bodies with a per-imp colour,
@@ -103,11 +103,11 @@ own (nothing cast) ≤ 12 ms at 60.
 - Emulator: `ecs set-component ImpState.wanted 60` → `alive: 60`. Screenshots
   timed out: the managed browser runs at 1 fps (a CrystalBench tab running in
   the background), so no picture and no frame time from it.
-- **The Quest was not connected** (`adb devices` empty), so the 30/60-imp
-  frame time is owed: measure at the start of the next pass that has the
-  headset.
+- At build time the Quest was not connected, so the 30/60-imp
+  frame time was owed; measured later (see "Quest check": 11.1 ms with 60
+  imps, the same as none).
 
-**I2 (walking): built 2026-12-07; Quest check pending (headset still not connected).**
+**I2 (walking): built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - `src/imps/impWalk.js` (pure, node-tested): head for the player's floor
   position, steer sideways off pillars ahead (`lookAhead` 2.5 m), slow ×0.45
   while slowed, stand still while rooted, stop at 1.2 m, push apart (every
@@ -121,9 +121,9 @@ own (nothing cast) ≤ 12 ms at 60.
   crowd gathers round the player; slow and root work. 81 tests pass.
 - Emulator: `wanted` 60 → alive 5, 10, 16 and `nearest` 19.4 → 17.2 → 14.7 m
   over 30 s (the managed browser is at 1 fps, so slow).
-- Owed on the Quest: frame time with 30 and 60 walking, `ImpSystem` time.
+- Quest (measured later, see "Quest check"): 60 walking = 11.1 ms, same as none; `ImpSystem` 0.2-0.33 ms.
 
-**I3 (hits, damage, death): built 2026-12-07.**
+**I3 (hits, damage, death): built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - `src/imps/impHits.js` (pure, node-tested): `hitLine`, `hitCircle`,
   `hitRing` (an imp counts when any part of its body is inside),
   `hurtImp` (damage, longest slow and root win, knock-back, 0.12 s flash),
@@ -136,7 +136,7 @@ own (nothing cast) ≤ 12 ms at 60.
 - Tints per instance colour: blue slowed, green rooted, white flash.
 - 5 new tests; 86 pass.
 
-**I4 Ice: built 2026-12-07; Quest check pending (headset not connected).**
+**I4 Ice: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - Plumbing for every spell: `src/imps/impField.js` (spells find the pool
   there; no-ops without one), `FrontHits` (each ability instance owns one,
   reset at every cast, so a front sweeping over an imp across several frames
@@ -155,7 +155,7 @@ own (nothing cast) ≤ 12 ms at 60.
   slow 2.4 s. Level 0 never kills in one hit, level 10 always does.
 - Tests: ladder test, segment sweep; 88 pass.
 
-**I4 Thunder: built 2026-12-07; Quest check pending.**
+**I4 Thunder: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - The bolt hurts a strip `hitWidth` either side as its front travels (spark
   and storm alike), then a circle `hitRadius` where it lands. Fork, chain
   hops and sky strikes each hurt a circle where they land (×0.6 damage ×
@@ -167,7 +167,7 @@ own (nothing cast) ≤ 12 ms at 60.
   80 (source 68). Cooldowns are short (0.3-0.5 s), so no level one-shots
   except with extras. Test added; 89 pass.
 
-**I4 Beam: built 2026-12-07; Quest check pending.**
+**I4 Beam: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - It pierces: the leading edge hits every imp on its line once (`damage`,
   strip `hitWidth`), then while it burns every imp on the line takes `dps`
   in 0.1 s ticks. The held lance (4) follows the hand, so sweeping it burns
@@ -176,14 +176,14 @@ own (nothing cast) ≤ 12 ms at 60.
   45-60 + 50-60/s (strip 0.6-0.85 m). Level 0 under 50 total, level 10 over
   100. Test added; 90 pass.
 
-**I4 Meteor: built 2026-12-07; Quest check pending.**
+**I4 Meteor: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - Blast where it lands: full `damage` inside half of `blastRadius`, half
   damage out to the edge, everyone thrown outward `knock` metres. The
   glowing crater burns imps standing in it (`burnDps` in 0.25 s ticks).
 - Ladder: ember 30-45 (0.8-1.3 m), boulder 60 (1.8 m, big knock), meteor
   65-95, level 10 100 in 3 m with a 1.6 m throw. Test added; 91 pass.
 
-**I4 Snare: built 2026-12-07; Quest check pending.**
+**I4 Snare: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - While the trap stands, every imp inside its circle (the ring as it opens)
   is held still (root refreshed each 0.25 s tick, runs out ~0.5 s after the
   trap collapses) and drained `dps`. Level 0 (Brand) only burns; it holds
@@ -191,7 +191,7 @@ own (nothing cast) ≤ 12 ms at 60.
   so it holds a pack for the other spells rather than killing on its own.
   Test added; 92 pass.
 
-**I4 Glacier: built 2026-12-07; Quest check pending.**
+**I4 Glacier: built 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - As the sheet snaps open, the blades come up through the ring band
   (`ringWidth` inside the rim): each imp there is hurt, slowed and thrown
   outward, once a cast. Imps deep inside the crown are left alone (the
@@ -200,7 +200,7 @@ own (nothing cast) ≤ 12 ms at 60.
   slow. Test added; 93 pass.
 - **I4 done for all six spells.**
 
-**I5 Bug hunt: done 2026-12-07 (emulator + tests); Quest check pending.**
+**I5 Bug hunt: done 2026-12-07; Quest-checked 2026-12-07 (see "Quest check" below).**
 - Spam test (`tests/imps.test.mjs`): 60 walking imps kept alive for 40 s
   of play while every hit shape (line, circle, ring, cone, shard sweep,
   chain-nearest) lands every 0.25 s with random damage, slow, root and
@@ -213,9 +213,9 @@ own (nothing cast) ≤ 12 ms at 60.
 - Known gaps (by design, logged): a thunder spark that ends in the air
   still hurts along its floor line; an imp slot freed and reused mid-cast
   counts as already hit for the rest of that cast (harmless).
-- **Owed on the Quest:** every pass's picture and frame time (30 and 60
-  imps standing/walking; each spell at levels 0, 4, 10 into 60 imps). The
-  speed goal (level 10 + 60 imps ≤ 13.9 ms) is untested on the headset.
+- Owed on the Quest at the time: every pass's picture and frame time.
+  Done the same day: see "Quest check" below (speed goal met by every spell
+  but ice L10).
 
 ## Quest check (2026-12-07, Quest 3 over USB, unworn, 90 Hz)
 
