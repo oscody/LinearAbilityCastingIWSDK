@@ -95,12 +95,22 @@ export class ImpSystem extends createSystem({}) {
    * movement every frame you hold it; we clean that movement first (see
    * `impBlock.js`). Nothing moves you: we only refuse the step into an imp.
    * The locomotor is made when locomotion starts, so try until it exists.
+   * Teleport is switched off here too (it would bypass all of this).
    */
   private makeSolid(): void {
-    const loco = (this.world.getSystem(LocomotionSystem) as unknown as { locomotor?: {
-      slide(v: Vector3): void; position: Vector3; targetPosition: Vector3;
-    } } | undefined)?.locomotor;
-    if (!loco) return;
+    const locoSystem = this.world.getSystem(LocomotionSystem) as unknown as {
+      locomotor?: { slide(v: Vector3): void; position: Vector3; targetPosition: Vector3 };
+      inputProvider?: { getTeleportActive(...a: unknown[]): boolean };
+    } | undefined;
+    const loco = locoSystem?.locomotor;
+    const input = locoSystem?.inputProvider;
+    if (!loco || !input) return;
+    // Owner 2026-12-09: no teleport, or it hops you out of a ring of imps.
+    // The teleport system asks this every frame; "never aiming" means no arc
+    // and no jump (IWSDK 0.5.3 has no switch for it).
+    const teleportActive = input.getTeleportActive;
+    input.getTeleportActive = () => false;
+    this.cleanupFuncs.push(() => { input.getTeleportActive = teleportActive; });
     const slide = loco.slide.bind(loco);
     loco.slide = (v: Vector3) => {
       if (v.x !== 0 || v.z !== 0) {

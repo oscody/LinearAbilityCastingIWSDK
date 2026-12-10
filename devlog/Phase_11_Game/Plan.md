@@ -135,6 +135,9 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   | 1.0 m gap | stopped at 0.700 m |
   | frame time | 11.1 ms throughout (same as before) |
 
-- **Loophole for the owner:** teleport (right stick forward, arc) jumps you
-  out of a ring; IWSDK 0.5.3 always registers it. Jumping doesn't (the limit
-  works in the air too).
+- **Loophole:** teleport (right stick forward, arc) jumped you out of a
+  ring; IWSDK 0.5.3 always registers it. **Owner 2026-12-09: turn teleport
+  off.** `makeSolid` makes the shared locomotion input answer "not aiming" to
+  `getTeleportActive`, so no arc and no jump; checked on the Quest (teleport
+  system present, never active, no errors). Jumping doesn't get you out (the
+  limit works in the air too).
