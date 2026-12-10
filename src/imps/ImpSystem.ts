@@ -1,8 +1,10 @@
 import {
-  CapsuleGeometry, Color, createSystem, type Entity, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, SphereGeometry, Vector3,
+  CapsuleGeometry, Color, createSystem, type Entity, InstancedMesh, LocomotionSystem, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  SphereGeometry, Vector3,
 } from '@iwsdk/core';
 import { LAYER } from '../core/Layers.js';
 import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
+import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
@@ -16,6 +18,8 @@ const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(locatio
 const _m = new Object3D();
 const _c = new Color();
 const _head = new Vector3();
+const _slideHead = new Vector3();
+const _move = new Float32Array(2);
 // Tints (linear RGB): slowed, rooted, hit flash, death pop.
 const SLOW = new Color(0.12, 0.35, 0.95);
 const ROOT = new Color(0.1, 0.85, 0.45);
@@ -37,6 +41,9 @@ export class ImpSystem extends createSystem({}) {
   private state!: Entity;
   private obstacles!: Float32Array;
   private spawnTimer = 0;
+  /** Phase 11 G1: the locomotor's `slide`, wrapped so imps are solid. */
+  private solid = false;
+  private blockedFrames = 0;
 
   init(): void {
     this.pool = new ImpPool(IMPS.max);
@@ -83,7 +90,38 @@ export class ImpSystem extends createSystem({}) {
     return slot;
   }
 
+  /**
+   * Phase 11 G1, solid imps. The slide system hands the locomotor your stick
+   * movement every frame you hold it; we clean that movement first (see
+   * `impBlock.js`). Nothing moves you: we only refuse the step into an imp.
+   * The locomotor is made when locomotion starts, so try until it exists.
+   */
+  private makeSolid(): void {
+    const loco = (this.world.getSystem(LocomotionSystem) as unknown as { locomotor?: {
+      slide(v: Vector3): void; position: Vector3; targetPosition: Vector3;
+    } } | undefined)?.locomotor;
+    if (!loco) return;
+    const slide = loco.slide.bind(loco);
+    loco.slide = (v: Vector3) => {
+      if (v.x !== 0 || v.z !== 0) {
+        // The head where the physics has it (the drawn rig trails it a little).
+        this.camera.getWorldPosition(_slideHead);
+        _slideHead.x += loco.targetPosition.x - loco.position.x;
+        _slideHead.z += loco.targetPosition.z - loco.position.z;
+        _move[0] = v.x; _move[1] = v.z;
+        if (blockMove(this.pool, _slideHead.x, _slideHead.z, _move, IMPS.blockReach, IMPS.blockLead)) {
+          v.x = _move[0]; v.z = _move[1];
+          this.blockedFrames++;
+        }
+      }
+      slide(v);
+    };
+    this.cleanupFuncs.push(() => { loco.slide = slide; });
+    this.solid = true;
+  }
+
   update(delta: number): void {
+    if (!this.solid) this.makeSolid();
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
     const wanted = Math.min(IMPS.max, this.state.getValue(ImpState, 'wanted') ?? 0);
@@ -100,6 +138,7 @@ export class ImpSystem extends createSystem({}) {
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
     this.state.setValue(ImpState, 'killed', this.pool.kills);
+    this.state.setValue(ImpState, 'blocked', this.blockedFrames);
     let nearest = 0;
     for (let i = 0; i < this.pool.max; i++) {
       if (!this.pool.alive[i]) continue;

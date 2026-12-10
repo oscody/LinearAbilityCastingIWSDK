@@ -4,7 +4,7 @@
  *
  *   1. head for the player, steering sideways round pillars ahead;
  *   2. slow (×`slowFactor`) while slowed, stand still while rooted;
- *   3. stop `stopDistance` from the player (no biting this phase);
+ *   3. stop `stopDistance` from the player, never shoved inside `personalSpace`;
  *   4. push apart from each other, out of pillars, inside the wall.
  *
  * 64 imps make 2,016 pairs, a few microseconds, so separation checks every
@@ -128,7 +128,7 @@ export function stepImps(p, dt, tx, tz, obs, c) {
     if (fromCentre > c.wallRadius) { x *= c.wallRadius / fromCentre; z *= c.wallRadius / fromCentre; }
     const px = x - tx, pz = z - tz;
     const pd = Math.hypot(px, pz);
-    const keep = c.stopDistance * 0.9;
+    const keep = c.personalSpace;
     if (pd < keep) {
       const e = pd || 1e-4;
       x = tx + (pd ? px / e : 1) * keep;

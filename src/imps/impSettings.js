@@ -23,8 +23,18 @@ export const IMPS = Object.freeze({
   spawnRadius: 26.5,
   /** Pass I2, walking. Speed while slowed is ×`slowFactor`. */
   slowFactor: 0.45,
-  /** They stop this far from the player (no biting this phase). */
-  stopDistance: 1.2,
+  /** They walk up to this far from the player (Phase 11: then they hit you). */
+  stopDistance: 0.9,
+  /** Phase 11: an imp is never shoved closer than this to the player. Less
+   *  than `blockReach`, so walking at imps never pushes them aside. */
+  personalSpace: 0.6,
+  /** Phase 11 solid imps: your stick can't take your head closer than this
+   *  to an imp's centre (your body ~0.35 + the imp's 0.25 + 0.1). */
+  blockReach: 0.7,
+  /** ...and closes in on one no faster than it could stop in this many
+   *  seconds (the locomotor worker keeps the last movement through a slow
+   *  frame, so a slow frame up to this long can't carry you in). */
+  blockLead: 0.15,
   /** Steering: look this far ahead for pillars, and pass them this much wider. */
   lookAhead: 2.5,
   clearance: 0.15,

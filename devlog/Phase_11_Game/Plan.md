@@ -5,7 +5,7 @@ stone courtyard, imps that walk in and get hurt). Source of ideas and
 numbers: PillowFort's Arcane Tempest Arena **v2**
 (`open_source/PillowFort/v2/.../src/game.ts`, `config.ts`).
 
-**Status: draft, waiting for the owner's OK.**
+**Status: approved by the owner 2026-12-09 ("go"); G1 done.**
 
 ## Owner decisions (2026-12-09)
 
@@ -103,4 +103,38 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
 
 ## Log
 
-(empty)
+**G1 (solid imps): done 2026-12-09, Quest-checked.**
+- `src/imps/impBlock.js` (pure, node-tested): `blockMove` limits the stick's
+  movement toward each imp to (distance − `blockReach`) / `blockLead` (0.7 m,
+  0.15 s); sideways stays free, so you slide along a crowd. Nothing moves
+  you. `ImpSystem.makeSolid` wraps the locomotor's `slide` (the slide system
+  calls it every frame you hold the stick); `ImpState.blocked` counts
+  frames limited.
+- Imps now walk up to 0.9 m (`stopDistance`, was 1.2) and are never shoved
+  inside 0.6 m (`personalSpace`, was 0.9 × stopDistance). It's smaller than
+  `blockReach`, so walking at imps no longer pushes them aside, which is
+  why you could walk through them before.
+- **First try (stop at the edge) failed on the Quest:** the locomotor runs
+  in a worker and keeps the last movement until a new one arrives, so one
+  17 ms frame carried the head out of a ring of 8; pinned against the ring,
+  the head shook ~2 mm a frame (4-26 back-and-forths in 0.5 s). The speed
+  limit fixed both (lesson 5.12).
+- Tests: 9 new (`tests/solid.test.mjs`): stopped at the edge, slides round
+  at an angle, a ring of 8 traps you in 16 directions, a stalled worker
+  (decisions every 0.15 s) still never takes you in, 1.6 m gap lets you
+  out, 1.0 m doesn't, backing out always allowed, dying imps don't block.
+  103 tests pass; tsc clean.
+- Quest (`scripts/perf/solid-quest-test.mjs`, XR, worker locomotor, the
+  stick driven through the same `slide` call, rooted imps):
+
+  | Case | Result |
+  | --- | --- |
+  | ring of 8 at 0.9 m, pushed 8 ways for 1.5 s | trapped every way; closest 0.700 m; 0 back-and-forths, 1-3 mm drift in the last 0.5 s |
+  | one imp straight ahead | stopped at 0.700 m |
+  | 1.6 m gap | through (closest 0.80 m) |
+  | 1.0 m gap | stopped at 0.700 m |
+  | frame time | 11.1 ms throughout (same as before) |
+
+- **Loophole for the owner:** teleport (right stick forward, arc) jumps you
+  out of a ring; IWSDK 0.5.3 always registers it. Jumping doesn't (the limit
+  works in the air too).

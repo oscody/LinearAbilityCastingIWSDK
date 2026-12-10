@@ -69,7 +69,7 @@ test('one imp from each gate reaches the player and stops at stopDistance', () =
     let t = 0;
     while (t < 20 && Math.hypot(p.x[0], p.z[0]) > IMPS.stopDistance + 0.05) { stepImps(p, DT, 0, 0, OBS, IMPS); t += DT; }
     const d = Math.hypot(p.x[0], p.z[0]);
-    assert.ok(d <= IMPS.stopDistance + 0.05 && d >= IMPS.stopDistance * 0.9 - 1e-3, `gate ${g}: ${d.toFixed(2)} m after ${t.toFixed(1)} s`);
+    assert.ok(d <= IMPS.stopDistance + 0.05 && d >= IMPS.personalSpace - 1e-3, `gate ${g}: ${d.toFixed(2)} m after ${t.toFixed(1)} s`);
     assert.ok(t < 26.5 / IMPS.speed * 1.4, `gate ${g} took ${t.toFixed(1)} s`);
   }
 });
@@ -102,7 +102,7 @@ test('60 imps from all gates: never in a pillar, inside the wall, apart, and the
   for (let i = 0; i < 60; i++) {
     const r = Math.hypot(p.x[i], p.z[i]);
     assert.ok(r <= IMPS.wallRadius + 1e-3, 'inside the wall');
-    assert.ok(r >= IMPS.stopDistance * 0.9 - 1e-3, 'not in the player');
+    assert.ok(r >= IMPS.personalSpace - 1e-3, 'not in the player');
     far = Math.max(far, r); mean += r / 60;
     for (let j = i + 1; j < 60; j++) closest = Math.min(closest, Math.hypot(p.x[i] - p.x[j], p.z[i] - p.z[j]));
   }
@@ -231,7 +231,7 @@ test('I5 spam: every hit shape thrown at 60 walking imps for 40 s stays sane', a
       if (!p.alive[i]) continue;
       assert.ok(Number.isFinite(p.x[i]) && Number.isFinite(p.z[i]) && Number.isFinite(p.hp[i]), `imp ${i} NaN at ${t.toFixed(2)} s`);
       assert.ok(Math.hypot(p.x[i], p.z[i]) <= IMPS.wallRadius + 0.01, `imp ${i} out past the wall`);
-      assert.ok(Math.hypot(p.x[i], p.z[i]) >= IMPS.stopDistance * 0.9 - 0.01, `imp ${i} inside the player`);
+      assert.ok(Math.hypot(p.x[i], p.z[i]) >= IMPS.personalSpace - 0.01, `imp ${i} inside the player`);
       assert.ok(p.hp[i] >= 0 && p.slow[i] >= 0 && p.root[i] >= 0 && p.dying[i] >= 0);
     }
   }
