@@ -172,6 +172,8 @@ Each new kind adds one or two draw calls, not one per enemy.
 - The wall stands as long as the spell's own pillars: 2.8-3.6 s by level,
   not the 5 s assumed in the plan. Tune after playing.
 - Bruisers and the boss smashing through comes with them (E3, E5).
+- **Fence marker (owner, 2026-12-10):** keep the sideways floor arrow; no
+  bar-with-posts marker.
 
 **E1b (health bars): done 2026-12-09 for imps, Quest-checked.** The new
 kinds get theirs (colour and size per kind) as they are built.
