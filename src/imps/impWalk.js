@@ -79,7 +79,7 @@ export function stepImps(p, dt, tx, tz, obs, c) {
       }
       const sl = Math.hypot(sx, sz) || 1;
       sx /= sl; sz /= sl;
-      const speed = c.speed * (p.slow[i] > 0 ? c.slowFactor : 1);
+      const speed = (p.speed[i] > 0 ? p.speed[i] : c.speed) * (p.slow[i] > 0 ? c.slowFactor : 1);
       const step = Math.min(speed * dt, d - c.stopDistance);
       p.x[i] = x + sx * step;
       p.z[i] = z + sz * step;

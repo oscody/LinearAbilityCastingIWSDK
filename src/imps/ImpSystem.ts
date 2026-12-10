@@ -12,8 +12,8 @@ import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
 
-/** `?imps=N` keeps N imps on the field (test hook, Phase 10). */
-const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(location.search).get('imps')) || 0));
+/** `?imps=N` keeps N imps on the field (test hook, Phase 10; turns the Phase 11 waves off). */
+export const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(location.search).get('imps')) || 0));
 
 const _m = new Object3D();
 const _c = new Color();
@@ -78,14 +78,15 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
   }
 
-  /** One imp walks in at a random gate, somewhere across its corridor. */
-  spawnAtGate(): number {
-    const gate = GATES[(Math.random() * GATES.length) | 0];
+  /** One imp walks in at a gate (random if not given), somewhere across its
+   *  corridor. Phase 11: waves give its health and speed (0 = default). */
+  spawnAtGate(gateIndex = -1, health: number = IMPS.health, speed = 0): number {
+    const gate = GATES[gateIndex >= 0 ? gateIndex % GATES.length : (Math.random() * GATES.length) | 0];
     const [cx, cz] = compassToXZ(gate.angle, IMPS.spawnRadius);
     const side = (Math.random() * 2 - 1) * (GATE_HALF_WIDTH - 0.6);
     const x = cx + Math.cos(gate.angle) * side;
     const z = cz + Math.sin(gate.angle) * side;
-    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), IMPS.health);
+    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), health, speed);
     if (slot >= 0) this.state.setValue(ImpState, 'spawned', (this.state.getValue(ImpState, 'spawned') ?? 0) + 1);
     return slot;
   }
@@ -135,14 +136,17 @@ export class ImpSystem extends createSystem({}) {
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
     if (impField.frozen) { this.draw(); return; } // game over: everyone stands still
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
-    const wanted = Math.min(IMPS.max, this.state.getValue(ImpState, 'wanted') ?? 0);
-    this.spawnTimer -= dt;
-    if (this.pool.count < wanted && this.spawnTimer <= 0) {
-      this.spawnAtGate();
-      this.spawnTimer = IMPS.spawnEvery;
-    }
-    if (this.pool.count > wanted) {
-      for (let i = this.pool.max - 1; i >= 0 && this.pool.count > wanted; i--) this.pool.kill(i);
+    // Off while the game's waves decide (Phase 11).
+    if (!impField.waves) {
+      const wanted = Math.min(IMPS.max, this.state.getValue(ImpState, 'wanted') ?? 0);
+      this.spawnTimer -= dt;
+      if (this.pool.count < wanted && this.spawnTimer <= 0) {
+        this.spawnAtGate();
+        this.spawnTimer = IMPS.spawnEvery;
+      }
+      if (this.pool.count > wanted) {
+        for (let i = this.pool.max - 1; i >= 0 && this.pool.count > wanted; i--) this.pool.kill(i);
+      }
     }
     this.camera.getWorldPosition(_head);
     stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS);

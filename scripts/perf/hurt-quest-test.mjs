@@ -31,6 +31,7 @@ await p.evaluate(`globalThis.__hurt = 'running'; globalThis.__hurtlog = []; (asy
   const frame = () => new Promise(q => s.requestAnimationFrame(q));
   const { ImpState } = await import('/src/imps/ImpState.ts');
   const { GameState } = await import('/src/game/GameState.ts');
+  sys('GameSystem').state.setValue(GameState, 'waves', false); // G3: this test places its own imps
   const G = (k) => game.state.getValue(GameState, k);
   const head = new w.camera.position.constructor();
   // Frame times over n frames.

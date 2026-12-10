@@ -172,3 +172,41 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   | picture | red at the edge of the view, an imp 0.9 m in front, 90 FPS |
 
 - Not tested: the real trigger-pull restart, and the buzz (need a person).
+
+**G3 (waves): done 2026-12-09, Quest-checked.**
+- `src/game/waveRules.js` (pure, node-tested): `waveSize` 6 + 4w,
+  `spawnGap` max(0.32, 1.05 − 0.07w), `impHealth` 100 × (1 + 0.115(w − 1)),
+  `impSpeed` 2.2 + 0.15(w − 1) capped at 3.5; `Waves` runs break → burst of
+  4 → the rest one at a time → (all in, none alive) → 4 s break + 15 health
+  → next. 3 s before wave 1. The queue is a list of enemy kinds (only
+  `'imp'`), and a full pool makes it wait rather than lose imps.
+- `ImpPool` gained `speed` per imp; `ImpSystem.spawnAtGate(gate, health,
+  speed)`. Gates take turns from a random one each wave. `GameSystem` runs
+  the waves only in VR; score 10 a kill (from the pool's kill count); best
+  score in `localStorage` (`arena.bestScore`), saved at each wave cleared
+  and at game over. `GameState` gained `waves`, `wave`, `onBreak`, `left`,
+  `score`, `best`.
+- Waves are on by default; `?imps=N` or `?waves=0` (or `GameState.waves =
+  false`) turns them off and the Phase 10 `wanted` hook back on. The G1/G2
+  Quest scripts now switch waves off.
+- Tests: 4 new; 114 pass; tsc clean.
+- Quest (`scripts/perf/wave-quest-test.mjs`, god mode):
+
+  | | Result |
+  | --- | --- |
+  | before entering VR | nobody walks in |
+  | wave 1 | starts 2.9 s after entering; all 10 in by 8.8 s, from all 4 gates, health 100 |
+  | cleared | health 50 → 65, score +100, best 100 saved and read back after a reload |
+  | break | 4.0 s |
+  | wave 2 | 14 imps, speed 2.35, health 111.5 |
+  | wave 5, 13 walking | 11.1 ms (p95 12.5) |
+  | L10 cast at ~7 m into wave 5 | meteor 11.1, thunder 11.3, beam 11.1, glacier 11.3 (at 11 m, its minimum), snare 11.1, **ice 16.5** (ice's own cost, Phase 10) |
+
+- **For the play test (G7):** no spell killed anything in those casts. Wave
+  5 imps have 146 health and level-10 spells do 60-100, so it takes two
+  hits; they were also walking out of the landing spot. Balance to judge by
+  playing, not changed here.
+- **Test mistake, fixed:** the first wave-5 run waited for all 26 to walk
+  in; by then they were beside the player, inside every spell's minimum
+  range, so only one cast happened. Each spell now gets a fresh wave 5 and
+  is cast 7 s in.

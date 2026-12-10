@@ -95,3 +95,58 @@ test('settings: imps stand within reach of you', async () => {
   const { IMPS } = await import('../src/imps/impSettings.js');
   assert.ok(IMPS.stopDistance < GAME.impReach, 'an imp that has walked up to you can hit you');
 });
+
+// G3 waves.
+const { Waves, waveSize, spawnGap, impHealth, impSpeed } = await import('../src/game/waveRules.js');
+
+test('wave numbers follow the donor', () => {
+  assert.deepEqual([1, 2, 5].map((w) => waveSize(w, GAME)), [10, 14, 26]);
+  assert.ok(Math.abs(spawnGap(1, GAME) - 0.98) < 1e-9);
+  assert.equal(spawnGap(20, GAME), GAME.spawnGapMin);
+  assert.equal(impHealth(1, GAME), 100);
+  assert.ok(Math.abs(impHealth(5, GAME) - 146) < 1e-9);
+  assert.equal(impSpeed(1, GAME), 2.2);
+});
+
+test('imps never get faster than you (5 m/s), in any wave', () => {
+  for (let w = 1; w <= 100; w++) assert.ok(impSpeed(w, GAME) <= GAME.speedMax && GAME.speedMax < 5);
+});
+
+test('a wave: break, a burst of 4, the rest one at a time, then a break with health back, then the next', () => {
+  const v = new Waves(GAME);
+  let alive = 0, spawned = [], t = 0;
+  const spawn = (kind, hp, speed) => { spawned.push({ t, kind, hp, speed }); alive++; return true; };
+  const events = [];
+  const run = (secs) => { for (let s = 0; s < secs; s += DT) { t += DT; const e = v.step(DT, alive, spawn); if (e) events.push([e, +t.toFixed(2), v.wave]); } };
+  run(GAME.firstBreak - 0.1);
+  assert.equal(spawned.length, 0, 'nobody during the first break');
+  run(0.2);
+  assert.deepEqual(events[0].slice(0, 1).concat(events[0][2]), ['wave', 1]);
+  assert.equal(spawned.length, GAME.waveBurst, 'the burst');
+  run(15);
+  assert.equal(spawned.length, waveSize(1, GAME), 'the whole wave walked in');
+  const gaps = spawned.slice(GAME.waveBurst).map((x, i, a) => i ? x.t - a[i - 1].t : null).slice(1);
+  for (const g of gaps) assert.ok(Math.abs(g - spawnGap(1, GAME)) < 2 * DT, `gap ${g}`);
+  assert.equal(events.length, 1, 'not cleared while imps are alive');
+  alive = 0;
+  run(DT * 2);
+  assert.equal(events[1][0], 'cleared');
+  assert.ok(v.onBreak);
+  run(GAME.breakTime + 0.1);
+  assert.deepEqual([events[2][0], events[2][2]], ['wave', 2]);
+  assert.ok(Math.abs(spawned.at(-1).hp - impHealth(2, GAME)) < 1e-9 && spawned.at(-1).speed === impSpeed(2, GAME));
+  run(20);
+  assert.equal(spawned.length, waveSize(1, GAME) + waveSize(2, GAME));
+});
+
+test('a full pool makes the wave wait, not lose imps', () => {
+  const v = new Waves(GAME);
+  let room = 2, spawned = 0;
+  const spawn = () => { if (room <= 0) return false; room--; spawned++; return true; };
+  for (let s = 0; s < GAME.firstBreak + 10; s += DT) v.step(DT, 99, spawn);
+  assert.equal(spawned, 2);
+  assert.equal(v.queue.length, waveSize(1, GAME) - 2);
+  room = 100;
+  for (let s = 0; s < 15; s += DT) v.step(DT, 99, spawn);
+  assert.equal(spawned, waveSize(1, GAME));
+});

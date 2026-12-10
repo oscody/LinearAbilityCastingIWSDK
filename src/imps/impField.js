@@ -7,9 +7,11 @@
 import { IMPS } from './impSettings.js';
 import { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps } from './impHits.js';
 
-/** `frozen` (Phase 11): game over, imps stand still and none walk in.
- * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean }} */
-export const impField = { pool: null, frozen: false };
+/** Phase 11: `frozen` = game over, imps stand still and none walk in;
+ * `waves` = the game's waves decide who walks in (ImpSystem's `wanted` test
+ * hook is off).
+ * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean }} */
+export const impField = { pool: null, frozen: false, waves: false };
 
 export { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps };
 

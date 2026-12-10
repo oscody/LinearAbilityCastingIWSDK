@@ -23,6 +23,8 @@ export class ImpPool {
     this.age = new Float32Array(max);
     /** Phase 11: seconds until it can hit the player again. */
     this.attackCd = new Float32Array(max);
+    /** Phase 11: walking speed, m/s (0 = the default `IMPS.speed`); waves raise it. */
+    this.speed = new Float32Array(max);
     this.alive = new Uint8Array(max);
     /** How many are alive. */
     this.count = 0;
@@ -32,10 +34,10 @@ export class ImpPool {
   }
 
   /**
-   * Bring an imp to life in a free slot.
+   * Bring an imp to life in a free slot. `speed` 0 = the default walking speed.
    * @returns {number} its slot, or -1 when every slot is in use
    */
-  spawn(x, z, heading, hp) {
+  spawn(x, z, heading, hp, speed = 0) {
     for (let k = 0; k < this.max; k++) {
       const i = (this._next + k) % this.max;
       if (this.alive[i]) continue;
@@ -50,6 +52,7 @@ export class ImpPool {
       this.dying[i] = 0;
       this.age[i] = 0;
       this.attackCd[i] = 0;
+      this.speed[i] = speed;
       this.count++;
       this._next = (i + 1) % this.max;
       return i;

@@ -22,6 +22,8 @@ await p.evaluate(`globalThis.__solid = 'running'; globalThis.__solidlog = []; (a
   for (let i = 0; i < 30 && r.xr.getSession()?.visibilityState !== 'visible'; i++) await wait(300);
   const s = r.xr.getSession();
   const { ImpState } = await import('/src/imps/ImpState.ts');
+  const { GameState } = await import('/src/game/GameState.ts');
+  sys('GameSystem').state.setValue(GameState, 'waves', false); // G3: this test places its own imps
   const V = w.camera.position.constructor;
   const head = new V(), v = new V();
   const headXZ = () => { w.camera.getWorldPosition(head); return [head.x, head.z]; };
