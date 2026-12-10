@@ -115,6 +115,19 @@ test('a bruiser winds up for its swing; step back in time and it misses', () => 
   total = 0;
   for (let k = 0; k < 60; k++) total += impAttacks(p, dt, 0, -(GAME.dodge + 0.2), GAME.impReach, GAME.impAttackEvery, GAME.dodge);
   assert.equal(total, 0, 'dodged');
+  // The same with the bruiser walking too (it must not follow you during
+  // the wind-up: on the Quest it did, and the dodge never worked).
+  ({ p } = bruiserAt(0, reachB - 0.1));
+  impAttacks(p, dt, 0, 0, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  assert.ok(p.windup[0] > 0);
+  total = 0;
+  let hz = 0;
+  for (let k = 0; k < 60; k++) {
+    hz = Math.max(hz - 3 * dt, -1.2); // you step back 1.2 m at 3 m/s
+    stepImps(p, dt, 0, hz, NO_OBS, IMPS);
+    total += impAttacks(p, dt, 0, hz, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  }
+  assert.equal(total, 0, 'dodged, with it walking');
 });
 
 test('snare: a bruiser is held half as long, and walks on slowly while held', () => {

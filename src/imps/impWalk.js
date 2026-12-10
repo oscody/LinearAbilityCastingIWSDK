@@ -81,7 +81,9 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
     let face = Math.atan2(dx, dz);
     const def = KINDS[p.kind[i]] ?? KINDS[0];
     // Phase 12 E3: a root holds an imp still; a bruiser or the boss only slows.
-    const held = p.root[i] > 0 && !def.rootSlows;
+    // Phase 12 E3: winding up a swing, it plants its feet, so stepping back
+    // dodges it (it followed you before, and the dodge never worked: Quest).
+    const held = (p.root[i] > 0 && !def.rootSlows) || p.windup[i] > 0;
     // Phase 12 E3: pressed against ice, a smasher stops and breaks it.
     let smashing = false;
     if (def.smash > 0 && walls && walls.count > 0) {

@@ -293,3 +293,21 @@ in the quest; for now make all enemies show on round 1".
   | 4 stalkers leaping + 20 imps | 11.1 ms (p95 13.1, worst 22), 6 leaps |
 
   No errors.
+
+**Dodge check on the Quest, 2026-12-10** (owner: "can u move the player
+around in testing"). `scripts/perf/dodge-quest-test.mjs` moves you with
+the same stick input the slide system sends (`locomotor.slide`) while the
+headset sits on the desk; god mode, hits counted.
+
+| case | moved | result |
+| --- | --- | --- |
+| stalker, stand | 0 | landed 1.0 m from you: hit |
+| stalker, step 1.5 m aside when the ring appears | 1.55 m | 1.84 m from the landing: **missed** |
+| bruiser, stand | 0 | hit |
+| bruiser, step 1.2 m back at the wind-up (first build) | 1.23 m | **still hit**: it walked after you during the wind-up (1.55 m away, reach + dodge 1.7) |
+| same, after the fix | 1.23 m | 2.4 m away: **missed** |
+
+- **Bug fixed:** a bruiser (or the boss) winding up now plants its feet
+  (`impWalk`: `held` while `windup > 0`). The node dodge test had moved
+  you but never let the bruiser walk, so it passed. It now walks it too.
+  151 pass; tsc clean.
