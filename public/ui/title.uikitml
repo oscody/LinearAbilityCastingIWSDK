@@ -1,0 +1,149 @@
+<!--
+  Phase 13 S2 (devlog/Phase_13_StartScreens/Plan.md): the title screen in VR,
+  replacing the IWSDK sample panel. Look after PillowFort v2's title screen:
+  navy panel, gold border, gold MedievalSharp title, Spectral text (Google
+  Fonts, owner 2026-12-10). Sizes in UIKit units (cm); TitleSystem scales it.
+  Two modes, set by TitleSystem: the title (in front of you: Play, How to play,
+  Exit) and playing (up high: the name and Exit only).
+-->
+<style>
+  @font-face {
+    font-family: "MedievalSharp";
+    src: url("https://fonts.gstatic.com/s/medievalsharp/v28/EvOJzAlL3oU5AQl2mP5KdgptAq8.ttf");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Spectral";
+    src: url("https://fonts.gstatic.com/s/spectral/v15/rnCr-xNNww_2s0amA-M-.ttf");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Spectral";
+    src: url("https://fonts.gstatic.com/s/spectral/v15/rnCs-xNNww_2s0amA9uCt13G.ttf");
+    font-weight: 700;
+  }
+  .root {
+    flex-direction: column;
+    align-items: center;
+    width: 86;
+    padding-top: 4.5;
+    padding-bottom: 4.5;
+    padding-left: 5;
+    padding-right: 5;
+    gap: 2.2;
+    font-family: "Spectral";
+    background-color: rgba(3, 4, 8, 0.96);
+    border-radius: 2.2;
+    border-color: rgba(226, 187, 112, 0.75);
+    border-width: 0.35;
+  }
+  .title {
+    font-family: "MedievalSharp";
+    font-size: 7.2;
+    color: #ffe299;
+  }
+  .sub {
+    font-size: 3.2;
+    color: #d6c8ad;
+  }
+  .controls {
+    flex-direction: column;
+    width: 74;
+    gap: 1.4;
+    padding-top: 2;
+    padding-bottom: 2;
+    padding-left: 2.4;
+    padding-right: 2.4;
+    background-color: rgba(1, 2, 4, 0.8);
+    border-radius: 1.4;
+    border-color: rgba(208, 174, 108, 0.35);
+    border-width: 0.2;
+  }
+  .row {
+    flex-direction: row;
+    align-items: center;
+    gap: 2;
+  }
+  .key {
+    width: 15;
+    justify-content: center;
+    padding-top: 0.5;
+    padding-bottom: 0.5;
+    border-radius: 0.8;
+    background-color: rgba(6, 8, 14, 0.95);
+    border-color: rgba(226, 187, 112, 0.6);
+    border-width: 0.2;
+  }
+  .key-text {
+    font-family: "MedievalSharp";
+    font-size: 2.6;
+    color: #ffdf8c;
+  }
+  .what {
+    font-size: 2.8;
+    color: #e9dec7;
+  }
+  .buttons {
+    flex-direction: row;
+    gap: 2.4;
+    margin-top: 1;
+  }
+  .play {
+    padding-top: 1.8;
+    padding-bottom: 1.8;
+    padding-left: 9;
+    padding-right: 9;
+    border-radius: 1.4;
+    background-color: #e0b04f;
+    border-color: #f6d58a;
+    border-width: 0.3;
+    cursor: pointer;
+  }
+  .play:hover {
+    background-color: #f3c969;
+  }
+  .play-text {
+    font-family: "MedievalSharp";
+    font-size: 4.6;
+    color: #1a1206;
+  }
+  .plain {
+    padding-top: 1.8;
+    padding-bottom: 1.8;
+    padding-left: 4;
+    padding-right: 4;
+    border-radius: 1.4;
+    background-color: rgba(6, 8, 14, 0.95);
+    border-color: rgba(226, 187, 112, 0.55);
+    border-width: 0.25;
+    cursor: pointer;
+  }
+  .plain:hover {
+    background-color: rgba(16, 20, 32, 0.95);
+  }
+  .plain-text {
+    font-size: 3.2;
+    color: #e9dec7;
+  }
+  .hint {
+    font-size: 2.4;
+    color: #c2b49a;
+  }
+</style>
+<div class="root">
+  <span class="title">Arcane Tempest Arena</span>
+  <span id="title-sub" class="sub">Hold the ruined courtyard with ice, thunder and fire.</span>
+  <div id="title-controls" class="controls" style="display: none">
+    <div class="row"><div class="key"><span class="key-text">Trigger</span></div><span class="what">Hold to aim, let go to cast</span></div>
+    <div class="row"><div class="key"><span class="key-text">B</span></div><span class="what">Next spell</span></div>
+    <div class="row"><div class="key"><span class="key-text">Y / X</span></div><span class="what">Spell level up / down</span></div>
+    <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk</span></div>
+    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Step out of glowing rings, lanes and marks</span></div>
+  </div>
+  <div id="title-buttons" class="buttons">
+    <div id="play-button" class="play"><span class="play-text">Play</span></div>
+    <div id="how-button" class="plain"><span id="how-text" class="plain-text">How to play</span></div>
+  </div>
+  <div id="exit-button" class="plain"><span class="plain-text">Exit to Browser</span></div>
+  <span id="title-hint" class="hint">Point and pull the trigger</span>
+</div>

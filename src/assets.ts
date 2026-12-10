@@ -65,16 +65,17 @@ export default defineAssets({
     priority: 'lazy',
   },
 
-  'welcome-panel': {
-    url: publicAssetUrl('ui/welcome.uikitml'),
-    type: AssetType.UIKitML,
-    name: 'Welcome Panel',
-  },
   /** Phase 11 G4: the wrist display and the game-over panel (made in code, not placed). */
   'game-hud': {
     url: publicAssetUrl('ui/game-hud.uikitml'),
     type: AssetType.UIKitML,
     name: 'Game HUD (wrist)',
+  },
+  /** Phase 13 S2: the title screen in VR (made in code, not placed). */
+  'title-panel': {
+    url: publicAssetUrl('ui/title.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Title Panel',
   },
   'game-over': {
     url: publicAssetUrl('ui/game-over.uikitml'),

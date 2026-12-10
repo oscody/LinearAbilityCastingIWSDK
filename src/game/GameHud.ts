@@ -11,6 +11,7 @@ import {
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
 import { GAME } from './gameSettings.js';
+import { TitleSystem } from '../ui/TitleSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 
@@ -67,11 +68,15 @@ export class GameHudSystem extends createSystem({}) {
     this.overEntity = this.world.createTransformEntity(holder);
     holder.add(over);
     for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
-    for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button']) this.el[id] = over.getElementById(id) as El | null;
+    for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button', 'title-button']) this.el[id] = over.getElementById(id) as El | null;
     this.set('boss-row', { display: 'none' }); // shown while a boss is alive
     const restart = () => this.game?.setValue(GameState, 'restart', true);
     this.el['restart-button']?.addEventListener('click', restart);
     this.cleanupFuncs.push(() => this.el['restart-button']?.removeEventListener('click', restart));
+    // Phase 13: back to the title screen.
+    const toTitle = () => this.world.getSystem(TitleSystem)?.showTitle();
+    this.el['title-button']?.addEventListener('click', toTitle);
+    this.cleanupFuncs.push(() => this.el['title-button']?.removeEventListener('click', toTitle));
   }
 
   private set(id: string, props: Record<string, unknown>): void {

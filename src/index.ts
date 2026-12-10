@@ -8,7 +8,6 @@
 import { World } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
 import { FrameUniformSystem } from './core/FrameUniformSystem.js';
-import { PanelSystem } from './panel.js';
 import { StageSystem } from './world/StageSystem.js';
 import { CastSystem } from './abilities/CastSystem.js';
 import { AimSystem } from './aim/AimSystem.js';
@@ -18,6 +17,7 @@ import { CrystalBench } from './debug/CrystalBench.js';
 import { ImpSystem } from './imps/ImpSystem.js';
 import { GameSystem } from './game/GameSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
+import { TitleSystem } from './ui/TitleSystem.js';
 import { loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
 
 // Phase 13 S1: every game file has arrived and run by now.
@@ -47,7 +47,8 @@ World.create(
 
   // Last, so its renderer.info read reflects a full frame of work.
   world.registerSystem(PerfSystem, { priority: 100 });
-  world.registerSystem(PanelSystem);
+  // Phase 13: the title screen in VR (replaces the IWSDK sample panel). After the game.
+  world.registerSystem(TitleSystem);
   loadingStep(90, 'Lighting the braziers…', 'systems');
   // Ready once a few frames have drawn (the first ones build the art).
   let frames = 0;

@@ -210,7 +210,8 @@ export class GameSystem extends createSystem({}) {
     this.audio.play('gameOver');
   }
 
-  private restart(): void {
+  /** A fresh game (also called by the title screen, Phase 13). */
+  restart(): void {
     const s = this.state;
     this.you.health = GAME.maxHealth;
     this.you.safe = 0;

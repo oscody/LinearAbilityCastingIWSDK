@@ -54,3 +54,47 @@ play test). Roadmap: [../Roadmap.md](../Roadmap.md).
 - Seen: the IWSDK sample panel still shows top left in the browser (S2
   replaces it). The managed dev browser runs at 1 FPS in the background, so
   page pictures come from the Quest page over CDP (`Page.captureScreenshot`).
+
+**S2 (title screen in VR) + S3 (game over → title): done 2026-12-10,
+Quest-checked (buttons pressed from code; a real ray press is for the
+owner).**
+- `public/ui/title.uikitml` (asset `title-panel`): v2's look in UIKitML:
+  navy panel, gold border, MedievalSharp title, Spectral text, gold Play,
+  How to play (opens the controls list, including "step out of glowing
+  rings, lanes and marks"), Exit to Browser. Fonts from Google Fonts TTF
+  URLs.
+- `src/ui/TitleSystem.ts` replaces the IWSDK sample panel (`panel.ts`,
+  `welcome.uikitml` and the scene's `welcome-panel` node, with its
+  ScreenSpace corner copy in the browser, are gone). Two modes:
+  - title: 1.9 m in front at eye height. Waves off and spells off every
+    frame. The FPS readout is hidden (it sat over Play).
+  - playing: up high where the owner put the old panel (0, 3.4, −2.2,
+    tilted 34°), showing the name and Exit only.
+  Hidden in the browser. Play = fresh game (`GameSystem.restart()`, now
+  public), waves on, spells on (the aim still waits for the trigger to be
+  let go, so the press on Play casts nothing).
+- Game over gets **Title screen** next to Play again (`GameHud`).
+- Test URLs skip the title, as before: any `?bench=`, `?imps=N`,
+  `?waves=0`, or `?title=0` (`SKIP_TITLE`), so the Quest scripts still work.
+- Bug on the way: placed when VR starts, the panel landed 5.4 m off: the
+  first VR frames still have the browser camera's pose. Now it re-places
+  itself for the first 45 frames → 1.9 m.
+- UIKit look: dark CSS colours show much lighter on the panel (navy
+  `rgba(15,19,30)` came out about `(71,76,94)` in the preview, as if the
+  colour is read as linear and brightened). The panel uses near-black
+  values instead (`rgba(3,4,8)`) to look like v2's navy.
+- Quest (plain URL):
+
+  | check | result |
+  | --- | --- |
+  | 2D page | title panel hidden, loading screen ready |
+  | Enter VR, 10 s | title 1.9 m ahead, 0.1 m under eye height; waves off, wave 0, 0 imps, spells off |
+  | How to play | controls list opens; button reads "Hide controls" |
+  | Play | panel up high; waves on, wave 1 starts, spells on, readout back |
+  | game over → Title screen | field cleared (0 imps), wave 0, waves off, title in front |
+
+  170 tests pass; tsc clean; 90 FPS on the title. Pictures:
+  `pictures/title-preview.png`, `title-vr.jpg`, `title-how-to-play-vr.jpg`,
+  `game-over-title-button-vr.jpg`.
+- Left: the game-over panel still has the Phase 11 red style, not v2's.
+  The owner presses the buttons with the real ray.
