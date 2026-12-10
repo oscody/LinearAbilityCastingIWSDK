@@ -35,6 +35,9 @@ export class ImpPool {
     /** Phase 11 G6: snare combos landed, and per imp the seconds left of its combo burst. */
     this.combos = 0;
     this.combo = new Float32Array(max);
+    /** Phase 12 health bars: health at spawn, and the trailing chunk (0..1 of it). */
+    this.maxHp = new Float32Array(max);
+    this.trail = new Float32Array(max);
     this._next = 0;
   }
 
@@ -51,6 +54,8 @@ export class ImpPool {
       this.z[i] = z;
       this.heading[i] = heading;
       this.hp[i] = hp;
+      this.maxHp[i] = hp;
+      this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;
       this.flash[i] = 0;

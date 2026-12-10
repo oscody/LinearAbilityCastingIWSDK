@@ -25,6 +25,12 @@ loads `.glb` models; **we build every body in code** (owner rule).
   while aiming: hand flat = straight ahead, hand on its side = across; the
   floor marker turns into a bar across to show it.
 - **Snare combo: keep it for now, review it in detail later** (see "Later").
+- **Looks (E0) OK "for now"** (lineup-v1).
+- **Health bars over every enemy, imps too** (owner, 2026-12-09): a bar
+  appears on the first hit and stays until it dies; it drops at once and a
+  lighter chunk shows the damage, then shrinks away over about half a
+  second; each kind its own colour (imp red, stalker purple, bruiser
+  orange, boss magenta, the boss's bigger).
 
 ## What the donor has, in plain words
 
@@ -79,6 +85,7 @@ one settings file so they can be tuned after you play.
 | --- | --- | --- |
 | E0 | **Look sketches**: bruiser, stalker, boss built in code, pictured next to an imp and you (scale) | owner approves the look |
 | E1 | **Kinds**: `kind`, radius, damage per slot; drawing per kind; solid blocking and hits use each body's size; points per kind | node tests; Quest: a mixed crowd, frame time |
+| E1b | **Health bars** over every enemy (imps first, the new kinds as they come): shown once hit, a trailing chunk, colour per kind; three draw calls for all of them | node tests (trail); Quest: picture + frame time with 30 hurt imps |
 | E2 | **Ice wall**: ice pillars (L5-10) block imps and stalkers, bruisers and the boss break them; from L7 a wrist twist lays the line across | node tests (blocking, twist → across); Quest: imps stop at a fence, picture + frame time |
 | E3 | **Bruiser**: slow, tough, hard to push, smashes ice; joins waves from wave 2 | node tests; Quest: picture + frame time |
 | E4 | **Stalker**: jumps at you after a 0.58 s floor mark; snare cancels, ice slows the jumps | node tests (jump timing, cancel); Quest |
@@ -165,3 +172,24 @@ Each new kind adds one or two draw calls, not one per enemy.
 - The wall stands as long as the spell's own pillars: 2.8-3.6 s by level,
   not the 5 s assumed in the plan. Tune after playing.
 - Bruisers and the boss smashing through comes with them (E3, E5).
+
+**E1b (health bars): done 2026-12-09 for imps, Quest-checked.** The new
+kinds get theirs (colour and size per kind) as they are built.
+- `src/imps/barRules.js` (rules, node-tested) and `src/imps/HealthBars.ts`
+  (drawing): a bar over every hurt imp, from its first hit until its death
+  pop; it turns to face your head (yaw only). The fill drops at once; a
+  lighter chunk holds through the 0.12 s hit flash, then shrinks at 1.6 bar
+  a second (a 40% hit is gone in ~0.25 s), and a new hit holds it again.
+  Three instanced meshes (back, chunk, fill): three draw calls for all bars.
+  `ImpPool` keeps `maxHp` and `trail` per slot (reset on spawn).
+- Named `barRules.js`, not `healthBars.js`: on the Mac's case-blind disk
+  TypeScript took `healthBars.js` and `HealthBars.ts` for the same file.
+- Tests: `tests/healthBars.test.mjs` (5). 130 pass; tsc clean.
+- Quest (`scripts/perf/bars-quest-test.mjs`: 30 hurt imps 4-9 m ahead,
+  small hits every 0.4 s; picture `concept/health-bars-v1.jpg`): 30 bars,
+  **11.2 ms with them, 11.1 without** (p95 13.2 / 13.3). No errors.
+- First picture: the dark back (#14121a) vanished against the night sky,
+  leaving bits of red; now #3a3440 and a little bigger (0.6 × 0.085 m).
+- **To judge in the headset:** the bars float at about eye height, so a
+  crowd's bars line up along the horizon and the far rows run together.
+  Near ones sit clearly over their heads.

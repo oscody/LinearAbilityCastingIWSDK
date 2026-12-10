@@ -8,6 +8,8 @@ import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
+import { HealthBars } from './HealthBars.js';
+import { stepBars } from './barRules.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -39,6 +41,8 @@ export class ImpSystem extends createSystem({}) {
   private root!: Object3D;
   private bodies!: InstancedMesh;
   private eyes!: InstancedMesh;
+  /** Phase 12: a health bar over every hurt imp. */
+  private bars!: HealthBars;
   private bodyColor = new Color();
   private state!: Entity;
   private obstacles!: Float32Array;
@@ -80,6 +84,8 @@ export class ImpSystem extends createSystem({}) {
     }
     // Make the colour attribute now, so the shader is the same from the first frame.
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
+    this.bars = new HealthBars(this.root, IMPS.max);
+    this.cleanupFuncs.push(() => this.bars.dispose());
   }
 
   /** One imp walks in at a gate (random if not given), somewhere across its
@@ -154,6 +160,7 @@ export class ImpSystem extends createSystem({}) {
     }
     this.camera.getWorldPosition(_head);
     stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
+    stepBars(this.pool, dt);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
     this.state.setValue(ImpState, 'killed', this.pool.kills);
@@ -213,6 +220,8 @@ export class ImpSystem extends createSystem({}) {
     }
     this.bodies.count = n;
     this.eyes.count = n * 2;
+    this.camera.getWorldPosition(_head);
+    this.bars.update(p, _head, groundHeightAt, IMPS.height);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
