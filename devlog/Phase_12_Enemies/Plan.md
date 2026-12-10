@@ -431,3 +431,27 @@ if the owner made that game), or free sounds found online.
   measure); `?vfx=original` brings back the originals, and the `on`/`frost`
   benchmark suites keep them. Quest, plain URL: readout "V2 • LIVE VIEW",
   90 FPS (p95 12.0 ms); no benchmark.
+
+**Owner (2026-12-10): played it; the sounds made in code are good: keep
+them** (no v2 files, no downloads).
+
+**E7 (play test), part 1: the bot, 2026-12-10.**
+`scripts/perf/play-bot-quest-test.mjs` (plain URL, V2): 5 minutes of real
+play. It walks with the locomotor's input, casts every spell in turn (levels
+4-10) at the nearest enemy and dodges (slam ring, charge lane, bolts, stalker
+mark, wound-up swing). Real health for 2 lives, then god mode.
+
+| | result |
+| --- | --- |
+| waves | **never left wave 1**: died at 1:44 and 2:18; then ~100 s on the boss alone without killing it |
+| enemies | 30 imps, 3 stalkers, 3 bruisers killed; boss 0 kills; **no stuck enemies** |
+| dodges | slam 2, charge 18, bolts 21, leap 12, swing 11; 56 hits taken |
+| casts | ~17 of each spell |
+| sounds | all new ones heard at their moments |
+| frame | 11.7 ms mean (p95 14.8, p99 19.5), 193 of 25 744 over 20 ms, **one 1.9 s freeze** (probably a restart) |
+| errors | none |
+
+To fix: wave 1 still has every kind including the boss (the E1 test mix,
+`GAME.firstWaveExtras`). The wave-1 boss (2500 health) seems too slow to
+kill (to measure per spell). Find the 1.9 s freeze. A check of damage per
+spell on the boss stalled: the headset slept, so VR couldn't start.
