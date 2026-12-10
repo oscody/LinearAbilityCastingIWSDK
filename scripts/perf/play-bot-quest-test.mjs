@@ -39,6 +39,7 @@ await p.evaluate(`globalThis.__t = 'running'; globalThis.__log = []; (async () =
   const G = k => game.state.getValue(GameState, k);
   aim.debugIgnorePad = true; // a controller on the desk must not fire (8.22)
   game.state.setValue(GameState, 'godMode', false);
+  sys('TitleSystem')?.play(); // Phase 13: the plain URL starts on the title screen
   game.state.setValue(GameState, 'restart', true);
   for (let i = 0; i < 10; i++) await frame();
   const loco = sys('LocomotionSystem').locomotor;
