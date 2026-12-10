@@ -32,6 +32,9 @@ export class PanelSystem extends createSystem({}) {
         const is2D = visibilityState === VisibilityState.NonImmersive;
         xrButton.setProperties({ display: is2D ? 'flex' : 'none' });
         exitButton.setProperties({ display: is2D ? 'none' : 'flex' });
+        // Phase 11: in VR the starter panel stood in the arena and drew over
+        // the game-over panel; the headset's own menu exits VR.
+        panel!.visible = is2D;
       }),
     );
   }

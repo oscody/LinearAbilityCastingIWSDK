@@ -1,0 +1,152 @@
+/**
+ * Phase 11 G4 (devlog/Phase_11_Game/Plan.md): the wrist display (health,
+ * wave, imps left or the break countdown, score, best) on the left controller,
+ * and the game-over panel with "Play again" in front of you. Both are UIKitML
+ * assets made in code (`game-hud`, `game-over`). Text is written only when a
+ * value changes, so nothing re-lays out or allocates on a quiet frame.
+ */
+import {
+  createSystem, type Entity, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+} from '@iwsdk/core';
+import { GameState } from './GameState.js';
+import { GameSystem } from './GameSystem.js';
+import { GAME } from './gameSettings.js';
+
+type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
+
+/** Wrist panel: 36 cm authored, shown ~10 cm wide, on top of the left controller, tilted to face you. */
+const HUD_SCALE = 0.28;
+const HUD_POS = new Vector3(0, 0.045, 0.05);
+const HUD_TILT = -0.95;
+/** Game-over panel: 64 cm authored, shown ~45 cm wide, this far in front of your eyes, at eye height. */
+const OVER_SCALE = 0.7;
+const OVER_DIST = 1.3;
+const BAR_WIDTH = 22;
+/** Where the game-over panel waits while you're playing. */
+const PARKED_Y = -100;
+
+const _head = new Vector3();
+const _fwd = new Vector3();
+
+export class GameHudSystem extends createSystem({}) {
+  private game: Entity | undefined;
+  private hud: UIKitMLAsset | undefined;
+  private over: UIKitMLAsset | undefined;
+  /** The entity is an empty holder with the panel as its child (see build()). */
+  private overHolder = new Object3D();
+  private overEntity: Entity | undefined;
+  private el: Record<string, El | null> = {};
+  // Last values written, so text changes only when they do.
+  private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false };
+
+  init(): void {
+    void this.build();
+  }
+
+  private async build(): Promise<void> {
+    const [hud, over] = await Promise.all([
+      this.world.assets.instantiate<UIKitMLAsset>('game-hud'),
+      this.world.assets.instantiate<UIKitMLAsset>('game-over'),
+    ]);
+    this.hud = hud;
+    hud.name = 'Game HUD';
+    hud.scale.setScalar(HUD_SCALE);
+    hud.position.copy(HUD_POS);
+    hud.rotation.x = HUD_TILT;
+    this.player.gripSpaces.left.add(hud);
+    this.cleanupFuncs.push(() => hud.removeFromParent());
+
+    this.over = over;
+    over.name = 'Game over panel';
+    over.scale.setScalar(OVER_SCALE);
+    // An empty entity holds the panel (the ray clicks need an entity), and
+    // it waits under the floor while you play rather than being hidden.
+    const holder = this.overHolder;
+    holder.name = 'Game over panel holder';
+    holder.position.set(0, PARKED_Y, 0);
+    this.overEntity = this.world.createTransformEntity(holder);
+    holder.add(over);
+    for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text']) this.el[id] = hud.getElementById(id) as El | null;
+    for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button']) this.el[id] = over.getElementById(id) as El | null;
+    const restart = () => this.game?.setValue(GameState, 'restart', true);
+    this.el['restart-button']?.addEventListener('click', restart);
+    this.cleanupFuncs.push(() => this.el['restart-button']?.removeEventListener('click', restart));
+  }
+
+  private set(id: string, props: Record<string, unknown>): void {
+    this.el[id]?.setProperties(props);
+  }
+
+  update(): void {
+    if (!this.hud || !this.over) return;
+    this.game ??= this.world.getSystem(GameSystem)?.state;
+    if (!this.game) return;
+    const g = this.game;
+    this.hud.visible = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    const L = this.last;
+
+    const hp = Math.ceil(g.getValue(GameState, 'health') ?? 0);
+    if (hp !== L.hp) {
+      L.hp = hp;
+      this.set('hp-text', { text: String(hp) });
+      this.set('hp-fill', { width: Math.max(0.01, (BAR_WIDTH * hp) / GAME.maxHealth) });
+    }
+    const wave = g.getValue(GameState, 'wave') ?? 0;
+    const onBreak = !!g.getValue(GameState, 'onBreak');
+    const brk = Math.ceil(g.getValue(GameState, 'breakLeft') ?? 0);
+    const left = g.getValue(GameState, 'left') ?? 0;
+    if (wave !== L.wave || onBreak !== L.onBreak || (onBreak && brk !== L.brk) || (!onBreak && left !== L.left)) {
+      L.wave = wave; L.onBreak = onBreak; L.brk = brk; L.left = left;
+      if (!g.getValue(GameState, 'waves')) {
+        this.set('wave-text', { text: 'Practice' });
+        this.set('left-text', { text: '' });
+      } else if (onBreak) {
+        this.set('wave-text', { text: wave === 0 ? 'Get ready' : `Wave ${wave} cleared` });
+        this.set('left-text', { text: `Wave ${wave + 1} in ${brk}` });
+      } else {
+        this.set('wave-text', { text: `Wave ${wave}` });
+        this.set('left-text', { text: `${left} left` });
+      }
+    }
+    const score = g.getValue(GameState, 'score') ?? 0;
+    if (score !== L.score) { L.score = score; this.set('score-text', { text: `Score ${score}` }); }
+    const best = g.getValue(GameState, 'best') ?? 0;
+    if (best !== L.best) { L.best = best; this.set('best-text', { text: `Best ${best}` }); }
+
+    const over = !!g.getValue(GameState, 'over');
+    if (over !== L.over) {
+      L.over = over;
+      if (over) this.showOver(wave, score, best);
+      else this.hideOver();
+    }
+  }
+
+  /** In front of your eyes, facing you (panels face +Z: yaw toward the head). */
+  private showOver(wave: number, score: number, best: number): void {
+    const o = this.overHolder;
+    this.set('over-wave', { text: wave > 0 ? `You reached wave ${wave}` : 'Before the first wave' });
+    this.set('over-score', { text: `Score ${score}` });
+    this.set('over-best', score > 0 && score >= best ? { text: 'New best!', display: 'flex' } : { text: `Best ${best}`, display: 'flex' });
+    // Where you're looking, pitch included but kept within ±30°, so it lands
+    // in the middle of your view even if you died looking at the floor.
+    this.camera.getWorldPosition(_head);
+    this.camera.getWorldDirection(_fwd);
+    const pitch = Math.max(-0.52, Math.min(0.52, Math.asin(Math.max(-1, Math.min(1, _fwd.y)))));
+    _fwd.y = 0;
+    if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1);
+    _fwd.normalize().multiplyScalar(Math.cos(pitch));
+    _fwd.y = Math.sin(pitch);
+    o.position.set(_head.x + _fwd.x * OVER_DIST, _head.y + _fwd.y * OVER_DIST, _head.z + _fwd.z * OVER_DIST);
+    // Face the head: yaw toward it, then tilt by the same pitch.
+    o.rotation.set(0, 0, 0);
+    o.rotation.order = 'YXZ';
+    o.rotation.y = Math.atan2(_head.x - o.position.x, _head.z - o.position.z);
+    o.rotation.x = pitch;
+    if (this.overEntity && !this.overEntity.hasComponent(RayInteractable)) this.overEntity.addComponent(RayInteractable);
+  }
+
+  private hideOver(): void {
+    this.overHolder.position.set(0, PARKED_Y, 0);
+    if (this.overEntity?.hasComponent(RayInteractable)) this.overEntity.removeComponent(RayInteractable);
+  }
+}

@@ -210,3 +210,40 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   in; by then they were beside the player, inside every spell's minimum
   range, so only one cast happened. Each spell now gets a fresh wave 5 and
   is cast 7 s in.
+
+**G4 (HUD): done 2026-12-09, Quest-checked.**
+- `public/ui/game-hud.uikitml` (wrist: health bar and number, wave and imps
+  left or "Wave N in 3", score, best) and `public/ui/game-over.uikitml` ("The
+  imps got you", wave reached, score, best or "New best!", "Play again").
+  Plain divs, dark like each other; the Horizon kit's `Panel`/`Button` were
+  dropped (white card, a button several times too big at this scale: seen in
+  the isolated preview). Both registered in `src/assets.ts`, made in code.
+- `src/game/GameHud.ts`: the wrist panel is a child of the left grip space
+  (~10 cm wide, tilted toward you), hidden outside VR; the game-over panel
+  is held by an empty entity (ray clicks need one) that waits under the floor
+  and comes 1.3 m in front of you, along your gaze (pitch within ±30°),
+  facing you, with `RayInteractable` only while shown. Texts are written only
+  when a value changes. `GameState.breakLeft` added for the countdown.
+- **Bug found on the Quest: a held trigger restarted the game by itself**
+  1.5 s after dying (the right controller lay on its trigger; a player dies
+  mid-cast holding it). Restart now needs the trigger let go, then pulled.
+- The template's "Hello, Immersive Web!" panel is hidden in VR (`panel.ts`):
+  it stood in the arena 2 m out and drew over the game-over panel. It still
+  shows on the 2D page for "Enter XR"; the headset menu exits VR.
+- **Wrong turn, for the record:** I first blamed the blank game-over panel on
+  UIKit (hidden panels never laid out, then entities wrapping a panel). Both
+  wrong: the game had already restarted (the trigger above) by the time each
+  screenshot was taken. Logging the state at the moment of the screenshot
+  found it (lesson 8.25).
+- Tests: 114 pass (no new node tests: panels are runtime-only); tsc clean.
+- Quest (`scripts/perf/hud-quest-test.mjs`):
+
+  | | Result |
+  | --- | --- |
+  | wrist panel (moved in front of the eyes for the picture) | "64 / Wave 1, 10 left / Score 0, Best 100", readable |
+  | game over panel | in the middle of the view, red edges, readable |
+  | frame time | 11.1 ms with the wrist panel, without it, and with the game-over panel |
+  | "Play again" | its click handler restarts: health 100, panel back under the floor, no errors |
+
+- Not tested: the wrist panel's place on a real wrist, the ray click by a
+  hand (controllers untracked on the desk).

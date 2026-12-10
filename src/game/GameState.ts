@@ -14,6 +14,7 @@ export const GameState = createComponent('GameState', {
   waves: { type: Types.Boolean, default: true, help: 'Waves decide who walks in (off with ?imps=N or ?waves=0, or set false for tests)' },
   wave: { type: Types.Int32, default: 0, help: 'Wave number now (0 = before the first)' },
   onBreak: { type: Types.Boolean, default: true, help: 'Between waves (or before the first)' },
+  breakLeft: { type: Types.Float32, default: 0, help: 'Seconds of break left before the next wave' },
   left: { type: Types.Int32, default: 0, help: 'Imps of this wave still to walk in or alive' },
   score: { type: Types.Int32, default: 0, help: 'Points this game (10 a kill)' },
   best: { type: Types.Int32, default: 0, help: 'Best score on this device' },

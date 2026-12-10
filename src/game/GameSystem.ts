@@ -23,12 +23,14 @@ const loadBest = (): number => { try { return Number(localStorage.getItem(BEST_K
 const _head = new Vector3();
 
 export class GameSystem extends createSystem({}) {
-  private state!: Entity;
+  /** The "Game" entity carrying `GameState` (read by the HUD and tests). */
+  public state!: Entity;
   private flash!: HurtFlash;
   /** Health and the safe window, as `takeHits` wants them. */
   private you = { health: GAME.maxHealth as number, safe: 0 };
   private flashLeft = 0;
   private overFor = 0;
+  private triggerLetGo = false;
   private waves = new Waves(GAME);
   private imps: ImpSystem | undefined;
   private score = 0;
@@ -58,9 +60,13 @@ export class GameSystem extends createSystem({}) {
 
     if (s.getValue(GameState, 'over')) {
       this.overFor += dt;
+      // Restart on a fresh pull only: the trigger must be let go first. A
+      // player who dies mid-cast is still holding it (seen on the Quest: a
+      // held trigger restarted the game by itself after 1.5 s).
       const pad = this.input.xr.gamepads.right;
-      const pulled = pad && pad.getButtonValue(InputComponent.Trigger) > 0.5;
-      if (this.overFor > GAME.restartDelay && pulled) this.restart();
+      const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
+      if (trigger < 0.25) this.triggerLetGo = true;
+      if (this.overFor > GAME.restartDelay && this.triggerLetGo && trigger > 0.5) this.restart();
       this.flash.set(0.55); // the view stays red while you're dead
       return;
     }
@@ -93,6 +99,7 @@ export class GameSystem extends createSystem({}) {
       }
       s.setValue(GameState, 'wave', this.waves.wave);
       s.setValue(GameState, 'onBreak', this.waves.onBreak);
+      s.setValue(GameState, 'breakLeft', this.waves.breakLeft);
       s.setValue(GameState, 'left', this.waves.queue.length + p.count);
     }
 
@@ -118,6 +125,7 @@ export class GameSystem extends createSystem({}) {
     s.setValue(GameState, 'over', true);
     s.setValue(GameState, 'deaths', (s.getValue(GameState, 'deaths') ?? 0) + 1);
     this.overFor = 0;
+    this.triggerLetGo = false;
     this.saveBest();
     impField.frozen = true;
     this.world.getSystem(AimSystem)?.setDisabled(true);

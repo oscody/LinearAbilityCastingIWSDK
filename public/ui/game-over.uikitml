@@ -1,0 +1,68 @@
+<!--
+  Phase 11 G4: the game-over panel (devlog/Phase_11_Game/Plan.md). Shown in
+  front of you when the imps get you. Restart: the button, or any trigger
+  pull. Plain divs, styled like the wrist display (the Horizon kit's Panel and
+  Button are sized for a much larger unit than this panel).
+-->
+<style>
+  .root {
+    flex-direction: column;
+    align-items: center;
+    width: 64;
+    padding-top: 4;
+    padding-bottom: 4;
+    padding-left: 4;
+    padding-right: 4;
+    gap: 1.8;
+    background-color: rgba(12, 10, 16, 0.9);
+    border-radius: 3;
+    border-color: rgba(255, 106, 92, 0.5);
+    border-width: 0.3;
+  }
+  .title {
+    font-size: 6;
+    font-weight: 700;
+    color: #ff6a5c;
+  }
+  .line {
+    font-size: 3.8;
+    color: rgba(255, 255, 255, 0.92);
+  }
+  .new-best {
+    font-size: 3.4;
+    font-weight: 700;
+    color: #ffd23a;
+  }
+  .button {
+    margin-top: 2;
+    padding-top: 1.8;
+    padding-bottom: 1.8;
+    padding-left: 6;
+    padding-right: 6;
+    border-radius: 2.4;
+    background-color: #e8433a;
+    cursor: pointer;
+  }
+  .button:hover {
+    background-color: #ff6a5c;
+  }
+  .button-label {
+    font-size: 4;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .hint {
+    font-size: 2.6;
+    color: rgba(255, 255, 255, 0.55);
+  }
+</style>
+<div class="root">
+  <span class="title">The imps got you</span>
+  <span id="over-wave" class="line">You reached wave 1</span>
+  <span id="over-score" class="line">Score 0</span>
+  <span id="over-best" class="new-best">New best!</span>
+  <div id="restart-button" class="button">
+    <span class="button-label">Play again</span>
+  </div>
+  <span class="hint">or pull the trigger anywhere</span>
+</div>

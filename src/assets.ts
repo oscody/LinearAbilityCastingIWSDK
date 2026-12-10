@@ -70,4 +70,15 @@ export default defineAssets({
     type: AssetType.UIKitML,
     name: 'Welcome Panel',
   },
+  /** Phase 11 G4: the wrist display and the game-over panel (made in code, not placed). */
+  'game-hud': {
+    url: publicAssetUrl('ui/game-hud.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Game HUD (wrist)',
+  },
+  'game-over': {
+    url: publicAssetUrl('ui/game-over.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Game Over Panel',
+  },
 });

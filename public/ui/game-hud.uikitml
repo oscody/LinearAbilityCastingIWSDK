@@ -1,0 +1,60 @@
+<!--
+  Phase 11 G4: the wrist display (devlog/Phase_11_Game/Plan.md). On the left
+  controller, like a watch. Sizes in UIKit units (cm); the code scales it
+  down to wrist size. GameHudSystem writes the ids below, only on change.
+-->
+<style>
+  .hud {
+    flex-direction: column;
+    width: 36;
+    padding-top: 2;
+    padding-bottom: 2;
+    padding-left: 2.4;
+    padding-right: 2.4;
+    gap: 1.4;
+    background-color: rgba(12, 10, 16, 0.82);
+    border-radius: 2.4;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-width: 0.2;
+  }
+  .row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .label {
+    font-size: 3;
+    color: rgba(255, 255, 255, 0.62);
+  }
+  .value {
+    font-size: 3.6;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .bar {
+    width: 22;
+    height: 2.4;
+    border-radius: 1.2;
+    background-color: rgba(255, 255, 255, 0.14);
+  }
+  .fill {
+    width: 22;
+    height: 2.4;
+    border-radius: 1.2;
+    background-color: #e8433a;
+  }
+</style>
+<div class="hud">
+  <div class="row">
+    <div class="bar"><div id="hp-fill" class="fill"></div></div>
+    <span id="hp-text" class="value">100</span>
+  </div>
+  <div class="row">
+    <span id="wave-text" class="value">Get ready</span>
+    <span id="left-text" class="label">0 left</span>
+  </div>
+  <div class="row">
+    <span id="score-text" class="label">Score 0</span>
+    <span id="best-text" class="label">Best 0</span>
+  </div>
+</div>
