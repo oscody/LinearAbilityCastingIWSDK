@@ -46,6 +46,10 @@ export class ImpPool {
     this.radius = new Float32Array(max);
     this.height = new Float32Array(max);
     this.damage = new Float32Array(max);
+    /** Phase 12 E3: seconds left of a swing's wind-up (0 = none), and how
+     *  long it has been pushing on ice to smash it. */
+    this.windup = new Float32Array(max);
+    this.smash = new Float32Array(max);
     /** Points for every kill so far (each kind is worth its own). */
     this.points = 0;
     /** The biggest hit on you this frame (set by `impAttacks`). */
@@ -72,6 +76,8 @@ export class ImpPool {
       this.radius[i] = def.radius;
       this.height[i] = def.height;
       this.damage[i] = def.damage;
+      this.windup[i] = 0;
+      this.smash[i] = 0;
       this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;

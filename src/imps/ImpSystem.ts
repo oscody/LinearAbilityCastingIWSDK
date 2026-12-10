@@ -10,6 +10,7 @@ import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { HealthBars } from './HealthBars.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
+import { KINDS } from '../enemies/enemyKinds.js';
 import { stepBars } from './barRules.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
@@ -206,8 +207,17 @@ export class ImpSystem extends createSystem({}) {
         size = t < 0.3 ? 1 + (t / 0.3) * 0.25 : 1.25 * (1 - (t - 0.3) / 0.7);
         _c.copy(POP);
       }
+      // Phase 12 E3: winding up a swing or a smash, it leans back (arms up)
+      // and its colour heats toward the glow: the warning to step away.
+      let lean = 0;
+      if (kind) {
+        const def = KINDS[kind];
+        if (p.windup[i] > 0 && def.windup > 0) lean = 1 - p.windup[i] / def.windup;
+        else if (p.smash[i] > 0 && def.smash > 0) lean = p.smash[i] / def.smash;
+        if (lean > 0 && p.dying[i] <= 0) _c.lerp(this.kindMeshes.glow(kind), 0.55 * lean);
+      }
       _m.position.set(x, y, z);
-      _m.rotation.set(0, h, 0);
+      _m.rotation.set(-0.32 * lean, h, 0, 'YXZ');
       _m.scale.setScalar(Math.max(0.001, size));
       _m.updateMatrix();
       if (kind) { this.kindMeshes.add(kind, _m.matrix, _c); continue; }

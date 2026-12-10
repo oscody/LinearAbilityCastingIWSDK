@@ -13,7 +13,7 @@ import { KIND } from './enemyKinds.js';
 /** At most this many of one kind on the field at once. */
 export const PER_KIND = 8;
 
-interface KindDraw { body: InstancedMesh; glow: InstancedMesh; base: Color; n: number }
+interface KindDraw { body: InstancedMesh; glow: InstancedMesh; base: Color; glowColor: Color; n: number }
 
 export class KindMeshes {
   /** By kind number (imp = 0 is drawn by ImpSystem itself). */
@@ -36,12 +36,15 @@ export class KindMeshes {
         parent.add(m);
       }
       for (let i = 0; i < PER_KIND; i++) body.setColorAt(i, base);
-      this.kinds[KIND[name]] = { body, glow, base, n: 0 };
+      this.kinds[KIND[name]] = { body, glow, base, glowColor: new Color(b.glowColor), n: 0 };
     }
   }
 
   /** The kind's body colour, for tinting. */
   base(kind: number): Color { return this.kinds[kind]!.base; }
+
+  /** The kind's glow colour (a wind-up heats the body toward it). */
+  glow(kind: number): Color { return this.kinds[kind]!.glowColor; }
 
   begin(): void { for (const k of this.kinds) if (k) k.n = 0; }
 

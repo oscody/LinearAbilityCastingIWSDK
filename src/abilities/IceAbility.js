@@ -302,6 +302,13 @@ export class IceAbility extends Ability {
     const walls = impField.walls;
     const standing = this.phase === AbilityPhase.TRAVEL || this.phase === AbilityPhase.IMPACT;
     if (!standing) { this._freeWall(); return; }
+    if (this._wall >= 0 && walls.broken[this._wall]) {
+      // Phase 12 E3: a bruiser or the boss smashed it: the pillars shatter now.
+      this._freeWall();
+      this.phase = AbilityPhase.FADE;
+      this.fadeTime = 0;
+      return;
+    }
     if (this._wall < 0) this._wall = walls.claim();
     if (this._wall < 0) return;
     // The risen stretch: from the nearest to the furthest spike that has

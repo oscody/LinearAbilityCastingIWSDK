@@ -13,7 +13,8 @@
  * Phase 12 E2: standing ice is a wall (`iceWalls.js`): an imp whose way to
  * the player is blocked heads round the nearer end, and is never inside one.
  */
-import { pushOut, wayRound } from './iceWalls.js';
+import { pushOut, wayRound, wallTouching } from './iceWalls.js';
+import { KINDS } from '../enemies/enemyKinds.js';
 
 /** Scratch for the wall helpers (no allocation per frame). */
 const _round = new Float32Array(2);
@@ -73,9 +74,23 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
     dx /= d; dz /= d;
 
     let face = Math.atan2(dx, dz);
-    if (p.root[i] <= 0 && d > stop) {
-      // Ice in the way: head for the way round instead of straight at you.
-      if (walls && wayRound(walls, x, z, tx, tz, R, _round)) {
+    const def = KINDS[p.kind[i]] ?? KINDS[0];
+    // Phase 12 E3: a root holds an imp still; a bruiser or the boss only slows.
+    const held = p.root[i] > 0 && !def.rootSlows;
+    // Phase 12 E3: pressed against ice, a smasher stops and breaks it.
+    let smashing = false;
+    if (def.smash > 0 && walls && walls.count > 0) {
+      const w = wallTouching(walls, x, z, R);
+      if (w >= 0) {
+        smashing = true;
+        p.smash[i] += dt;
+        if (p.smash[i] >= def.smash) { walls.smash(w); p.smash[i] = 0; }
+      } else p.smash[i] = 0;
+    } else if (p.smash[i] > 0) p.smash[i] = 0;
+    if (!held && !smashing && d > stop) {
+      // Ice in the way: head for the way round instead of straight at you
+      // (a smasher walks straight at it instead).
+      if (def.smash <= 0 && walls && wayRound(walls, x, z, tx, tz, R, _round)) {
         const rx = _round[0] - x, rz = _round[1] - z;
         const rl = Math.hypot(rx, rz) || 1e-6;
         dx = rx / rl; dz = rz / rl;
@@ -97,7 +112,8 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
       }
       const sl = Math.hypot(sx, sz) || 1;
       sx /= sl; sz /= sl;
-      const speed = (p.speed[i] > 0 ? p.speed[i] : c.speed) * (p.slow[i] > 0 ? c.slowFactor : 1);
+      const slowed = p.slow[i] > 0 || p.root[i] > 0; // (only a rootSlows kind walks while rooted)
+      const speed = (p.speed[i] > 0 ? p.speed[i] : c.speed) * (slowed ? c.slowFactor : 1);
       const step = Math.min(speed * dt, d - stop);
       p.x[i] = x + sx * step;
       p.z[i] = z + sz * step;

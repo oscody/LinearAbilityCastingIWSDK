@@ -19,6 +19,11 @@ export class Walls {
     /** Per slot: ax, az, bx, bz, r. */
     this.seg = new Float32Array(max * 5);
     this.on = new Uint8Array(max);
+    /** Phase 12 E3: smashed by a bruiser or the boss. A broken wall blocks
+     *  nobody; the ice that owns it sees this and shatters. */
+    this.broken = new Uint8Array(max);
+    /** Walls smashed so far (sounds, tests). */
+    this.smashes = 0;
     this.count = 0;
   }
 
@@ -27,6 +32,7 @@ export class Walls {
     for (let i = 0; i < this.max; i++) {
       if (this.on[i]) continue;
       this.on[i] = 1;
+      this.broken[i] = 0;
       this.count++;
       this.set(i, 0, 0, 0, 0, 0);
       return i;
@@ -42,11 +48,20 @@ export class Walls {
   free(i) {
     if (i < 0 || i >= this.max || !this.on[i]) return;
     this.on[i] = 0;
+    this.broken[i] = 0;
     this.count--;
+  }
+
+  /** Break slot i (a bruiser or the boss smashed it). */
+  smash(i) {
+    if (i < 0 || i >= this.max || !this.on[i] || this.broken[i]) return;
+    this.broken[i] = 1;
+    this.smashes++;
   }
 
   clear() {
     this.on.fill(0);
+    this.broken.fill(0);
     this.count = 0;
   }
 }
@@ -94,7 +109,7 @@ export function wayRound(w, x, z, tx, tz, R, out) {
   if (w.count === 0) return false;
   let found = false, bestLen = Infinity;
   for (let i = 0; i < w.max; i++) {
-    if (!w.on[i]) continue;
+    if (!w.on[i] || w.broken[i]) continue;
     const o = i * 5;
     const ax = w.seg[o], az = w.seg[o + 1], bx = w.seg[o + 2], bz = w.seg[o + 3], r = w.seg[o + 4];
     if (r <= 0) continue;
@@ -134,7 +149,7 @@ export function pushOut(w, x, z, R, out) {
   if (w.count === 0) return false;
   let moved = false;
   for (let i = 0; i < w.max; i++) {
-    if (!w.on[i]) continue;
+    if (!w.on[i] || w.broken[i]) continue;
     const o = i * 5;
     const ax = w.seg[o], az = w.seg[o + 1], bx = w.seg[o + 2], bz = w.seg[o + 3], r = w.seg[o + 4];
     if (r <= 0) continue;
@@ -154,4 +169,22 @@ export function pushOut(w, x, z, R, out) {
     moved = true;
   }
   return moved;
+}
+
+/**
+ * Phase 12 E3: the standing wall a body of radius R at (x, z) is pressed
+ * against (within `touch` of its surface), or -1.
+ */
+export function wallTouching(w, x, z, R, touch = 0.12) {
+  for (let i = 0; i < w.max; i++) {
+    if (!w.on[i] || w.broken[i]) continue;
+    const o = i * 5, r = w.seg[o + 4];
+    if (r <= 0) continue;
+    const ax = w.seg[o], az = w.seg[o + 1], bx = w.seg[o + 2], bz = w.seg[o + 3];
+    const t = closestT(ax, az, bx, bz, x, z);
+    const cx = ax + (bx - ax) * t - x, cz = az + (bz - az) * t - z;
+    const reach = r + R + touch;
+    if (cx * cx + cz * cz <= reach * reach) return i;
+  }
+  return -1;
 }

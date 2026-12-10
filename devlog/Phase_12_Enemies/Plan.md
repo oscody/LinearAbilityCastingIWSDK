@@ -224,3 +224,38 @@ in the quest; for now make all enemies show on round 1".
   m), the bruiser and boss were still walking in (8.8 and 9.9 m: slow, as
   meant). **11.1 ms (p95 13.2).** Killing all 13 with one hit added 380
   points, as expected (10 × 10 + 30 + 50 + 200). No errors.
+
+**E3 (bruiser): done 2026-12-10, Quest-checked.** Owner: "go".
+- **Smashes ice** (`KINDS.smash` 0.9 s; boss 0.6): a bruiser doesn't go
+  round; pressed against a standing ice wall (`wallTouching`) it stops,
+  winds up, and breaks it (`Walls.smash`; a broken wall blocks nobody).
+  The ice that owns it sees `broken` and shatters at once (FADE). The
+  whole line breaks, not just a stretch. Imps and stalkers still go round.
+- **Shrugs off snare** (`rootShare` 0.5, `rootSlows`): a root lasts half as
+  long on it, and while held it walks on at the slow speed instead of
+  standing still. (The combo ×1.75 on a rooted target still applies.)
+- **Wind-up swing** (`windup` 0.55 s; boss too): in reach it raises its
+  arms first; the hit lands when the wind-up ends only if you're still
+  within its reach + `GAME.dodge` (0.3 m). Stepping back dodges it.
+- **Looks:** winding up a swing or a smash, it leans back and its stone
+  heats toward its orange glow.
+- **Waves:** from wave 2, floor(0.5 × wave) bruisers, spread through the
+  queue, never in the opening burst (`GAME.bruiserFrom`,
+  `bruisersPerWave`; wave 2: 1, wave 4: 2, wave 6: 3). Wave 1 still has
+  the test extras.
+- Smash sound: a deep, loud imp-hit crack for now (E6 makes a real one).
+- Tests: 5 new (wind-up and dodge, snare, smash and walk on while imps go
+  round, slot reset, bruisers per wave). 143 pass; tsc clean.
+- Quest (`scripts/perf/bruiser-quest-test.mjs`; picture
+  `concept/bruiser-windup-v1.jpg`):
+
+  | check | result |
+  | --- | --- |
+  | bruiser + 6 imps vs an L7 fence 5.5 m out | reached the ice at 0.69 s, smashed it 0.90 s later, then walked up to you (1.3 m); 0 frames with anyone inside the ice; 11.5 ms (p95 14.0) |
+  | snare L5 on a bruiser and an imp, 1 s | bruiser walked 0.71 m (root 0.37 s); imp 0.23 m (root 0.74 s), all of it before the snare landed |
+  | 4 bruisers + 20 imps walking in | 11.1 ms (p95 13.1, worst 15) |
+
+  No errors.
+- **To judge in the headset:** whether the lean-back warning is easy to
+  see in time. It's a 0.32 rad lean plus the colour heating up; the body
+  is one merged mesh, so the arms can't lift on their own.

@@ -8,6 +8,8 @@
 export const waveSize = (w, c) => c.waveBase + c.wavePerWave * w;
 export const spawnGap = (w, c) => Math.max(c.spawnGapMin, c.spawnGapStart - c.spawnGapDrop * w);
 export const impHealth = (w, c) => 100 * (1 + c.healthGrowth * (w - 1));
+/** Phase 12 E3: bruisers in wave w. */
+export const bruiserCount = (w, c) => (c.bruiserFrom && w >= c.bruiserFrom ? Math.floor(c.bruisersPerWave * w) : 0);
 export const impSpeed = (w, c) => Math.min(c.speedMax, c.speedStart + c.speedGrowth * (w - 1));
 
 /**
@@ -57,6 +59,12 @@ export class Waves {
       this.wave++;
       this.queue.length = 0;
       for (let i = 0; i < waveSize(this.wave, c); i++) this.queue.push('imp');
+      // Bruisers spread through the wave (never in the opening burst).
+      const bruisers = bruiserCount(this.wave, c);
+      for (let b = 0; b < bruisers; b++) {
+        const at = Math.min(this.queue.length, c.waveBurst + Math.round(((b + 1) * (this.queue.length - c.waveBurst)) / (bruisers + 1)));
+        this.queue.splice(at, 0, 'bruiser');
+      }
       if (this.wave === 1 && c.firstWaveExtras) this.queue.unshift(...c.firstWaveExtras);
       // The burst walks in now.
       for (let k = 0; k < c.waveBurst && this.queue.length > 0; k++) {

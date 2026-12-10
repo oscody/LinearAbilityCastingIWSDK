@@ -40,6 +40,8 @@ export class GameSystem extends createSystem({}) {
   private kills0 = 0;
   /** Phase 12: each kind is worth its own points (`ImpPool.points`). */
   private points0 = 0;
+  /** Phase 12 E3: ice walls smashed (a sound each). */
+  private smashes0 = 0;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
@@ -108,6 +110,10 @@ export class GameSystem extends createSystem({}) {
       this.hits0 = p.hits;
       this.audio.play('impHit', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.2);
     }
+    if (impField.walls.smashes !== this.smashes0) {
+      this.smashes0 = impField.walls.smashes;
+      this.audio.play('impHit', 2.2, 0.45); // stand-in until E6: a deep crack
+    }
     if (p.combos !== this.combos0) {
       this.combos0 = p.combos;
       this.audio.play('impHit', 1.8, 1.7); // the combo: a bright, louder crack
@@ -145,7 +151,7 @@ export class GameSystem extends createSystem({}) {
     }
 
     this.camera.getWorldPosition(_head);
-    const hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery);
+    const hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
     if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {

@@ -9,6 +9,7 @@ const { hurtImp, hitCircle, impAt } = await import('../src/imps/impHits.js');
 const { blockMove } = await import('../src/imps/impBlock.js');
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 const { IMPS } = await import('../src/imps/impSettings.js');
+const { Walls } = await import('../src/imps/iceWalls.js');
 const { GAME } = await import('../src/game/gameSettings.js');
 const { KIND, KINDS, kindOf } = await import('../src/enemies/enemyKinds.js');
 
@@ -58,8 +59,11 @@ test('the boss stops further out and still reaches you; its hit is the big one',
   for (let t = 0; t < 15; t += 1 / 60) stepImps(p, 1 / 60, 0, 0, NO_OBS, IMPS);
   const bossD = Math.hypot(p.x[0], p.z[0]), impD = Math.hypot(p.x[1], p.z[1]);
   assert.ok(bossD > impD + 0.5, `boss ${bossD.toFixed(2)} m, imp ${impD.toFixed(2)} m`);
-  const hits = impAttacks(p, 1 / 60, 0, 0, GAME.impReach, GAME.impAttackEvery);
-  assert.equal(hits, 2);
+  let hits = impAttacks(p, 1 / 60, 0, 0, GAME.impReach, GAME.impAttackEvery);
+  assert.equal(hits, 1, 'the imp at once; the boss winds up');
+  hits = 0;
+  for (let k = 0; k < 60 && hits === 0; k++) hits = impAttacks(p, 1 / 60, 0, 0, GAME.impReach, GAME.impAttackEvery); // through its wind-up
+  assert.equal(hits, 1, 'the boss lands');
   assert.equal(p.hitDamage, KINDS[KIND.boss].damage);
   const you = { health: 100, safe: 0 };
   takeHits(you, hits, 1 / 60, GAME, p.hitDamage);
@@ -88,4 +92,76 @@ test('you can not walk into a bruiser any more than into an imp (its size counts
   const m2 = [0, 1];
   blockMove(q, 0, 0, m2, IMPS.blockReach, IMPS.blockLead);
   assert.ok(m2[1] > 0.5);
+});
+
+// --- E3: the bruiser
+
+const bruiserAt = (x, z, hp = 500) => { const p = new ImpPool(4); const i = p.spawn(x, z, 0, hp, 1.6, KIND.bruiser); return { p, i }; };
+
+test('a bruiser winds up for its swing; step back in time and it misses', () => {
+  const W = KINDS[KIND.bruiser].windup, dt = 1 / 60;
+  const reachB = GAME.impReach + KINDS[KIND.bruiser].radius - IMPS.radius;
+  // Stays close: lands after the wind-up, not before.
+  let { p } = bruiserAt(0, reachB - 0.1);
+  let total = 0, t = 0;
+  for (; t < W - 2 * dt; t += dt) total += impAttacks(p, dt, 0, 0, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  assert.equal(total, 0, 'nothing during the wind-up');
+  for (; t < W + 3 * dt; t += dt) total += impAttacks(p, dt, 0, 0, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  assert.equal(total, 1);
+  // Steps back past reach + dodge during the wind-up: missed.
+  ({ p } = bruiserAt(0, reachB - 0.1));
+  impAttacks(p, dt, 0, 0, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  assert.ok(p.windup[0] > 0);
+  total = 0;
+  for (let k = 0; k < 60; k++) total += impAttacks(p, dt, 0, -(GAME.dodge + 0.2), GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+  assert.equal(total, 0, 'dodged');
+});
+
+test('snare: a bruiser is held half as long, and walks on slowly while held', () => {
+  const { p, i } = bruiserAt(0, 8);
+  hurtImp(p, i, { damage: 0, root: 1 }, 0, 0);
+  assert.ok(Math.abs(p.root[i] - 0.5) < 1e-6);
+  const z0 = p.z[i];
+  stepImps(p, 0.25, 0, 0, NO_OBS, IMPS);
+  const moved = z0 - p.z[i];
+  assert.ok(moved > 0.05 && moved < 1.6 * 0.25 * 0.99, `moved ${moved.toFixed(3)} m: slowed, not stopped`);
+  const q = new ImpPool(1); q.spawn(0, 8, 0, 100, 2);
+  hurtImp(q, 0, { damage: 0, root: 1 }, 0, 0);
+  stepImps(q, 0.25, 0, 0, NO_OBS, IMPS);
+  assert.equal(q.z[0], 8, 'an imp is held still');
+});
+
+test('a bruiser walks into ice, winds up, smashes it, and walks on; imps go round', () => {
+  const walls = new Walls();
+  const w = walls.claim();
+  walls.set(w, -3.5, 4, 3.5, 4, 0.5); // a fence 4 m out across the way
+  const { p, i } = bruiserAt(0, 9);
+  const dt = 1 / 60;
+  let t = 0, touched = -1;
+  while (t < 10 && walls.smashes === 0) {
+    stepImps(p, dt, 0, 0, NO_OBS, IMPS, walls);
+    if (touched < 0 && p.smash[i] > 0) touched = t;
+    t += dt;
+  }
+  assert.equal(walls.smashes, 1, 'smashed');
+  assert.ok(touched > 0 && t - touched >= KINDS[KIND.bruiser].smash - 2 * dt, `wound up ${(t - touched).toFixed(2)} s`);
+  assert.ok(p.z[i] > 4 + 0.5 + 0.6, 'stopped at the ice, never inside it');
+  // Broken: blocks nobody; the bruiser walks through to you.
+  for (let k = 0; k < 600; k++) stepImps(p, dt, 0, 0, NO_OBS, IMPS, walls);
+  assert.ok(Math.hypot(p.x[i], p.z[i]) < 2, 'reached you');
+  // An imp in the same spot meets a new fence: it never smashes.
+  const walls2 = new Walls(); walls2.set(walls2.claim(), -3.5, 4, 3.5, 4, 0.5);
+  const q = new ImpPool(1); q.spawn(0, 9, 0, 100, 2);
+  for (let k = 0; k < 600; k++) stepImps(q, dt, 0, 0, NO_OBS, IMPS, walls2);
+  assert.equal(walls2.smashes, 0);
+});
+
+test('a freed and re-claimed wall slot is whole again', () => {
+  const walls = new Walls();
+  const w = walls.claim();
+  walls.smash(w);
+  assert.equal(walls.broken[w], 1);
+  walls.free(w);
+  assert.equal(walls.claim(), w);
+  assert.equal(walls.broken[w], 0);
 });
