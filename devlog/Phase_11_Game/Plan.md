@@ -5,7 +5,7 @@ stone courtyard, imps that walk in and get hurt). Source of ideas and
 numbers: PillowFort's Arcane Tempest Arena **v2**
 (`open_source/PillowFort/v2/.../src/game.ts`, `config.ts`).
 
-**Status: G1-G7 done 2026-12-09 (bot play test on the Quest). Waiting on the owner: play it, and decide the snare combo (G6 speed).**
+**Status: done 2026-12-09. The owner played it on the headset ("it worked well"); merged to master (8f388e8). Snare combo: keep for now, review in detail later (noted in Phase 12's plan, "Later").**
 
 ## Owner decisions (2026-12-09)
 

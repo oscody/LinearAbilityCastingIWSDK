@@ -10,7 +10,21 @@ Source of ideas and numbers: PillowFort's Arcane Tempest Arena **v2**
 1457, `damageImp` 1655, `updateStalker` 3115, boss 2690-2870). The donor
 loads `.glb` models; **we build every body in code** (owner rule).
 
-**Status: plan written, waiting for the owner's approval.**
+**Status: approved by the owner 2026-12-09; E0 next.**
+
+## Owner decisions (2026-12-09)
+
+- **All three enemies**: bruiser, stalker, boss.
+- **Boss every 3rd wave**, like the donor.
+- **Boss bolts are OK** in VR (the barrage stays).
+- **The wall is the ice spell, not the Glacier crown.** Ice's pillars
+  (levels 5-10, the Glacier form) become solid: imps and stalkers can't
+  walk through them; bruisers and the boss smash through.
+- **From ice level 7, the line can go across** (a fence in front of you)
+  instead of straight ahead (a lane). **You choose by twisting the wrist**
+  while aiming: hand flat = straight ahead, hand on its side = across; the
+  floor marker turns into a bar across to show it.
+- **Snare combo: keep it for now, review it in detail later** (see "Later").
 
 ## What the donor has, in plain words
 
@@ -53,10 +67,11 @@ one settings file so they can be tuned after you play.
   (pass E0) so you approve the look before anything is built on it.
 - **Warnings on the floor**, not in the air: rings and lanes drawn on the
   ground (one cheap decal each) so you can read them while running.
-- **The glacier becomes a wall** (E2): while the Glacial Crown stands, its
-  ring is a barrier imps and stalkers can't cross (they go round or wait);
-  bruisers and the boss smash through it, which breaks it early. This is
-  what the donor's plan said had to come first.
+- **Ice becomes a wall** (E2): while ice pillars stand (levels 5-10) they
+  are solid to imps and stalkers, which go round or wait; bruisers and the
+  boss smash through, breaking those pillars early. From level 7 a twist
+  of the wrist lays the line across instead of ahead. The pillars stand
+  about 5 s as a wall [assumed; the donor's wall stands 7.5 s].
 
 ## Passes
 
@@ -64,7 +79,7 @@ one settings file so they can be tuned after you play.
 | --- | --- | --- |
 | E0 | **Look sketches**: bruiser, stalker, boss built in code, pictured next to an imp and you (scale) | owner approves the look |
 | E1 | **Kinds**: `kind`, radius, damage per slot; drawing per kind; solid blocking and hits use each body's size; points per kind | node tests; Quest: a mixed crowd, frame time |
-| E2 | **Glacier wall**: the crown's ring blocks imps and stalkers; bruisers and the boss break it | node tests; Quest: imps stop at the ring |
+| E2 | **Ice wall**: ice pillars (L5-10) block imps and stalkers, bruisers and the boss break them; from L7 a wrist twist lays the line across | node tests (blocking, twist → across); Quest: imps stop at a fence, picture + frame time |
 | E3 | **Bruiser**: slow, tough, hard to push, smashes ice; joins waves from wave 2 | node tests; Quest: picture + frame time |
 | E4 | **Stalker**: jumps at you after a 0.58 s floor mark; snare cancels, ice slows the jumps | node tests (jump timing, cancel); Quest |
 | E5 | **Boss**: every 3rd wave; slam, barrage, charge with floor warnings; angry at half health; boss health bar on the wrist panel; +25 health when killed | node tests per attack; Quest: a boss wave |
@@ -85,9 +100,11 @@ Each new kind adds one or two draw calls, not one per enemy.
 - The loop stops when E7 is done or every remaining pass has hit its
   escape. Then a report to the owner in simple terms.
 
-## Questions for the owner (answer before E0)
+## Later (not this phase)
 
-1. All three (bruiser, stalker, boss), or start with fewer?
-2. Boss every 3rd wave, like the donor?
-3. The boss's barrage fires slow bolts at you that you sidestep. OK in VR,
-   or only ground attacks (slam, charge)?
+- **Review the snare combo in detail** (owner, 2026-12-09: keep for now).
+  It needs two spells on screen at once: snare L10 + thunder L10 measured
+  19 ms on the Quest, each alone ~12.5 ms (Phase 11 G6). To look at: why
+  the pair costs so much (overdraw?), whether to make the pair cheaper,
+  limit the combo to lower levels, or change how it's triggered.
+- Runner / brute (resized imps), music.
