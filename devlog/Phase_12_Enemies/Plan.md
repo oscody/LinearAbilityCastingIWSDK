@@ -108,3 +108,19 @@ Each new kind adds one or two draw calls, not one per enemy.
   the pair costs so much (overdraw?), whether to make the pair cheaper,
   limit the combo to lower levels, or change how it's triggered.
 - Runner / brute (resized imps), music.
+
+## Log
+
+**E0 (looks): first sketch 2026-12-09, waiting for the owner.**
+- `src/enemies/enemyBodies.ts`: the three bodies built in code from boxes,
+  cylinders and spheres, each as a solid part and a glowing part (two draw
+  calls per kind, however many are on the field).
+- Picture on the Quest (`scripts/perf/lineup-quest.mjs`, 6 m away):
+  `concept/lineup-v1.jpg`. Left to right: imp (1.2 m, for scale), stalker
+  (1.6 m, thin shadow, purple eyes and claws), bruiser (2.2 m, stone, orange
+  crack and eyes), boss (3.6 m, obsidian, purple seams, horned crown,
+  shoulder spikes).
+- First try had the glowing crack and seams sunk inside the bodies; moved
+  out to the surface. The test now takes the game's own components rather
+  than importing them again: after a branch switch, a fresh import of
+  `GameState.ts` was a second copy and threw "already exists".
