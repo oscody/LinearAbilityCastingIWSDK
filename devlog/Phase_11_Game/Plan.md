@@ -5,7 +5,7 @@ stone courtyard, imps that walk in and get hurt). Source of ideas and
 numbers: PillowFort's Arcane Tempest Arena **v2**
 (`open_source/PillowFort/v2/.../src/game.ts`, `config.ts`).
 
-**Status: approved by the owner 2026-12-09 ("go"); G1 done.**
+**Status: G1-G7 done 2026-12-09 (bot play test on the Quest). Waiting on the owner: play it, and decide the snare combo (G6 speed).**
 
 ## Owner decisions (2026-12-09)
 
@@ -308,3 +308,29 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   pair cheaper later; keep it but only for lower levels; or drop it).
 - Test note: the first combo of a fresh page sometimes fires no snare (the
   first `nextSpell` + cast); the second run is the measured one.
+
+**G7 (play test): bot part done 2026-12-09, on the Quest; owner part to do.**
+- `scripts/perf/play-quest-test.mjs`: a bot plays the real game (waves on,
+  every spell at level 10) for 5 minutes. It runs from the imps with the same
+  stick input the slide system sends (so imps stay solid), casts at the
+  biggest group in range, switches spell every 20 s, and restarts 3 s after
+  dying. It counts an imp as stuck if it is more than 2 m away, not held,
+  and has moved under 5 cm in 4 s.
+
+  | | Result |
+  | --- | --- |
+  | errors (systems and page) | none |
+  | stuck imps | none, ever |
+  | waves | up to wave 4; up to 22 imps at once |
+  | casts / kills / combos | 111 / 119 / 1 |
+  | died and restarted | once (at ~2.5 min, wave 4); score 570 saved as best |
+  | hits taken | 15; stopped 45 frames of walking into imps |
+  | frame time, each minute | 11.4-12.2 ms average, p95 13.9-17.8, 30-149 frames over 20 ms a minute (0.6-3%), worst 27-66 ms |
+
+- The slow frames come with the spells (ice L10 alone is 16.5 ms, G3; a
+  snare and a second spell overlap, G6), not with the imps or the game.
+- Not tested by the bot (needs a person wearing it): how it feels to run
+  from imps, the wrist panel on a real wrist, the "Play again" ray click,
+  restart by trigger, the buzz, how the sounds sound, the held aim arc.
+- Small thing seen: the score can pass "Best" mid-wave and "Best" only
+  catches up when the wave ends or you die.
