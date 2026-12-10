@@ -1,0 +1,106 @@
+# Phase 11: make it a game (2026-12-09)
+
+Branch `Phase_11_Game` (from `Phase_10_Imps`: 6 spells with levels 0-10,
+stone courtyard, imps that walk in and get hurt). Source of ideas and
+numbers: PillowFort's Arcane Tempest Arena **v2**
+(`open_source/PillowFort/v2/.../src/game.ts`, `config.ts`).
+
+**Status: draft, waiting for the owner's OK.**
+
+## Owner decisions (2026-12-09)
+
+- **The vibe: run and don't get surrounded.** Imps that reach you stay and
+  keep hitting you until you kill them or they kill you. They do not pop or
+  go away after a hit.
+- **You run with the stick** (locomotion already works: you slide at 5 m/s,
+  imps walk at 2.2 m/s). Keeping your distance is the skill; the spells'
+  minimum range stays as it is, because it's the reason to keep away.
+- **Imps are solid: you can't walk through them.** Your stick can't carry you
+  into an imp, the same as walking into a pillar. **Imps never push you**
+  (moving the player without their input makes people sick: lessons 5.1, 6.2).
+  A ring of imps boxes you in; you blast a gap to get out.
+- Everything made in code (no model, image or sound files), as before.
+
+## Assumed (owner can change any of these) [ASSUMED]
+
+| Thing | Value | Source / why |
+| --- | --- | --- |
+| Your health | 100 | donor `PLAYER_MAX_HP` |
+| Imp hit | 9 damage every 0.85 s while within reach | donor `game.ts:3464` |
+| Safe window after a hit | 0.45 s (more imps can't stack in that time) | donor `damagePlayer`, `game.ts:1795` |
+| Imp reach | hits when within 1.0 m of you; stands at 0.9 m (now 1.2 m) | close enough to feel, not in your face |
+| Getting hit feedback | red flash at the edges of your view + controller buzz; never camera shake | lesson 6.2 |
+| Wave size | 6 + 4 × wave (wave 1 = 10, wave 5 = 26) | donor `startWave` |
+| Spawning | first 4 at once, then one every max(0.32, 1.05 − 0.07 × wave) s, from all 4 gates | donor; gates so they can come from two sides |
+| Imp health | 100 × (1 + 0.115 × (wave − 1)) | donor's 52 + 6 × wave, scaled to our 100 |
+| Imp speed | 2.2 + 0.15 × (wave − 1) m/s, never above 3.5 (you: 5) | a good player can always get away |
+| Between waves | 4 s break (donor 1.8 s; VR needs longer to look around), +15 health | donor |
+| Score | 10 per kill; best score saved on the device (`localStorage`) | donor |
+| Game over | imps freeze, spells off, panel with score and a Restart button | donor |
+| Snare combo (optional pass) | hit a snared imp: ×1.75 damage + a burst | donor `game.ts:811` |
+
+Not in this phase (later): bruisers, stalkers, a boss (the donor's v2
+enemies; they need glacier as a real wall first), music.
+
+## How it is built (and why)
+
+- **Solid imps: stop your movement, never push.** The locomotor owns your
+  position and copies it onto the player every frame (`locomotion.js:227`,
+  lesson 5.1), so we can't just write `player.position`. Two ways to try, in
+  pass G1:
+  1. **Cancel the step:** after the locomotor moves you, if your feet are
+     now inside an imp's circle (imp radius 0.25 + you 0.3), move you back
+     to its edge through the locomotor (`teleport` on the same frame). Only
+     the part of your step that went *into* the imp is undone, so you can
+     still slide along a ring of them. If an imp walks into you, nothing
+     happens to you (it stops at 0.9 m by itself).
+  2. **Fallback:** if (1) jitters or lags (the locomotor runs in a worker),
+     clamp the stick input instead: remove the part of the slide direction
+     that points into a nearby imp before the locomotor sees it.
+  Walking in your real room can't be stopped (nobody can hold your body);
+  that's fine, it only happens if you step on purpose.
+- **Imp attacks** go in `impWalk.js` (pure, node-tested): an `attackCd` per
+  imp in the pool, counting down; within reach and at 0 → hurt the player.
+- **Player health and game state** in one small `GameState` component
+  (health, wave, score, best, phase: playing / break / over), like
+  `ImpState`, so tests and the ECS tools can read and set it.
+- **Waves** replace the `wanted` test hook in normal play: a `WaveSystem`
+  fills a spawn queue (a list of enemy names, only `'imp'` for now, so new
+  enemies slot in later). `?imps=N` keeps working for perf tests.
+- **HUD:** a small panel on the left wrist (health bar, wave, score) and a
+  game-over panel in front of you with Restart. Built with the `iwsdk-ui`
+  skill (UIKitML, spatialUI is already on).
+- **Sound:** WebAudio, made in code, short and pooled: imp hit, imp pop,
+  you hurt, wave start, game over.
+
+## Passes (one per loop iteration)
+
+Each pass: build → `check.sh` (tsc + tests) → reload on the Quest
+(`?bench=off`) → picture and frame time → fix → log here → commit.
+
+**Speed goal** (as Phase 10): one spell cast at level 10 with 60 imps ≤ 13.9
+ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
+`update()`.
+
+| Pass | What | Done when |
+| --- | --- | --- |
+| G1 | **Solid imps** (try "cancel the step", fallback "clamp the stick") | node test: a player moving into a ring of 8 imps never ends up inside one, and can slide round its edge; Quest: push the stick into a ring, you stop; through a gap, you get out; no jitter you can see; frame time unchanged |
+| G2 | **Imps hit you**: reach, 9 every 0.85 s, 0.45 s safe window, red edge flash + buzz, health, game over, restart (a debug key until G4) | node test: 3 imps in reach for 3 s do the expected damage; frame-stepped: health 0 → game over, imps freeze, spells off; Quest: standing still in a crowd kills you in about the expected time |
+| G3 | **Waves**: spawn queue, all 4 gates, size/health/speed per wave, 4 s break + 15 health, score, best score | node test of the wave numbers; emulator: wave 1 clears → wave 2 starts; Quest: wave 5 (26 imps) with a level-10 spell ≤ speed goal |
+| G4 | **HUD**: wrist panel + game-over panel with Restart | Quest picture of both; Restart starts wave 1 with full health; panel costs ≤ 0.5 ms |
+| G5 | **Sound** (made in code) | 5 sounds play at the right moment, nothing allocated per sound; Quest frame time unchanged |
+| G6 | **Snare combo** (optional; skip if the owner says so) | node test ×1.75 on snared imps; Quest: burst shows |
+| G7 | **Play test**: bot plays 5 minutes + owner plays | no errors, no stuck imps, you can die and restart; report to the owner |
+
+## Escape
+
+- G1: if neither way blocks you without visible jitter after 5 tries, stop
+  and ask the owner (option: walking into imps slows you instead).
+- A pass that misses the speed goal gets up to 8 speed fixes; if it still
+  misses, log it and say so in the report.
+- The loop stops when G7 is done or every remaining pass has hit its
+  escape. Then a report to the owner in simple terms.
+
+## Log
+
+(empty)
