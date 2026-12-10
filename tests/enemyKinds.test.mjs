@@ -165,3 +165,102 @@ test('a freed and re-claimed wall slot is whole again', () => {
   assert.equal(walls.claim(), w);
   assert.equal(walls.broken[w], 0);
 });
+
+// --- E4: the stalker's leap
+
+const { stepLeaps, LEAP, LEAP_MARK, LEAP_AIR } = await import('../src/enemies/stalkerLeap.js');
+const { Waves, stalkerCount } = await import('../src/game/waveRules.js');
+
+const stalkerAt = (x, z) => { const p = new ImpPool(4); const i = p.spawn(x, z, 0, 180, 3.6, KIND.stalker); p.leapCd[i] = 0; return { p, i }; };
+const run = (p, secs, hx = 0, hz = 0, walls = null) => {
+  const dt = 1 / 60;
+  for (let t = 0; t < secs; t += dt) { stepLeaps(p, dt, hx, hz, walls); stepImps(p, dt, hx, hz, NO_OBS, IMPS, walls); }
+};
+
+test('first leap waits after it walks in (pool and LEAP agree)', () => {
+  const p = new ImpPool(1);
+  p.spawn(0, 5, 0, 180, 3.6, KIND.stalker);
+  assert.ok(Math.abs(p.leapCd[0] - LEAP.firstAfter) < 1e-6);
+});
+
+test('a stalker 5 m off marks a spot just short of you, waits, leaps in an arc, and lands a hit if you stood still', () => {
+  const { p, i } = stalkerAt(0, 5);
+  stepLeaps(p, 1 / 60, 0, 0);
+  assert.equal(p.leap[i], LEAP_MARK);
+  assert.ok(Math.abs(p.leapZ[i] - LEAP.short) < 1e-5 && Math.abs(p.leapX[i]) < 1e-5, 'the mark is 1 m short of you');
+  const z0 = p.z[i];
+  run(p, LEAP.markTime - 0.05);
+  assert.equal(p.z[i], z0, 'still while it marks');
+  let peak = 0;
+  for (let t = 0; t < 0.5; t += 1 / 60) { stepLeaps(p, 1 / 60, 0, 0); peak = Math.max(peak, p.lift[i]); }
+  assert.ok(peak > LEAP.height * 0.9, `arc ${peak.toFixed(2)} m`);
+  assert.equal(p.leap[i], 0);
+  assert.equal(p.lift[i], 0);
+  assert.ok(Math.abs(p.z[i] - LEAP.short) < 1e-4);
+  assert.equal(p.landHits, 1);
+  assert.equal(p.landDamage, KINDS[KIND.stalker].damage);
+  assert.ok(Math.abs(p.leapCd[i] - LEAP.every) < 0.5);
+});
+
+test('step away from the mark and it lands on nothing', () => {
+  const { p } = stalkerAt(0, 5);
+  stepLeaps(p, 1 / 60, 0, 0);
+  for (let t = 0; t < 1.2; t += 1 / 60) stepLeaps(p, 1 / 60, 1.5, 0); // you moved 1.5 m sideways
+  assert.equal(p.landHits, 0);
+});
+
+test('snare cancels a leap: in the air it drops where it is', () => {
+  const { p, i } = stalkerAt(0, 5);
+  stepLeaps(p, 1 / 60, 0, 0);
+  for (let t = 0; t < LEAP.markTime + LEAP.airTime / 2; t += 1 / 60) stepLeaps(p, 1 / 60, 0, 0);
+  assert.equal(p.leap[i], LEAP_AIR);
+  const z = p.z[i];
+  hurtImp(p, i, { damage: 0, root: 0.75, tick: true }, 0, 0);
+  assert.equal(p.leap[i], 0);
+  assert.equal(p.lift[i], 0);
+  assert.equal(p.leapsCancelled, 1);
+  for (let t = 0; t < 1; t += 1 / 60) stepLeaps(p, 1 / 60, 0, 0);
+  assert.equal(p.landHits, 0);
+  assert.ok(Math.abs(p.z[i] - z) < 1e-6, 'held by the root, no new leap');
+});
+
+test('no leap from too close, too far, while rooted, or with ice in the way; slowed it waits longer', () => {
+  for (const z of [1.5, 9]) { const { p, i } = stalkerAt(0, z); stepLeaps(p, 1 / 60, 0, 0); assert.equal(p.leap[i], 0, `${z} m`); }
+  let { p, i } = stalkerAt(0, 5); p.root[i] = 1; stepLeaps(p, 1 / 60, 0, 0); assert.equal(p.leap[i], 0, 'rooted');
+  ({ p, i } = stalkerAt(0, 5));
+  const walls = new Walls(); walls.set(walls.claim(), -3, 3, 3, 3, 0.4);
+  stepLeaps(p, 1 / 60, 0, 0, walls); assert.equal(p.leap[i], 0, 'ice between');
+  ({ p, i } = stalkerAt(0, 20)); p.leapCd[i] = 1; p.slow[i] = 5;
+  stepLeaps(p, 1, 0, 0); assert.ok(Math.abs(p.leapCd[i] - (1 - LEAP.slowRate)) < 1e-6);
+});
+
+test('a stalker never also swings while marking or in the air', () => {
+  const { p, i } = stalkerAt(0, 2.6);
+  stepLeaps(p, 1 / 60, 0, 0);
+  assert.equal(p.leap[i], LEAP_MARK);
+  p.z[i] = 0.8; // (beside you)
+  assert.equal(impAttacks(p, 1 / 60, 0, 0, GAME.impReach, GAME.impAttackEvery), 0);
+});
+
+test('stalkers join the waves from wave 3', () => {
+  assert.deepEqual([1, 2, 3, 5, 8].map((w) => stalkerCount(w, GAME)), [0, 0, 1, 2, 3]);
+  const v = new Waves({ ...GAME, firstWaveExtras: [] });
+  v.wave = 4; v.breakLeft = 0.01;
+  v.step(0.02, 0, () => false);
+  assert.equal(v.queue.filter((k) => k === 'stalker').length, stalkerCount(5, GAME));
+  assert.equal(v.queue.filter((k) => k === 'bruiser').length, 2);
+});
+
+test('hit and run: walking in from 15 m it leaps on you every few seconds and backs off between', () => {
+  const p = new ImpPool(1);
+  const i = p.spawn(0, 15, 0, 180, 3.6, KIND.stalker);
+  const dt = 1 / 60;
+  let near = 0, frames = 0;
+  for (let t = 0; t < 12; t += dt) {
+    stepLeaps(p, dt, 0, 0);
+    stepImps(p, dt, 0, 0, NO_OBS, IMPS);
+    if (t > 3 && !p.leap[i]) { frames++; if (Math.hypot(p.x[i], p.z[i]) < 2) near++; }
+  }
+  assert.ok(p.landHits >= 3, `landed ${p.landHits} times in 12 s`);
+  assert.ok(near / frames < 0.25, `close between leaps ${(100 * near / frames).toFixed(0)}% of the time`);
+});

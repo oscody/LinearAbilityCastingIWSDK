@@ -54,5 +54,9 @@ export const GAME = Object.freeze({
    *  spread through the queue. (Plan: donor 0.9 a wave; ours start lower.) */
   bruiserFrom: 2,
   bruisersPerWave: 0.5,
+  /** Phase 12 E4: stalkers join from this wave, floor(per × wave) of them.
+   *  (Plan: donor 0.85 a wave + 1; ours start lower.) */
+  stalkerFrom: 3,
+  stalkersPerWave: 0.4,
   firstWaveExtras: Object.freeze(['stalker', 'bruiser', 'boss']),
 });

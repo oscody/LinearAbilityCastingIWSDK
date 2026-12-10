@@ -14,7 +14,8 @@
  * the player is blocked heads round the nearer end, and is never inside one.
  */
 import { pushOut, wayRound, wallTouching } from './iceWalls.js';
-import { KINDS } from '../enemies/enemyKinds.js';
+import { KIND, KINDS } from '../enemies/enemyKinds.js';
+import { LEAP } from '../enemies/stalkerLeap.js';
 
 /** Scratch for the wall helpers (no allocation per frame). */
 const _round = new Float32Array(2);
@@ -67,7 +68,11 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
 
     const R = p.radius[i] || c.radius;
     const big = R - c.radius; // bigger kinds stop (and swing) further out
-    const stop = c.stopDistance + big;
+    let stop = c.stopDistance + big;
+    // Phase 12 E4: a stalker waiting on its leap keeps its distance.
+    const lurk = p.kind[i] === KIND.stalker && p.leapCd[i] > 0;
+    if (lurk) stop = LEAP.hold;
+    if (p.leap[i]) continue; // Phase 12 E4: a stalker marking or mid-leap moves itself
     const x = p.x[i], z = p.z[i];
     let dx = tx - x, dz = tz - z;
     const d = Math.hypot(dx, dz) || 1e-6;
@@ -87,7 +92,12 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
         if (p.smash[i] >= def.smash) { walls.smash(w); p.smash[i] = 0; }
       } else p.smash[i] = 0;
     } else if (p.smash[i] > 0) p.smash[i] = 0;
-    if (!held && !smashing && d > stop) {
+    if (lurk && !held && d < LEAP.hold - 0.4) {
+      // Too close: back away, still facing you.
+      const back = (p.speed[i] > 0 ? p.speed[i] : c.speed) * LEAP.backSpeed * (p.slow[i] > 0 ? c.slowFactor : 1) * dt;
+      p.x[i] = x - dx * back;
+      p.z[i] = z - dz * back;
+    } else if (!held && !smashing && d > stop) {
       // Ice in the way: head for the way round instead of straight at you
       // (a smasher walks straight at it instead).
       if (def.smash <= 0 && walls && wayRound(walls, x, z, tx, tz, R, _round)) {
@@ -127,10 +137,10 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
 
   // Apart from each other: each overlapping pair is pushed half the overlap each.
   for (let i = 0; i < p.max; i++) {
-    if (!p.alive[i] || p.dying[i] > 0) continue;
+    if (!p.alive[i] || p.dying[i] > 0 || p.lift[i] > 0) continue;
     const Ri = p.radius[i] || c.radius;
     for (let j = i + 1; j < p.max; j++) {
-      if (!p.alive[j] || p.dying[j] > 0) continue;
+      if (!p.alive[j] || p.dying[j] > 0 || p.lift[j] > 0) continue;
       const minGap = Ri + (p.radius[j] || c.radius) + c.gap;
       let ex = p.x[j] - p.x[i], ez = p.z[j] - p.z[i];
       const dd = ex * ex + ez * ez;

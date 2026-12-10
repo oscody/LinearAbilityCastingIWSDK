@@ -50,6 +50,22 @@ export class ImpPool {
      *  long it has been pushing on ice to smash it. */
     this.windup = new Float32Array(max);
     this.smash = new Float32Array(max);
+    /** Phase 12 E4, the stalker's leap (`stalkerLeap.js`): state (0 none,
+     *  1 mark, 2 air), its time, the start and the mark, the time to the
+     *  next one, and the height off the floor now. */
+    this.leap = new Uint8Array(max);
+    this.leapT = new Float32Array(max);
+    this.leapSX = new Float32Array(max);
+    this.leapSZ = new Float32Array(max);
+    this.leapX = new Float32Array(max);
+    this.leapZ = new Float32Array(max);
+    this.leapCd = new Float32Array(max);
+    this.lift = new Float32Array(max);
+    /** Running counts: leaps started, cancelled (snare), landing hits on you. */
+    this.leaps = 0;
+    this.leapsCancelled = 0;
+    this.landHits = 0;
+    this.landDamage = 0;
     /** Points for every kill so far (each kind is worth its own). */
     this.points = 0;
     /** The biggest hit on you this frame (set by `impAttacks`). */
@@ -78,6 +94,10 @@ export class ImpPool {
       this.damage[i] = def.damage;
       this.windup[i] = 0;
       this.smash[i] = 0;
+      this.leap[i] = 0;
+      this.leapT[i] = 0;
+      this.lift[i] = 0;
+      this.leapCd[i] = 0.8; // LEAP.firstAfter (kept here: no import cycle)
       this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;

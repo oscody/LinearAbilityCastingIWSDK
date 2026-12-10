@@ -259,3 +259,37 @@ in the quest; for now make all enemies show on round 1".
 - **To judge in the headset:** whether the lean-back warning is easy to
   see in time. It's a 0.32 rad lean plus the colour heating up; the body
   is one merged mesh, so the arms can't lift on their own.
+
+**E4 (stalker): done 2026-12-10, Quest-checked.** Owner: "go".
+- `src/enemies/stalkerLeap.js` (`LEAP`, `stepLeaps`, `cancelLeap`): every
+  3.5 s (first 0.8 s after it walks in), a stalker 2.5-7.5 m from you with
+  no ice between marks a spot 1 m short of where you stand, crouches and
+  glows for 0.58 s (donor), then leaps there in a 1.3 m arc (0.32 s).
+  Landing, it hits you (14) if you're within 1.45 m of the spot; step away
+  to dodge. It doesn't also swing while marking or in the air.
+- **Snare cancels the leap** (any root, `hurtImp`): in the air it drops
+  where it is and waits a full 3.5 s. Slowed (ice), its timer runs at half
+  speed.
+- **Hit and run (found on the Quest):** the first build never leapt. At
+  3.6 m/s it reached you before its first leap was ready, and from 1 m
+  it's too close to leap, so it only punched. Now, while its leap
+  recharges, it keeps about 4.5 m off and backs away if closer
+  (`LEAP.hold`, `backSpeed`). Node: from 15 m it lands on you 3+ times in
+  12 s and is within 2 m under 25% of the time between leaps.
+- `src/enemies/LeapMarks.ts`: the mark is a purple ring closing in from
+  twice its size onto the landing circle (the countdown), with a faint
+  disc. Two draw calls, only while a stalker marks or leaps. The body
+  lifts by `ImpPool.lift`; its health bar follows.
+- Waves: from wave 3, floor(0.4 × wave) stalkers, spread through the
+  queue (`GAME.stalkerFrom`, `stalkersPerWave`).
+- Tests: 8 new. 151 pass; tsc clean.
+- Quest (`scripts/perf/stalker-quest-test.mjs`; picture
+  `concept/stalker-mark-v1.jpg`, the mark on your feet):
+
+  | check | result |
+  | --- | --- |
+  | a stalker 6 m ahead | marked at 0.79 s, 0.59 s of mark, 0.33 s in the air, 1.3 m peak; landed on you, 1 hit counted |
+  | snare cast the moment it marks | leap cancelled, no hit |
+  | 4 stalkers leaping + 20 imps | 11.1 ms (p95 13.1, worst 22), 6 leaps |
+
+  No errors.

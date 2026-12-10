@@ -17,6 +17,7 @@
  */
 import { IMPS } from './impSettings.js';
 import { KINDS } from '../enemies/enemyKinds.js';
+import { cancelLeap } from '../enemies/stalkerLeap.js';
 
 /** Seconds of the white hit flash. */
 export const FLASH_TIME = 0.12;
@@ -42,7 +43,10 @@ export function hurtImp(p, i, effect, kx, kz) {
   p.flash[i] = FLASH_TIME;
   if (!effect.tick) p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
-  if (effect.root) p.root[i] = Math.max(p.root[i], effect.root * (KINDS[p.kind[i]]?.rootShare ?? 1));
+  if (effect.root) {
+    p.root[i] = Math.max(p.root[i], effect.root * (KINDS[p.kind[i]]?.rootShare ?? 1));
+    if (p.leap[i]) cancelLeap(p, i); // Phase 12 E4: snare cancels a stalker's leap
+  }
   if (effect.knock) {
     const k = effect.knock * (KINDS[p.kind[i]]?.knock ?? 1); // big ones barely move
     p.x[i] += kx * k; p.z[i] += kz * k;

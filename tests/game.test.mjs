@@ -6,7 +6,7 @@ import test from 'node:test';
 const { ImpPool } = await import('../src/imps/ImpPool.js');
 const { GAME } = await import('../src/game/gameSettings.js');
 /** The wave rules as Phase 11 had them: imps only (no Phase 12 kinds). */
-const NO_EXTRAS = { ...GAME, firstWaveExtras: [], bruiserFrom: 0 };
+const NO_EXTRAS = { ...GAME, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 
 const DT = 1 / 72;
@@ -162,7 +162,7 @@ test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss'
 });
 
 test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
-  const c = { ...GAME, firstWaveExtras: [] };
+  const c = { ...GAME, firstWaveExtras: [], stalkerFrom: 0 };
   const v = new Waves(c);
   const run = () => {
     const kinds = [];

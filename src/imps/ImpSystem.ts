@@ -12,6 +12,8 @@ import { HealthBars } from './HealthBars.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
 import { KINDS } from '../enemies/enemyKinds.js';
 import { stepBars } from './barRules.js';
+import { stepLeaps, LEAP, LEAP_MARK } from '../enemies/stalkerLeap.js';
+import { LeapMarks } from '../enemies/LeapMarks.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -47,6 +49,8 @@ export class ImpSystem extends createSystem({}) {
   private bars!: HealthBars;
   /** Phase 12: the stalker, bruiser and boss bodies. */
   private kindMeshes!: KindMeshes;
+  /** Phase 12 E4: the floor marks where stalkers will land. */
+  private marks!: LeapMarks;
   private bodyColor = new Color();
   private state!: Entity;
   private obstacles!: Float32Array;
@@ -89,6 +93,8 @@ export class ImpSystem extends createSystem({}) {
     // Make the colour attribute now, so the shader is the same from the first frame.
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
     this.kindMeshes = new KindMeshes(this.root);
+    this.marks = new LeapMarks(this.root);
+    this.cleanupFuncs.push(() => this.marks.dispose());
     this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
@@ -165,6 +171,7 @@ export class ImpSystem extends createSystem({}) {
       }
     }
     this.camera.getWorldPosition(_head);
+    stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
     stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
     stepBars(this.pool, dt);
     this.draw();
@@ -188,7 +195,7 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
-      const y = groundHeightAt(x, z);
+      const y = groundHeightAt(x, z) + p.lift[i];
       const kind = p.kind[i];
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
@@ -214,7 +221,8 @@ export class ImpSystem extends createSystem({}) {
         const def = KINDS[kind];
         if (p.windup[i] > 0 && def.windup > 0) lean = 1 - p.windup[i] / def.windup;
         else if (p.smash[i] > 0 && def.smash > 0) lean = p.smash[i] / def.smash;
-        if (lean > 0 && p.dying[i] <= 0) _c.lerp(this.kindMeshes.glow(kind), 0.55 * lean);
+        else if (p.leap[i] === LEAP_MARK) lean = -Math.min(1, p.leapT[i] / LEAP.markTime); // crouches forward
+        if (lean !== 0 && p.dying[i] <= 0) _c.lerp(this.kindMeshes.glow(kind), 0.55 * Math.abs(lean));
       }
       _m.position.set(x, y, z);
       _m.rotation.set(-0.32 * lean, h, 0, 'YXZ');
@@ -239,6 +247,7 @@ export class ImpSystem extends createSystem({}) {
     this.bodies.count = n;
     this.eyes.count = n * 2;
     this.kindMeshes.end();
+    this.marks.update(p, groundHeightAt);
     this.camera.getWorldPosition(_head);
     this.bars.update(p, _head, groundHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;

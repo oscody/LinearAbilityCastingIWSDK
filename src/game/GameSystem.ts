@@ -42,6 +42,8 @@ export class GameSystem extends createSystem({}) {
   private points0 = 0;
   /** Phase 12 E3: ice walls smashed (a sound each). */
   private smashes0 = 0;
+  /** Phase 12 E4: stalker landings on you so far. */
+  private landHits0 = 0;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
@@ -151,7 +153,13 @@ export class GameSystem extends createSystem({}) {
     }
 
     this.camera.getWorldPosition(_head);
-    const hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+    let hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+    // Phase 12 E4: a stalker landing on you counts as a hit too.
+    if (p.landHits !== this.landHits0) {
+      hits += p.landHits - this.landHits0;
+      this.landHits0 = p.landHits;
+      if (p.landDamage > p.hitDamage) p.hitDamage = p.landDamage;
+    }
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
     if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
@@ -192,6 +200,7 @@ export class GameSystem extends createSystem({}) {
     this.waves.reset();
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
+    this.landHits0 = impField.pool?.landHits ?? 0;
     this.points0 = impField.pool?.points ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
     this.combos0 = impField.pool?.combos ?? 0;

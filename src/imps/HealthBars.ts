@@ -63,7 +63,7 @@ export class HealthBars {
       const sc = this.scales[kind];
       const W = BARS.width * sc, H = BARS.height * Math.sqrt(sc);
       const x = p.x[i], z = p.z[i];
-      const y = groundAt(x, z) + p.height[i] + BARS.gap * Math.sqrt(sc);
+      const y = groundAt(x, z) + p.lift[i] + p.height[i] + BARS.gap * Math.sqrt(sc);
       const yaw = Math.atan2(head.x - x, head.z - z);
       const fill = barFill(p, i), trail = Math.max(fill, p.trail[i]);
       const cos = Math.cos(yaw), sin = Math.sin(yaw);

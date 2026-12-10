@@ -28,6 +28,7 @@ export function impAttacks(p, dt, hx, hz, reach, every, dodge = 0.3) {
   p.hitDamage = 0;
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.dying[i] > 0) { if (p.windup) p.windup[i] = 0; continue; }
+    if (p.leap && p.leap[i]) continue; // a stalker marking or mid-leap: its landing is the hit
     if (p.attackCd[i] > 0) p.attackCd[i] = Math.max(0, p.attackCd[i] - dt);
     const dx = p.x[i] - hx, dz = p.z[i] - hz;
     const dd = dx * dx + dz * dz;
