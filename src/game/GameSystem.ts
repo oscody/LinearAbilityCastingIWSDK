@@ -7,13 +7,14 @@
  */
 import { createSystem, type Entity, InputComponent, Object3D, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimSystem } from '../aim/AimSystem.js';
-import { GameAudio } from './GameAudio.js';
+import { GameAudio, type SoundName } from './GameAudio.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
 import { impAttacks, takeHits } from './gameRules.js';
 import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
 import { isAngry } from '../enemies/bossAttacks.js';
+import { EnemyEars } from '../enemies/enemySounds.js';
 import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
@@ -42,12 +43,12 @@ export class GameSystem extends createSystem({}) {
   /** Phase 12: each kind is worth its own points (`ImpPool.points`). */
   private points0 = 0;
   /** Phase 12 E3: ice walls smashed (a sound each). */
-  private smashes0 = 0;
   /** Phase 12 E4: stalker landings on you so far. */
   private landHits0 = 0;
   /** Phase 12 E5: bosses killed so far (health back for each). */
   private bossKills0 = 0;
-  private bossAttacks0 = 0;
+  /** Phase 12 E6: the enemies' sounds (made once the pool exists). */
+  private ears: EnemyEars | null = null;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
@@ -116,10 +117,6 @@ export class GameSystem extends createSystem({}) {
       this.hits0 = p.hits;
       this.audio.play('impHit', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.2);
     }
-    if (impField.walls.smashes !== this.smashes0) {
-      this.smashes0 = impField.walls.smashes;
-      this.audio.play('impHit', 2.2, 0.45); // stand-in until E6: a deep crack
-    }
     if (p.combos !== this.combos0) {
       this.combos0 = p.combos;
       this.audio.play('impHit', 1.8, 1.7); // the combo: a bright, louder crack
@@ -175,15 +172,14 @@ export class GameSystem extends createSystem({}) {
     }
     s.setValue(GameState, 'boss', boss);
     s.setValue(GameState, 'bossAngry', angry);
-    if (p.bossAttacks !== this.bossAttacks0) {
-      this.bossAttacks0 = p.bossAttacks;
-      this.audio.play('impHit', 1.6, 0.35); // stand-in until E6: a low rumble as it starts
-    }
+    // Phase 12 E6: steps, swings, leaps, the boss's attacks, ice breaking.
+    if (!this.ears) { this.ears = new EnemyEars(p.max); this.ears.reset(p, impField.walls, impField.bolts); }
+    const heard = this.ears.listen(p, _head.x, _head.z, impField.walls, impField.bolts);
+    for (let k = 0; k < heard; k++) { const o = this.ears.out[k]; this.audio.play(o.name as SoundName, o.loud, o.pitch); }
     if (p.bossKills !== this.bossKills0) {
       this.bossKills0 = p.bossKills;
       this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.bossHeal);
-      this.buzz(0.8, 250);
-      this.audio.play('waveCleared');
+      this.buzz(0.8, 250); // its death sound comes from the ears above
     }
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
@@ -227,8 +223,8 @@ export class GameSystem extends createSystem({}) {
     this.kills0 = impField.pool?.kills ?? 0;
     this.landHits0 = impField.pool?.landHits ?? 0;
     this.bossKills0 = impField.pool?.bossKills ?? 0;
-    this.bossAttacks0 = impField.pool?.bossAttacks ?? 0;
     impField.bolts.clear();
+    if (impField.pool) this.ears?.reset(impField.pool, impField.walls, impField.bolts);
     this.points0 = impField.pool?.points ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
     this.combos0 = impField.pool?.combos ?? 0;

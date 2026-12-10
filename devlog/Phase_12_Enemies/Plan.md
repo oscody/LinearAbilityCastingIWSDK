@@ -369,3 +369,50 @@ headset sits on the desk; god mode, hits counted.
   once the headset is set right.
 - **On the way, a Quest gotcha (lesson 8.29):** the browser had been closed
   in the headset, so the page got no frames and the game never started.
+
+**Sound source (owner, 2026-12-10):** try sounds made in code first; the owner
+reviews them, then decides between these, PillowFort v2's sound files (only
+if the owner made that game), or free sounds found online.
+
+**E6 (sounds): done 2026-12-10, Quest-checked (not by ear: owner to review).**
+- `src/game/sounds.js`: 11 new sounds made in code from seeded noise and
+  sine waves: heavy step, growl, whoosh, ice smash, stalker hiss, boss roar,
+  boss warning, slam, bolts, charge, boss death. Volumes set by measured
+  loudness so a boss blow (~0.2) stays under getting hurt (0.23).
+- `src/enemies/enemySounds.js` (`EnemyEars`, pure, node-tested): compares
+  each enemy with last frame and queues what to play, with nothing
+  allocated per frame. A new arrival is taken in silently, except the boss,
+  which roars.
+  - Bruiser: a growl as its arms go up, a whoosh as they come down, a step
+    every 1.15 m it really walks. Only the loudest step of a frame plays,
+    quieter with distance (silent at 18 m).
+  - Stalker: a hiss as it marks the floor, a high whoosh as it jumps, a thud
+    as it lands (no thud if the snare stops it).
+  - Boss: a roar walking in and again turning angry. Each attack starts with a
+    warning swell, pitched by attack (slam low, charge high). Then come the
+    slam boom, the bolts zap or the charge stomps. Its swing is a lower
+    growl and whoosh, its steps a lower thud every 1.7 m, and it has a death
+    roar with rubble.
+  - Ice: a crash when a wall is smashed, a small high crack when a bolt hits one.
+- `GameSystem`: the three stand-ins are gone (smash crack, boss attack crack,
+  wave chime on the boss's death); it plays the ears' queue.
+- Tests: `tests/enemySounds.test.mjs` (8). 170 pass; tsc clean.
+- Review page (not in the repo): each new sound next to the matching v2
+  file, served from the scratchpad and opened in Chrome.
+- Quest (`scripts/perf/enemy-sound-quest-test.mjs`, god mode; sounds
+  counted only while audio runs):
+
+  | case | heard |
+  | --- | --- |
+  | bruiser walks in 12 m and swings, 9 s | 9 steps, 2 growls, 2 whooshes |
+  | bruiser vs an ice wall | steps, 1 ice smash |
+  | stalker leap | hiss, whoosh, landing thud |
+  | boss walks in + slam | roar, warning, slam |
+  | boss bolts / charge | warning, bolts / warning, charge |
+  | boss angry, then dies | roar, death |
+  | boss attacking + 2 bruisers + 13 imps | **11.3 ms** (p95 14.1; E5 11.1) |
+  | empty field, quiet vs 2 new sounds every frame (540 played) | 11.2 vs 11.2 ms |
+
+  No errors. Speed goal met.
+- Still to come: separate death sounds for the bruiser and stalker (now the
+  imp pop), music (later).

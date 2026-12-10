@@ -128,6 +128,186 @@ export function gameOver(sr) {
   return normalize(x);
 }
 
+// ---- Phase 12 E6: the new enemies (devlog/Phase_12_Enemies/Plan.md) ----
+
+/** Seeded noise samples. */
+const noiseBuf = (n, seed) => { const r = noise(seed); return Float32Array.from({ length: n }, () => r()); };
+
+/** High-pass, in place (the signal minus its low-pass). */
+function highpass(x, sr, hz) {
+  const low = lowpass(Float32Array.from(x), sr, hz);
+  for (let i = 0; i < x.length; i++) x[i] -= low[i];
+  return x;
+}
+
+/** Fade in over `a` s and out over the last `b` s (0..1). */
+const swell = (t, len, a, b) => Math.min(1, t / a, (len - t) / b);
+
+/** A heavy footfall (bruiser, boss; a stalker landing, pitched up). */
+export function heavyStep(sr) {
+  const len = 0.28, n = Math.floor(sr * len), x = new Float32Array(n);
+  const dirt = lowpass(noiseBuf(n, 61), sr, 320);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (48 + 40 * Math.exp(-t / 0.03))) / sr;
+    x[i] = Math.sin(ph) * env(t, 0.004, 0.07) + dirt[i] * 3 * env(t, 0.002, 0.04);
+  }
+  return normalize(lowpass(x, sr, 900));
+}
+
+/** Raising its arms to swing (bruiser; the boss, pitched down): a rough growl. */
+export function growl(sr) {
+  const len = 0.55, n = Math.floor(sr * len), x = new Float32Array(n);
+  const rough = lowpass(noiseBuf(n, 67), sr, 30), breath = lowpass(noiseBuf(n, 71), sr, 700);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (62 + 26 * (t / len))) / sr;
+    let s = 0;
+    for (let h = 1; h <= 8; h++) s += Math.sin(ph * h) / h;
+    x[i] = (s * (0.75 + 6 * rough[i]) + breath[i] * 1.2) * swell(t, len, 0.12, 0.1);
+  }
+  return normalize(lowpass(x, sr, 1100));
+}
+
+/** A big arm swinging through the air (the swing lands, hit or miss). */
+export function whoosh(sr) {
+  const len = 0.32, n = Math.floor(sr * len), x = noiseBuf(n, 73);
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    const u = i / n, hz = 300 + 2400 * Math.sin(Math.PI * u) ** 2;
+    y += (1 - Math.exp((-2 * Math.PI * hz) / sr)) * (x[i] - y);
+    x[i] = y * Math.sin(Math.PI * u) ** 2;
+  }
+  return normalize(x);
+}
+
+/** Ice breaking (a bruiser smashes a wall; a bolt hits one, pitched up). */
+export function iceSmash(sr) {
+  const len = 0.65, n = Math.floor(sr * len), x = new Float32Array(n), r = noise(79);
+  const crack = highpass(noiseBuf(n, 83), sr, 2000);
+  const shards = Array.from({ length: 7 }, () => ({ f: 2400 + 1800 * (r() + 1), at: 0.15 * (r() + 1) / 2, d: 0.06 + 0.06 * (r() + 1) }));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let s = Math.sin(2 * Math.PI * (45 + 35 * Math.exp(-t / 0.04)) * t) * env(t, 0.002, 0.08);
+    s += crack[i] * 1.6 * env(t, 0.001, 0.05);
+    for (const k of shards) { const u = t - k.at; if (u > 0) s += 0.28 * Math.sin(2 * Math.PI * k.f * u) * env(u, 0.001, k.d); }
+    x[i] = s;
+  }
+  return normalize(x);
+}
+
+/** A stalker marks the floor under you: a rising hiss and screech (warning). */
+export function stalkerHiss(sr) {
+  const len = 0.5, n = Math.floor(sr * len), x = new Float32Array(n);
+  const hiss = highpass(noiseBuf(n, 89), sr, 3000);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, u = t / len;
+    ph += (2 * Math.PI * (900 + 800 * u + 40 * Math.sin(2 * Math.PI * 28 * t))) / sr;
+    x[i] = (hiss[i] * 1.4 + 0.45 * Math.sin(ph) + 0.15 * Math.sin(2 * ph)) * swell(t, len, 0.3, 0.06) * (0.4 + 0.6 * u);
+  }
+  return normalize(x);
+}
+
+/** A rough, rising-then-falling voice: the boss's roar and its death. */
+function roarVoice(sr, len, seed, f0, f1, f2) {
+  const n = Math.floor(sr * len), x = new Float32Array(n);
+  const rough = lowpass(noiseBuf(n, seed), sr, 40), breath = lowpass(noiseBuf(n, seed + 1), sr, 900);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const u = i / n;
+    const f = u < 0.35 ? f0 + (f1 - f0) * (u / 0.35) : f1 + (f2 - f1) * ((u - 0.35) / 0.65);
+    ph += (2 * Math.PI * f) / sr;
+    let s = 0;
+    for (let h = 1; h <= 12; h++) s += Math.sin(ph * h) / h;
+    x[i] = s * (0.7 + 7 * rough[i]) + breath[i] * 2.2;
+  }
+  return lowpass(x, sr, 750);
+}
+
+/** The boss walks in, and again when it turns angry. */
+export function bossRoar(sr) {
+  const len = 1.3, x = roarVoice(sr, len, 97, 52, 78, 44);
+  for (let i = 0; i < x.length; i++) x[i] *= swell(i / sr, len, 0.12, 0.55);
+  return normalize(x);
+}
+
+/** The boss starts an attack: a low swell that grows until the blow
+ *  (pitched per attack: slam lowest, charge highest). */
+export function bossWarn(sr) {
+  const len = 0.85, n = Math.floor(sr * len), x = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, u = t / len;
+    const s = Math.sin(2 * Math.PI * 110 * t) + Math.sin(2 * Math.PI * 113.5 * t) + 0.6 * Math.sin(2 * Math.PI * 165 * t) + 0.3 * Math.sin(2 * Math.PI * 220 * t);
+    x[i] = s * (0.15 + 0.85 * u * u) * swell(t, len, 0.03, 0.06);
+  }
+  return normalize(x);
+}
+
+/** The slam lands: a deep boom and a rumble. */
+export function bossSlam(sr) {
+  const len = 1.1, n = Math.floor(sr * len), x = new Float32Array(n);
+  const burst = lowpass(noiseBuf(n, 101), sr, 1500), rumble = lowpass(noiseBuf(n, 103), sr, 90);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (28 + 45 * Math.exp(-t / 0.08))) / sr;
+    x[i] = Math.sin(ph) * env(t, 0.003, 0.25) + burst[i] * 2.5 * env(t, 0.001, 0.06) + rumble[i] * 9 * env(t, 0.02, 0.35);
+  }
+  return normalize(x);
+}
+
+/** The boss throws its bolts: three quick falling zaps and a sparkle. */
+export function bossBolts(sr) {
+  const len = 0.45, n = Math.floor(sr * len), x = new Float32Array(n);
+  const sparkle = highpass(noiseBuf(n, 107), sr, 4000);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let s = sparkle[i] * 0.5 * env(t, 0.002, 0.12);
+    for (let k = 0; k < 3; k++) {
+      const u = t - k * 0.06;
+      if (u <= 0) continue;
+      const f = 300 + 900 * Math.exp(-u / 0.06);
+      s += Math.tanh(3 * Math.sin(2 * Math.PI * f * u)) * 0.4 * env(u, 0.002, 0.09);
+    }
+    x[i] = s;
+  }
+  return normalize(lowpass(x, sr, 6000));
+}
+
+/** The charge starts: galloping stomps over a rising rumble. */
+export function bossCharge(sr) {
+  const len = 0.75, n = Math.floor(sr * len), x = new Float32Array(n);
+  const rumble = lowpass(noiseBuf(n, 109), sr, 160);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let s = rumble[i] * 7 * swell(t, len, 0.25, 0.25);
+    for (let k = 0; k < 5; k++) {
+      const u = t - k * 0.12;
+      if (u > 0) s += Math.sin(2 * Math.PI * (40 + 40 * Math.exp(-u / 0.02)) * u) * env(u, 0.003, 0.05);
+    }
+    x[i] = s;
+  }
+  return normalize(lowpass(x, sr, 1200));
+}
+
+/** The boss dies: a long falling roar, a boom, and rubble. */
+export function bossDeath(sr) {
+  const len = 2, n = Math.floor(sr * len), x = roarVoice(sr, len, 113, 70, 60, 26), r = noise(127);
+  const rocks = Array.from({ length: 22 }, () => ({ at: 0.5 + 1.2 * (r() + 1) / 2, f: 60 + 90 * (r() + 1), a: 0.2 + 0.2 * (r() + 1) }));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let s = x[i] * swell(t, len, 0.08, 1.3);
+    const u = t - 0.5;
+    if (u > 0) s += 2.2 * Math.sin(2 * Math.PI * (30 + 40 * Math.exp(-u / 0.06)) * u) * env(u, 0.003, 0.3);
+    for (const k of rocks) { const v = t - k.at; if (v > 0) s += k.a * Math.sin(2 * Math.PI * k.f * v) * env(v, 0.001, 0.03); }
+    x[i] = s;
+  }
+  return normalize(x);
+}
+
 /** Every game sound by name, with its playback volume (balanced by measured
  *  loudness, VR_BEST_PRACTICES 7.6: see the test that prints RMS × volume). */
 export const SOUNDS = Object.freeze({
@@ -137,4 +317,17 @@ export const SOUNDS = Object.freeze({
   waveStart: { make: waveStart, volume: 0.32 },
   waveCleared: { make: waveCleared, volume: 0.4 },
   gameOver: { make: gameOver, volume: 0.55 },
+  // Phase 12 E6. Played at volume 1 at most (the boss's blows near 0.2,
+  // under getting hurt), so you always hear yourself get hit.
+  heavyStep: { make: heavyStep, volume: 0.41 },
+  growl: { make: growl, volume: 0.37 },
+  whoosh: { make: whoosh, volume: 0.39 },
+  iceSmash: { make: iceSmash, volume: 0.63 },
+  stalkerHiss: { make: stalkerHiss, volume: 0.51 },
+  bossRoar: { make: bossRoar, volume: 0.67 },
+  bossWarn: { make: bossWarn, volume: 0.41 },
+  bossSlam: { make: bossSlam, volume: 0.68 },
+  bossBolts: { make: bossBolts, volume: 0.36 },
+  bossCharge: { make: bossCharge, volume: 0.68 },
+  bossDeath: { make: bossDeath, volume: 0.56 },
 });
