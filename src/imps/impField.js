@@ -7,8 +7,9 @@
 import { IMPS } from './impSettings.js';
 import { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps } from './impHits.js';
 
-/** @type {{ pool: import('./ImpPool.js').ImpPool | null }} */
-export const impField = { pool: null };
+/** `frozen` (Phase 11): game over, imps stand still and none walk in.
+ * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean }} */
+export const impField = { pool: null, frozen: false };
 
 export { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps };
 

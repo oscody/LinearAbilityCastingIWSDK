@@ -141,3 +141,34 @@ ms a frame on average; imps on their own ≤ 12 ms at 60. Nothing allocated in
   `getTeleportActive`, so no arc and no jump; checked on the Quest (teleport
   system present, never active, no errors). Jumping doesn't get you out (the
   limit works in the air too).
+
+**G2 (imps hit you): done 2026-12-09, Quest-checked.**
+- `src/game/`: `gameSettings.js` (every number), `gameRules.js` (pure,
+  node-tested: `impAttacks` counts down each imp's swing timer and lets
+  every imp within 1.0 m swing; `takeHits` applies 9, then 0.45 s safe),
+  `GameState.ts` (health, over, hitsTaken, deaths; test hooks `restart`,
+  `godMode`), `HurtFlash.ts` (an inside-out sphere on the head, red only
+  away from where you look, hidden when off), `GameSystem.ts` (after
+  `ImpSystem`). `ImpPool` gained `attackCd`.
+- Game over: `impField.frozen` (imps stand still, none walk in),
+  `AimSystem.setDisabled(true)` (no aiming or casting; after it the trigger
+  must come off first, so the restart pull can't cast), the view stays red,
+  a long buzz. After 1.5 s a trigger pull restarts (until the G4 panel).
+- **Found on the Quest:** 8 imps arriving together swung together, so the
+  safe window cancelled all but one hit: surrounded hurt no more than one
+  imp (dead 9.4 s after the first hit, 9 health a second). Each slot now has
+  its own steady rhythm, 0.82-1.18 × 0.85 s (by slot, not random, so it's
+  testable). Now 8 kill you in 5.9 s.
+- Tests: 7 new (`tests/game.test.mjs`); 110 pass; tsc clean.
+- Quest (`scripts/perf/hurt-quest-test.mjs`: 8 imps walk in from 3 m):
+
+  | | Result |
+  | --- | --- |
+  | first hit | 0.9 s after they start walking |
+  | dead | 5.9 s after the first hit, 12 hits (100 91 82 64 46 28 10 → 0) |
+  | game over | imps frozen, 0 casts with a scripted cast held, red view on |
+  | frame time | 11.2 ms before, 11.1 ms (p95 13.0) with the red view |
+  | restart (hook) | health 100, imps cleared, red off, no errors |
+  | picture | red at the edge of the view, an imp 0.9 m in front, 90 FPS |
+
+- Not tested: the real trigger-pull restart, and the buzz (need a person).

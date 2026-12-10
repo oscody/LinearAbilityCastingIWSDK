@@ -104,6 +104,9 @@ export class AimSystem extends createSystem({}) {
   public debugHold: { x: number; z: number; y?: number; fwd?: number } | null = null;
   /** Test only: ignore the real controllers (a resting controller can hold its trigger down). */
   public debugIgnorePad = false;
+  /** Phase 11: game over. No aiming or casting; after it, the trigger must
+   *  come off before a new aim can start (the restart pull must not cast). */
+  private disabled = false;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -288,7 +291,7 @@ export class AimSystem extends createSystem({}) {
     // Trigger with hysteresis: start aiming past halfway, let go below a
     // quarter, so a finger resting near the click point can't flicker
     // "release" and fire. A lost controller cancels instead of firing.
-    const pad = inXR && !this.debugIgnorePad ? this.input.xr.gamepads.right : undefined;
+    const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
     this.now += delta;
     this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
@@ -329,7 +332,7 @@ export class AimSystem extends createSystem({}) {
     }
     // A scripted hold waits out the cooldown too (a cooldown only starts on a
     // release, so it can't begin in the middle of a hold).
-    if (this.debugHold && ready) {
+    if (this.debugHold && ready && !this.disabled) {
       this.armed = true;
       this.heldByScript = true;
       this.hit.set(this.debugHold.x, 0, this.debugHold.z);
@@ -487,6 +490,14 @@ export class AimSystem extends createSystem({}) {
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
+  /** Phase 11: switch aiming and casting off (game over) or back on. */
+  setDisabled(off: boolean): void {
+    if (off === this.disabled) return;
+    this.disabled = off;
+    if (off && this.armed) this.cancel();
+    this.needRelease = true;
+  }
+
   private cancel(): void {
     if (this.wasArmed) this.letGoArc();
     this.armed = false;

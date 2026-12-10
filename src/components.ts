@@ -8,5 +8,6 @@
 import { defineComponents } from '@iwsdk/core';
 import { AimState } from './aim/AimState.js';
 import { ImpState } from './imps/ImpState.js';
+import { GameState } from './game/GameState.js';
 
-export default defineComponents([AimState, ImpState]);
+export default defineComponents([AimState, ImpState, GameState]);

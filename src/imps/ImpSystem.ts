@@ -133,6 +133,7 @@ export class ImpSystem extends createSystem({}) {
   update(delta: number): void {
     if (!this.solid) this.makeSolid();
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
+    if (impField.frozen) { this.draw(); return; } // game over: everyone stands still
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
     const wanted = Math.min(IMPS.max, this.state.getValue(ImpState, 'wanted') ?? 0);
     this.spawnTimer -= dt;

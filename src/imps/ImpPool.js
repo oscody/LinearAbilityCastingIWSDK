@@ -21,6 +21,8 @@ export class ImpPool {
     this.dying = new Float32Array(max);
     /** Seconds since it appeared. */
     this.age = new Float32Array(max);
+    /** Phase 11: seconds until it can hit the player again. */
+    this.attackCd = new Float32Array(max);
     this.alive = new Uint8Array(max);
     /** How many are alive. */
     this.count = 0;
@@ -47,6 +49,7 @@ export class ImpPool {
       this.flash[i] = 0;
       this.dying[i] = 0;
       this.age[i] = 0;
+      this.attackCd[i] = 0;
       this.count++;
       this._next = (i + 1) % this.max;
       return i;

@@ -1,0 +1,97 @@
+// Phase 11 G2: imps hit you (devlog/Phase_11_Game/Plan.md).
+import './ts-loader.mjs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const { ImpPool } = await import('../src/imps/ImpPool.js');
+const { GAME } = await import('../src/game/gameSettings.js');
+const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
+
+const DT = 1 / 72;
+
+function crowd(offsets) {
+  const p = new ImpPool(16);
+  for (const [x, z] of offsets) p.spawn(x, z, 0, 100);
+  return p;
+}
+
+/** Stand at the origin for `t` seconds; return your health and when you died. */
+function standIn(p, t) {
+  const you = { health: GAME.maxHealth, safe: 0 };
+  let hurt = 0, diedAt = -1, lastHurt = -1, minGap = Infinity;
+  for (let s = 0; s < t; s += DT) {
+    const hits = impAttacks(p, DT, 0, 0, GAME.impReach, GAME.impAttackEvery);
+    if (takeHits(you, hits, DT, GAME)) {
+      hurt++;
+      if (lastHurt >= 0) minGap = Math.min(minGap, s - lastHurt);
+      lastHurt = s;
+    }
+    if (you.health <= 0 && diedAt < 0) diedAt = s;
+  }
+  return { health: you.health, hurt, diedAt, minGap };
+}
+
+test('one imp beside you hits about every 0.85 s for 9', () => {
+  // slot 0 swings at 0.82 × 0.85 = 0.70 s: hits at 0, 0.70, 1.39, 2.09, 2.79
+  const r = standIn(crowd([[0.9, 0]]), 3);
+  assert.equal(r.hurt, 5);
+  assert.equal(r.health, GAME.maxHealth - 5 * GAME.impDamage);
+});
+
+test('swing rhythms average 0.85 s and differ between slots', async () => {
+  const p = new ImpPool(64);
+  for (let i = 0; i < 64; i++) p.spawn(0.9, 0, 0, 100);
+  impAttacks(p, DT, 0, 0, GAME.impReach, GAME.impAttackEvery);
+  const v = Array.from(p.attackCd);
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  assert.ok(Math.abs(mean - GAME.impAttackEvery) < 0.02, `mean ${mean.toFixed(3)}`);
+  assert.ok(Math.min(...v) >= 0.82 * GAME.impAttackEvery - 1e-6 && Math.max(...v) <= 1.18 * GAME.impAttackEvery + 1e-6);
+  assert.ok(new Set(v.slice(0, 8).map((x) => x.toFixed(3))).size === 8, 'the first 8 slots all differ');
+});
+
+test('8 imps arriving together kill you faster than 1 does', () => {
+  const ring = [];
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; ring.push([Math.cos(a) * 0.9, Math.sin(a) * 0.9]); }
+  const eight = standIn(crowd(ring), 20).diedAt;
+  // One average imp: 11 swings of 0.85 s after the first = 9.35 s.
+  const one = (Math.ceil(GAME.maxHealth / GAME.impDamage) - 1) * GAME.impAttackEvery;
+  assert.ok(eight < one * 0.75, `8 imps ${eight.toFixed(1)} s, an average imp ${one.toFixed(1)} s`);
+});
+
+test('imps out of reach, and dying imps, do not hit', () => {
+  const p = crowd([[1.5, 0], [0, 0.9]]);
+  p.dying[1] = 0.2;
+  assert.equal(standIn(p, 3).hurt, 0);
+});
+
+test('a crowd can never hurt you more than once per safe window', () => {
+  const ring = [];
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; ring.push([Math.cos(a) * 0.9, Math.sin(a) * 0.9]); }
+  const p = crowd(ring);
+  for (let i = 0; i < 10; i++) p.attackCd[i] = i * 0.09; // out of step, the worst case
+  const r = standIn(p, 20);
+  assert.ok(r.minGap >= GAME.safeWindow - DT, `two hurts ${r.minGap.toFixed(3)} s apart`);
+  // 100 health / 9 = 12 hurts. At most one per safe window, so not sooner
+  // than 11 windows; a crowd is never slower than one imp (one per 0.85 s).
+  // Hits that land inside the window are wasted (that imp's timer restarts),
+  // so the gaps are often longer than the window.
+  const hurtsToDie = Math.ceil(GAME.maxHealth / GAME.impDamage);
+  assert.ok(r.diedAt >= (hurtsToDie - 1) * GAME.safeWindow - 0.01, `died at ${r.diedAt.toFixed(2)} s`);
+  assert.ok(r.diedAt <= (hurtsToDie - 1) * GAME.impAttackEvery + 0.01, `died at ${r.diedAt.toFixed(2)} s`);
+  assert.equal(r.health, 0);
+});
+
+test('a new imp hits as soon as it reaches you; its timer resets on spawn', () => {
+  const p = crowd([[0.9, 0]]);
+  p.attackCd[0] = 0.5;
+  p.kill(0);
+  p._next = 0; // reuse the same slot
+  assert.equal(p.spawn(0.9, 0, 0, 100), 0);
+  assert.equal(p.attackCd[0], 0);
+  assert.equal(impAttacks(p, DT, 0, 0, GAME.impReach, GAME.impAttackEvery), 1);
+});
+
+test('settings: imps stand within reach of you', async () => {
+  const { IMPS } = await import('../src/imps/impSettings.js');
+  assert.ok(IMPS.stopDistance < GAME.impReach, 'an imp that has walked up to you can hit you');
+});
