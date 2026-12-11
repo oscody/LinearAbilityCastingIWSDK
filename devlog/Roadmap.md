@@ -46,3 +46,11 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 - Finish Phase 12 (the list above) and merge.
 - Tutorial and real spell UI (spell picker or icons on the hand, test readout off for players).
 - Earning your power, then escapes.
+
+## UI ideas from Project Flowerbed (owner, 2026-12-10)
+
+Donor: Meta's IWSDK showcase `/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowerbed` (`src/ui/`, `public/ui/`). Ideas only; we build our own.
+
+- **Yes, soon:** a spell label above the hand ("Thunder L5") for about 2 s after switching spell or level (Flowerbed's tool chip).
+- **Liked, later:** a spell dial: a round menu that opens from the controller, picked by pointing, touching or flicking the stick (Flowerbed's tool dial). The hand-tracking version (a button on the wrist like a watch) is for later still.
+- Other borrowings proposed: one panel helper (pop in/out, hover tick and buzz, click chime and buzz, hidden panels skip work: Flowerbed saved ~1 ms/frame), and a title panel that follows your gaze lazily.
