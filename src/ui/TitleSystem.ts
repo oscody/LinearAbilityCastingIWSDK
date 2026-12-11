@@ -1,48 +1,52 @@
 /**
- * Phase 13 S2 (devlog/Phase_13_StartScreens/Plan.md): the title screen in VR,
- * replacing the IWSDK sample panel (PanelSystem). One panel, two modes:
+ * Phase 13 (devlog/Phase_13_StartScreens/Plan.md): the title screen and the
+ * pause menu in VR. One panel (`title-panel`), three modes:
  *
- * - **title**: in front of you at eye height. Play, How to play, Exit to
- *   Browser. No waves and no spells while it is up (held every frame, so a
- *   restart elsewhere can't switch them back on).
- * - **playing**: up high over the courtyard, where the owner put the old
- *   panel (2026-12-09), showing only the name and Exit to Browser.
+ * - **title** (S2): in front of you. Play, How to play, Exit to Browser. No
+ *   waves and no spells while it is up (held every frame, so a restart
+ *   elsewhere can't switch them back on).
+ * - **playing**: the panel is hidden (S5, owner 2026-12-10: until then it
+ *   floated up high with the name and Exit).
+ * - **paused** (S5): the left Menu button (☰) during play opens it in front
+ *   of you: Resume, How to play, Restart, Title screen, Exit. The game
+ *   freezes: the systems that move it are stopped (`stop()`/`play()`; all
+ *   count time by the frame's delta, so nothing jumps on resume). ☰ again or
+ *   Resume closes it. Opening the Quest's own menu pauses too.
  *
- * Hidden in the browser (the page's own screen covers it there). Entering VR
- * shows the title until Play is pressed; the game-over panel's "Title screen"
- * brings it back.
- *
- * S4: the title follows your gaze lazily with IWSDK's own `Follower` (it
- * stays put until you look more than 30° away or move 0.6 m, then glides
- * back in front of you), pops in and out, and its buttons tick, chime and
- * buzz (PanelKitSystem).
+ * Hidden in the browser (the page's own screen covers it there). S4: it
+ * follows your gaze lazily with IWSDK's `Follower`, pops in and out, and its
+ * buttons tick, chime and buzz (PanelKitSystem).
  */
 import {
-  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, VisibilityState,
 } from '@iwsdk/core';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
+import { CastSystem } from '../abilities/CastSystem.js';
+import { FrameUniformSystem } from '../core/FrameUniformSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
+import { ImpSystem } from '../imps/ImpSystem.js';
+import { ShardSystem } from '../shards/ShardSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
+type Pausable = { stop(): void; play(): void; isPaused: boolean };
 
-/** 72 cm authored: shown ~0.9 m wide, this far in front of your eyes. */
+/** 86 cm authored: shown ~1.1 m wide, this far in front of your eyes. */
 const TITLE_SCALE = 1.25;
 const TITLE_DIST = 1.9;
-/** Playing: the old panel's place (scene JSON before Phase 13), smaller. */
-const HIGH_POS = new Vector3(0, 3.4, -2.2);
-const HIGH_TILT = (34 * Math.PI) / 180;
-const HIGH_SCALE = 0.9;
-
 /** Gaze follow: re-aim once you look this far away (degrees) or move this far (m); glide speed. */
 const FOLLOW_ANGLE = 30;
 const FOLLOW_MOVE = 0.6;
 const FOLLOW_SPEED = 3;
 /** The follower holds the panel at eye height; the panel sits this far (m) below. */
 const TITLE_DROP = 0.1;
+/** The left controller's Menu button (☰) as the Quest browser reports it.
+ *  IWSDK's controller profile says 7, but the Quest sends 12 (seen on the
+ *  headset 2026-12-10), so the raw gamepad is read. */
+const MENU_BUTTON = 12;
 
-export type TitleMode = 'title' | 'playing';
+export type TitleMode = 'title' | 'playing' | 'paused';
 
 /** Test and measuring URLs skip the title and play at once, as before Phase 13:
  *  any `?bench=`, `?imps=N`, `?waves=0`, or `?title=0`. */
@@ -57,22 +61,26 @@ export class TitleSystem extends createSystem({}) {
   private entity: Entity | undefined;
   private el: Record<string, El | null> = {};
   private howOpen = false;
-  /** Frames left to keep re-placing the title after entering VR: the first
-   *  VR frames still have the browser camera's pose (Quest: 5.4 m off). */
+  /** Frames left to snap (not glide) after entering VR: the first VR frames
+   *  still have the browser camera's pose (Quest: 5.4 m off). */
   private settle = 0;
-  /** The head-locked FPS/spell readout (PerfSystem): it sits over the Play
-   *  button, so it hides while the title is up. */
+  /** The head-locked FPS/spell readout (PerfSystem): it sits over the
+   *  buttons, so it hides while the panel is up. */
   private readout: Object3D | null | undefined;
+  private menuWas = false;
   private game: GameSystem | undefined;
   private aim: AimSystem | undefined;
   private gameState: Entity | undefined;
   private kit: PanelKitSystem | undefined;
+  /** Stopped while paused: everything that moves the game. */
+  private frozen: Pausable[] = [];
 
   init(): void {
     void this.build();
     this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
       if (v === VisibilityState.NonImmersive) this.hide();
       else if (v === VisibilityState.Visible) { this.settle = 45; this.place(); }
+      else if (v === VisibilityState.VisibleBlurred && this.mode === 'playing' && !this.over()) this.pause();
     }));
   }
 
@@ -87,7 +95,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'title-hint', 'play-button', 'how-button', 'how-text', 'exit-button']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -95,17 +103,23 @@ export class TitleSystem extends createSystem({}) {
       this.el[id]?.addEventListener('click', f);
       this.cleanupFuncs.push(() => this.el[id]?.removeEventListener('click', f));
     };
-    on('play-button', () => this.play());
+    on('play-button', () => (this.mode === 'paused' ? this.resume() : this.play()));
     on('how-button', () => this.toggleHow());
+    on('restart-button', () => this.play());
+    on('title-button', () => this.showTitle());
     on('exit-button', () => this.world.exitXR());
     this.cleanupFuncs.push(() => this.entity?.dispose());
+    const w = this.world;
+    for (const s of [w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem), w.getSystem(ImpSystem), w.getSystem(GameSystem)]) {
+      if (s) this.frozen.push(s as unknown as Pausable);
+    }
     this.setMode(this.mode);
-    if (this.world.visibilityState.peek() === VisibilityState.NonImmersive) this.hide();
-    else { this.settle = 45; this.place(); }
+    if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) { this.settle = 45; this.place(); }
   }
 
-  /** Start a fresh game: the panel goes up high, waves and spells on. */
+  /** Start a fresh game (Play, or Restart in the pause menu): panel away, waves and spells on. */
   play(): void {
+    this.unfreeze();
     this.setMode('playing');
     this.state()?.setValue(GameState, 'waves', true);
     this.gameSys()?.restart();
@@ -113,33 +127,69 @@ export class TitleSystem extends createSystem({}) {
     this.place();
   }
 
-  /** Back to the title (game over's "Title screen"): the field cleared, waves off. */
+  /** Back to the title (game over's or the pause menu's "Title screen"): field cleared, waves off. */
   showTitle(): void {
+    this.unfreeze();
     this.gameSys()?.restart();
     this.setMode('title');
     this.place();
   }
 
+  /** ☰ during play: freeze the game and open the menu in front of you. */
+  pause(): void {
+    if (this.mode !== 'playing') return;
+    this.aimSys()?.setDisabled(true);
+    for (const s of this.frozen) if (!s.isPaused) s.stop();
+    this.setMode('paused');
+    this.place();
+  }
+
+  /** Resume (or ☰ again): close the menu, the game carries on. */
+  resume(): void {
+    if (this.mode !== 'paused') return;
+    this.unfreeze();
+    this.setMode('playing');
+    this.aimSys()?.setDisabled(false);
+    this.place();
+  }
+
   update(): void {
     if (this.readout === undefined) this.readout = this.scene.getObjectByName('FPS readout') ?? null; // looked up once
-    if (this.readout) this.readout.visible = this.mode !== 'title';
-    if (this.mode !== 'title') return;
+    if (this.readout) this.readout.visible = this.mode === 'playing';
+    // ☰ on the left controller: open or close the pause menu.
+    const menu = !!this.input.xr.gamepads.left?.gamepad?.buttons[MENU_BUTTON]?.pressed;
+    if (menu && !this.menuWas) {
+      if (this.mode === 'paused') this.resume();
+      else if (this.mode === 'playing' && !this.over() && this.world.visibilityState.peek() !== VisibilityState.NonImmersive) this.pause();
+    }
+    this.menuWas = menu;
+    if (this.mode === 'playing') return;
     // Snap (no glide) while the first VR frames still carry the browser pose.
-    if (this.settle > 0) { this.settle--; this.entity?.setValue(Follower, 'needsPositionSync', true); }
-    // While the title is up: no waves, no spells, whatever else happened this frame.
+    if (this.settle > 0 && this.entity?.hasComponent(Follower)) { this.settle--; this.entity.setValue(Follower, 'needsPositionSync', true); }
+    this.aimSys()?.setDisabled(true);
+    if (this.mode !== 'title') return;
+    // While the title is up: no waves, whatever else happened this frame.
     const s = this.state();
     if (s && s.getValue(GameState, 'waves')) s.setValue(GameState, 'waves', false);
-    this.aimSys()?.setDisabled(true);
+  }
+
+  private unfreeze(): void {
+    for (const s of this.frozen) if (s.isPaused) s.play();
+  }
+
+  private over(): boolean {
+    return !!this.state()?.getValue(GameState, 'over');
   }
 
   private setMode(mode: TitleMode): void {
     this.mode = mode;
-    const t = mode === 'title';
+    const paused = mode === 'paused';
     const show = (id: string, on: boolean) => this.el[id]?.setProperties({ display: on ? 'flex' : 'none' });
-    show('title-sub', t);
-    show('title-buttons', t);
-    show('title-hint', t);
-    show('title-controls', t && this.howOpen);
+    this.el['title-sub']?.setProperties({ text: paused ? 'Paused' : 'Hold the ruined courtyard with ice, thunder and fire.' });
+    this.el['play-text']?.setProperties({ text: paused ? 'Resume' : 'Play' });
+    this.el['title-hint']?.setProperties({ text: paused ? 'Press the Menu button to resume' : 'Point and pull the trigger' });
+    show('pause-buttons', paused);
+    show('title-controls', mode !== 'playing' && this.howOpen);
   }
 
   private toggleHow(): void {
@@ -148,29 +198,26 @@ export class TitleSystem extends createSystem({}) {
     this.setMode(this.mode);
   }
 
-  /** Title: follows your gaze at eye height, facing you. Playing: up high. Pops in. */
+  /** Title or paused: follows your gaze at eye height, facing you, and pops in. Playing: pops away. */
   private place(): void {
     const e = this.entity;
     if (!this.panel || !e || this.world.visibilityState.peek() === VisibilityState.NonImmersive) return;
     const h = this.holder;
-    if (this.mode === 'title') {
-      if (!e.hasComponent(Follower)) {
-        e.addComponent(Follower, {
-          target: this.player.head, behavior: FollowBehavior.PivotY,
-          maxAngle: FOLLOW_ANGLE, tolerance: FOLLOW_MOVE, speed: FOLLOW_SPEED,
-        });
-        e.getVectorView(Follower, 'offsetPosition').set([0, 0, -TITLE_DIST]);
-      }
-      e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
-      this.kit ? this.kit.pop(h, TITLE_SCALE, true) : (h.visible = true, h.scale.setScalar(TITLE_SCALE));
-    } else {
+    if (this.mode === 'playing') {
       if (e.hasComponent(Follower)) e.removeComponent(Follower);
-      h.rotation.set(0, 0, 0);
-      h.rotation.order = 'YXZ';
-      h.position.copy(HIGH_POS);
-      h.rotation.x = HIGH_TILT;
-      this.kit ? this.kit.pop(h, HIGH_SCALE, true) : (h.visible = true, h.scale.setScalar(HIGH_SCALE));
+      if (e.hasComponent(RayInteractable)) e.removeComponent(RayInteractable);
+      if (this.kit) this.kit.pop(h, TITLE_SCALE, false); else h.visible = false;
+      return;
     }
+    if (!e.hasComponent(Follower)) {
+      e.addComponent(Follower, {
+        target: this.player.head, behavior: FollowBehavior.PivotY,
+        maxAngle: FOLLOW_ANGLE, tolerance: FOLLOW_MOVE, speed: FOLLOW_SPEED,
+      });
+      e.getVectorView(Follower, 'offsetPosition').set([0, 0, -TITLE_DIST]);
+    }
+    e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
+    if (this.kit) this.kit.pop(h, TITLE_SCALE, true); else { h.visible = true; h.scale.setScalar(TITLE_SCALE); }
     if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
   }
 

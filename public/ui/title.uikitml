@@ -3,8 +3,9 @@
   replacing the IWSDK sample panel. Look after PillowFort v2's title screen:
   navy panel, gold border, gold MedievalSharp title, Spectral text (Google
   Fonts, owner 2026-12-10). Sizes in UIKit units (cm); TitleSystem scales it.
-  Two modes, set by TitleSystem: the title (in front of you: Play, How to play,
-  Exit) and playing (up high: the name and Exit only).
+  Set by TitleSystem: the title (Play, How to play, Exit) and, from S5, the
+  pause menu opened with the left Menu button during play (Resume, How to
+  play, Restart, Title screen, Exit). Hidden while you play.
 -->
 <style>
   @font-face {
@@ -141,8 +142,12 @@
     <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Step out of glowing rings, lanes and marks</span></div>
   </div>
   <div id="title-buttons" class="buttons">
-    <div id="play-button" class="play"><span class="play-text">Play</span></div>
+    <div id="play-button" class="play"><span id="play-text" class="play-text">Play</span></div>
     <div id="how-button" class="plain"><span id="how-text" class="plain-text">How to play</span></div>
+  </div>
+  <div id="pause-buttons" class="buttons" style="display: none">
+    <div id="restart-button" class="plain"><span class="plain-text">Restart</span></div>
+    <div id="title-button" class="plain"><span class="plain-text">Title screen</span></div>
   </div>
   <div id="exit-button" class="plain"><span class="plain-text">Exit to Browser</span></div>
   <span id="title-hint" class="hint">Point and pull the trigger</span>

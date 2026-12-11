@@ -137,3 +137,31 @@ owner).**
   real ray: for the owner.
 - Tooling: the Quest also had the arena worktree open on :8082 (it has
   CastSystem too), and `connectQuestPage` picked it. It now prefers :8081.
+
+**S5 (pause menu on ☰, owner 2026-12-10): done, Quest-checked except the
+real ☰ press with the new code.** Owner: "instead of the VR exit floating
+above the center, a button we can press that opens the menu with all the
+details". Owner chose the left ☰ Menu button and pausing.
+- The floating name + Exit panel during play is gone. ☰ during play opens
+  the title panel in front of you as a pause menu: "Paused", **Resume**
+  (gold), How to play, **Restart**, **Title screen**, Exit to Browser, hint
+  "Press the Menu button to resume". ☰ again or Resume closes it. Not
+  during game over (its own panel is up). Opening the Quest's own menu
+  pauses too.
+- Pause = `stop()` FrameUniform, Cast, Shard, Imp, Game systems; aim stays
+  disabled. Resume = `play()` them.
+- ☰ arrives as left `buttons[12]` (owner pressed it 4 times with a listener
+  on: `left #12`); IWSDK's profile says 7, so the raw button is read.
+- Quest (plain URL, from code):
+
+  | check | result |
+  | --- | --- |
+  | play, wave 1 | 11 imps moving |
+  | pause | menu 1.92 m ahead; 5 systems stopped; imps still for 1.5 s; aim off |
+  | resume | systems running, imps moving, aim on |
+  | pause → Restart | fresh wave 1, running |
+  | pause → Title screen | title, wave 0, 0 imps, systems running |
+
+  170 tests pass; tsc clean. Picture: `pictures/pause-menu-vr.jpg`.
+- For the owner: press ☰ for real during a wave (open and close), and try
+  the Quest's own menu button during play (should pause).
