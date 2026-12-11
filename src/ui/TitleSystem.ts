@@ -7,18 +7,20 @@
  *   elsewhere can't switch them back on).
  * - **playing**: the panel is hidden (S5, owner 2026-12-10: until then it
  *   floated up high with the name and Exit).
- * - **paused** (S5): the left Menu button (☰) during play opens it in front
- *   of you: Resume, How to play, Restart, Title screen, Exit. The game
- *   freezes: the systems that move it are stopped (`stop()`/`play()`; all
- *   count time by the frame's delta, so nothing jumps on resume). ☰ again or
- *   Resume closes it. Opening the Quest's own menu pauses too.
+ * - **paused** (S5/S6): during play a small **Menu** button hangs below your
+ *   left hand (owner 2026-12-10: a button, not the ☰ controller button).
+ *   Point at it with the right hand and pull the trigger: the menu opens in
+ *   front of you (Resume, How to play, Restart, Title screen, Exit) and the
+ *   game freezes: the systems that move it are stopped (`stop()`/`play()`;
+ *   all count time by the frame's delta, so nothing jumps on resume).
+ *   Opening the Quest's own menu pauses too.
  *
  * Hidden in the browser (the page's own screen covers it there). S4: it
  * follows your gaze lazily with IWSDK's `Follower`, pops in and out, and its
  * buttons tick, chime and buzz (PanelKitSystem).
  */
 import {
-  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
@@ -41,10 +43,12 @@ const FOLLOW_MOVE = 0.6;
 const FOLLOW_SPEED = 3;
 /** The follower holds the panel at eye height; the panel sits this far (m) below. */
 const TITLE_DROP = 0.1;
-/** The left controller's Menu button (☰) as the Quest browser reports it.
- *  IWSDK's controller profile says 7, but the Quest sends 12 (seen on the
- *  headset 2026-12-10), so the raw gamepad is read. */
-const MENU_BUTTON = 12;
+/** The Menu button: 22 cm authored, shown ~7 cm wide, this far below the
+ *  left controller (its own space, m), turned to face your eyes. */
+const MENU_SCALE = 0.32;
+const MENU_OFFSET = new Vector3(0, -0.075, 0.03);
+const _v = new Vector3();
+const _head = new Vector3();
 
 export type TitleMode = 'title' | 'playing' | 'paused';
 
@@ -67,7 +71,9 @@ export class TitleSystem extends createSystem({}) {
   /** The head-locked FPS/spell readout (PerfSystem): it sits over the
    *  buttons, so it hides while the panel is up. */
   private readout: Object3D | null | undefined;
-  private menuWas = false;
+  private menuHolder = new Object3D();
+  private menuEntity: Entity | undefined;
+  private menuShown = false;
   private game: GameSystem | undefined;
   private aim: AimSystem | undefined;
   private gameState: Entity | undefined;
@@ -109,6 +115,19 @@ export class TitleSystem extends createSystem({}) {
     on('title-button', () => this.showTitle());
     on('exit-button', () => this.world.exitXR());
     this.cleanupFuncs.push(() => this.entity?.dispose());
+    // S6: the Menu button below the left hand.
+    const menu = await this.world.assets.instantiate<UIKitMLAsset>('menu-button');
+    menu.name = 'Menu button';
+    this.menuHolder.name = 'Menu button holder';
+    this.menuHolder.add(menu);
+    this.menuHolder.scale.setScalar(MENU_SCALE);
+    this.menuHolder.visible = false;
+    this.menuEntity = this.world.createTransformEntity(this.menuHolder);
+    this.kit?.register(menu);
+    const root = menu.getElementById('menu-root') as El | null;
+    if (this.kit) this.cleanupFuncs.push(this.kit.button(root, () => this.pause()));
+    else root?.addEventListener('click', () => this.pause());
+    this.cleanupFuncs.push(() => this.menuEntity?.dispose());
     const w = this.world;
     for (const s of [w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem), w.getSystem(ImpSystem), w.getSystem(GameSystem)]) {
       if (s) this.frozen.push(s as unknown as Pausable);
@@ -156,13 +175,7 @@ export class TitleSystem extends createSystem({}) {
   update(): void {
     if (this.readout === undefined) this.readout = this.scene.getObjectByName('FPS readout') ?? null; // looked up once
     if (this.readout) this.readout.visible = this.mode === 'playing';
-    // ☰ on the left controller: open or close the pause menu.
-    const menu = !!this.input.xr.gamepads.left?.gamepad?.buttons[MENU_BUTTON]?.pressed;
-    if (menu && !this.menuWas) {
-      if (this.mode === 'paused') this.resume();
-      else if (this.mode === 'playing' && !this.over() && this.world.visibilityState.peek() !== VisibilityState.NonImmersive) this.pause();
-    }
-    this.menuWas = menu;
+    this.updateMenuButton();
     if (this.mode === 'playing') return;
     // Snap (no glide) while the first VR frames still carry the browser pose.
     if (this.settle > 0 && this.entity?.hasComponent(Follower)) { this.settle--; this.entity.setValue(Follower, 'needsPositionSync', true); }
@@ -171,6 +184,26 @@ export class TitleSystem extends createSystem({}) {
     // While the title is up: no waves, whatever else happened this frame.
     const s = this.state();
     if (s && s.getValue(GameState, 'waves')) s.setValue(GameState, 'waves', false);
+  }
+
+  /** The Menu button: below the left hand while you play (not at game over), facing your eyes. */
+  private updateMenuButton(): void {
+    const e = this.menuEntity;
+    if (!e) return;
+    const show = this.mode === 'playing' && !this.over()
+      && this.world.visibilityState.peek() !== VisibilityState.NonImmersive && !!this.input.xr.gamepads.left;
+    if (show !== this.menuShown) {
+      this.menuShown = show;
+      this.menuHolder.visible = show;
+      if (show && !e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
+      else if (!show && e.hasComponent(RayInteractable)) e.removeComponent(RayInteractable);
+    }
+    if (!show) return;
+    const grip = this.player.gripSpaces.left;
+    grip.localToWorld(_v.copy(MENU_OFFSET));
+    this.menuHolder.position.copy(_v);
+    this.camera.getWorldPosition(_head);
+    this.menuHolder.lookAt(_head); // panels face +Z; Object3D.lookAt turns +Z toward the target
   }
 
   private unfreeze(): void {
@@ -187,7 +220,7 @@ export class TitleSystem extends createSystem({}) {
     const show = (id: string, on: boolean) => this.el[id]?.setProperties({ display: on ? 'flex' : 'none' });
     this.el['title-sub']?.setProperties({ text: paused ? 'Paused' : 'Hold the ruined courtyard with ice, thunder and fire.' });
     this.el['play-text']?.setProperties({ text: paused ? 'Resume' : 'Play' });
-    this.el['title-hint']?.setProperties({ text: paused ? 'Press the Menu button to resume' : 'Point and pull the trigger' });
+    this.el['title-hint']?.setProperties({ text: 'Point and pull the trigger' });
     show('pause-buttons', paused);
     show('title-controls', mode !== 'playing' && this.howOpen);
   }

@@ -77,6 +77,12 @@ export default defineAssets({
     type: AssetType.UIKitML,
     name: 'Title Panel',
   },
+  /** Phase 13 S6: the Menu button below the left hand (made in code). */
+  'menu-button': {
+    url: publicAssetUrl('ui/menu-button.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Menu Button',
+  },
   'game-over': {
     url: publicAssetUrl('ui/game-over.uikitml'),
     type: AssetType.UIKitML,

@@ -165,3 +165,24 @@ details". Owner chose the left ☰ Menu button and pausing.
   170 tests pass; tsc clean. Picture: `pictures/pause-menu-vr.jpg`.
 - For the owner: press ☰ for real during a wave (open and close), and try
   the Quest's own menu button during play (should pause).
+
+**S6 (Menu button below the left hand, owner 2026-12-10): done,
+Quest-checked from code.** Owner: "I don't want it to be the [☰] button,
+use a button below the left hand that opens it and pauses the game".
+- `public/ui/menu-button.uikitml` (asset `menu-button`): a small navy pill,
+  gold border, three gold bars and "Menu" (22 × 8 cm authored, shown
+  ~7 cm wide). Hangs 7.5 cm below the left controller, turned to face your
+  eyes. Shown only while playing (not on the title, in the pause menu, at
+  game over, in the browser, or with no left controller).
+- Point with the right hand and pull the trigger: pause + menu (S5).
+- ☰ no longer does anything (removed). Opening the Quest's own menu still
+  pauses.
+- AimSystem: a trigger press that starts with the right ray on a panel is a
+  click, not an aim, so pressing Menu (or any menu button) casts nothing on
+  letting go. Not yet checked with a real ray.
+- Quest: button visible with RayInteractable, 8 cm from the left grip; a
+  click sent to the button → paused (5 systems stopped, imps still), button
+  hidden; Resume → running, button back; Title screen → button hidden.
+  170 tests pass; tsc clean. Picture: `pictures/menu-button-preview.png`.
+- For the owner: press it with the real ray during a wave; check no spell
+  fires when you let go; say if it should sit somewhere else on the hand.

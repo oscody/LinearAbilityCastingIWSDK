@@ -329,6 +329,9 @@ export class AimSystem extends createSystem({}) {
         this.needRelease = false;
       }
       if (trigger <= RELEASE_BELOW) this.notReadyBuzzed = false;
+      // Phase 13 S6: a press that starts with the right ray on a panel (the
+      // Menu button, a menu) is a click, not an aim: no spell on letting go.
+      if (!this.armed && !this.needRelease && trigger >= PRESS_ABOVE && this.input.xr.multiPointers?.right?.getRayBusy?.()) this.needRelease = true;
       const pressing = !!pad && !this.needRelease
         && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
       // Cooling down: a new aim can't start. One "not ready" per press; keep
