@@ -187,3 +187,37 @@ use a button below the left hand that opens it and pauses the game".
 - For the owner: press it with the real ray during a wave; check no spell
   fires when you let go; say if it should sit somewhere else on the hand.
 - Owner 2026-12-10, after S6: "that's good" (Menu button and pause menu kept as built).
+
+**S7 (spell dial + spell label, owner 2026-12-10): done, Quest-checked
+from code.** After Project Flowerbed's tool dial and tool chip (ideas only).
+- `public/ui/spell-dial.uikitml`: six round tiles on a ring (Ice on top,
+  clockwise Thunder, Meteor, Beam, Snare, Glacier) with colour dot, name and
+  level; hub names the spell in focus and its full name ("Storm Lance").
+  Gold ring on the spell you have now.
+- **A** during play opens it ~22 cm in front of the right controller,
+  facing you (~24 cm wide). Pick: point + trigger, touch a tile with the
+  right controller + trigger, or flick the right stick toward it and let go.
+  A again closes. While open: aim off, right-stick turning stopped
+  (`TurnSystem.stop()`), game keeps running. Closes on pause/game over.
+- A used to **jump** (IWSDK default `locomotion.jump` on A):
+  `enableJumping: false` in iwsdk.config.json.
+- `public/ui/spell-label.uikitml`: "● Thunder L5" 11 cm above the right
+  hand, facing you, for 2 s after the spell or its level changes (dial, B,
+  X/Y); pops in and out.
+- `src/ui/SpellDialSystem.ts`.
+- Quest (plain URL, from code):
+
+  | check | result |
+  | --- | --- |
+  | jumping | SlideSystem enableJumping false |
+  | B (nextSpell) | thunder; label up, 2 s timer |
+  | open dial | open, focus on current spell, aim off, turning stopped |
+  | click Meteor tile | meteor; dial closed; label up; aim + turning back |
+  | flick down-left, let go | focus Snare (4), picked |
+  | level change (5) | label up |
+
+  170 tests pass; tsc clean. Pictures: `pictures/spell-dial-preview.png`,
+  `spell-label-preview.png` (headset shots were blocked: the controllers
+  were resting against the headset).
+- For the owner: A to open, all three ways of picking (the stick's
+  up/down direction and touch distance are untested with real hands).

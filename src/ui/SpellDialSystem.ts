@@ -1,0 +1,294 @@
+/**
+ * Phase 13 S7 (devlog/Phase_13_StartScreens/Plan.md): the spell dial and the
+ * spell label, after Project Flowerbed's tool dial and tool chip (ideas only).
+ *
+ * - **Dial**: press A during play. Six round tiles open in front of the right
+ *   controller (Ice on top, then clockwise Thunder, Meteor, Beam, Snare,
+ *   Glacier), each with its level. Pick one by
+ *   1. pointing the right ray at it and pulling the trigger,
+ *   2. touching it with the right controller and pulling the trigger, or
+ *   3. flicking the right stick toward it and letting the stick go.
+ *   A again closes it without a change. While it is open the aim is off and
+ *   the right stick doesn't turn you; the game keeps running.
+ * - **Label**: "Thunder L5" above the right hand for 2 s whenever the spell
+ *   or its level changes (dial, B, X/Y).
+ *
+ * A used to jump (IWSDK's default); jumping is off in iwsdk.config.json.
+ */
+import {
+  createSystem, type Entity, InputComponent, Object3D, RayInteractable, TurnSystem, type UIKitMLAsset, Vector3, VisibilityState,
+} from '@iwsdk/core';
+import { PanelKitSystem } from './PanelKitSystem.js';
+import { TitleSystem } from './TitleSystem.js';
+import { AimSystem } from '../aim/AimSystem.js';
+import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
+import { ELEMENT_META } from '../config/settings.js';
+import { maxLevel } from '../config/levels.js';
+import { GameState } from '../game/GameState.js';
+import { GameSystem } from '../game/GameSystem.js';
+
+type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
+type Pausable = { stop(): void; play(): void; isPaused: boolean };
+
+/** Ring order, from the top, clockwise (matches spell-dial.uikitml). */
+const RING = ['ice', 'thunder', 'meteor', 'beam', 'snare', 'glacier'] as const;
+const NAMES: Record<string, string> = { ice: 'Ice', thunder: 'Thunder', meteor: 'Meteor', beam: 'Beam', snare: 'Snare', glacier: 'Glacier' };
+/** Tile top-left corners in the 44 cm dial (cm), as in the uikitml; tiles are 11 cm. */
+const TILE_AT: ReadonlyArray<readonly [number, number]> = [[16.5, 1.5], [29.49, 9], [29.49, 24], [16.5, 31.5], [3.51, 24], [3.51, 9]];
+
+/** Dial: 44 cm authored, shown ~24 cm wide, this far ahead of the right controller and up (m). */
+const DIAL_SCALE = 0.55;
+const DIAL_AHEAD = 0.22;
+const DIAL_UP = 0.05;
+/** Touching: the controller this close (m) to a tile's centre. */
+const TOUCH_R = 0.045;
+/** Flick: the stick pushed this far picks a direction; back under REST it is let go. */
+const FLICK = 0.6;
+const REST = 0.25;
+
+/** Label: shown this long (s), this far above the right controller (m), at this scale. */
+const LABEL_SECONDS = 2;
+const LABEL_UP = 0.11;
+const LABEL_SCALE = 0.3;
+
+const _v = new Vector3();
+const _head = new Vector3();
+const _fwd = new Vector3();
+const _tip = new Vector3();
+
+export class SpellDialSystem extends createSystem({}) {
+  /** Public for tests. */
+  public open = false;
+  /** Tile in focus (ring index), or -1. */
+  public focus = -1;
+  private dial: UIKitMLAsset | undefined;
+  private dialHolder = new Object3D();
+  private dialEntity: Entity | undefined;
+  private label: UIKitMLAsset | undefined;
+  private labelHolder = new Object3D();
+  private el: Record<string, El | null> = {};
+  /** Tile centres in the holder's own space (m, before its scale). */
+  private tileLocal = TILE_AT.map(([x, y]) => new Vector3((x + 5.5 - 22) / 100, (22 - (y + 5.5)) / 100, 0));
+  private flicked = -1;
+  private triggerWas = false;
+  private labelLeft = 0;
+  private lastElement = '';
+  private lastLevel = -1;
+  private shownCurrent = '';
+  private kit: PanelKitSystem | undefined;
+  private aim: AimSystem | undefined;
+  private title: TitleSystem | undefined;
+  private game: GameSystem | undefined;
+  private turn: Pausable | undefined;
+
+  init(): void {
+    void this.build();
+  }
+
+  private async build(): Promise<void> {
+    const [dial, label] = await Promise.all([
+      this.world.assets.instantiate<UIKitMLAsset>('spell-dial'),
+      this.world.assets.instantiate<UIKitMLAsset>('spell-label'),
+    ]);
+    this.kit = this.world.getSystem(PanelKitSystem);
+    this.aim = this.world.getSystem(AimSystem);
+    this.title = this.world.getSystem(TitleSystem);
+    this.game = this.world.getSystem(GameSystem);
+    this.turn = this.world.getSystem(TurnSystem) as unknown as Pausable | undefined;
+
+    this.dial = dial;
+    dial.name = 'Spell dial';
+    this.dialHolder.name = 'Spell dial holder';
+    this.dialHolder.add(dial);
+    this.dialHolder.visible = false;
+    this.dialEntity = this.world.createTransformEntity(this.dialHolder);
+    this.kit?.register(dial);
+    for (const id of ['hub-title', 'hub-hint']) this.el[id] = dial.getElementById(id) as El | null;
+    RING.forEach((k, i) => {
+      const tile = dial.getElementById(`tile-${k}`) as El | null;
+      this.el[`tile-${k}`] = tile;
+      this.el[`level-${k}`] = dial.getElementById(`level-${k}`) as El | null;
+      if (!PORTED_ELEMENTS.includes(k)) { tile?.setProperties({ display: 'none' }); return; }
+      const enter = () => this.setFocus(i);
+      tile?.addEventListener('pointerenter', enter);
+      this.cleanupFuncs.push(() => tile?.removeEventListener('pointerenter', enter));
+      if (this.kit) this.cleanupFuncs.push(this.kit.button(tile, () => this.pick(i)));
+      else tile?.addEventListener('click', () => this.pick(i));
+    });
+
+    this.label = label;
+    label.name = 'Spell label';
+    this.labelHolder.name = 'Spell label holder';
+    this.labelHolder.add(label);
+    this.labelHolder.visible = false;
+    this.scene.add(this.labelHolder); // shown only, never clicked: no entity needed
+    this.kit?.register(label);
+    for (const id of ['label-dot', 'label-name', 'label-level']) this.el[id] = label.getElementById(id) as El | null;
+
+    this.cleanupFuncs.push(() => { this.dialEntity?.dispose(); this.labelHolder.removeFromParent(); });
+  }
+
+  update(delta: number): void {
+    const aim = this.aim;
+    if (!this.dial || !aim) return;
+    const playing = this.title?.mode === 'playing'
+      && !this.game?.state?.getValue(GameState, 'over')
+      && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    const right = this.input.xr.gamepads.right;
+
+    // The dial.
+    if (this.open && !playing) this.close();
+    if (playing && right?.getButtonDown(InputComponent.A_Button)) {
+      if (this.open) this.close(); else this.openDial();
+    }
+    if (this.open && right) {
+      aim.setDisabled(true);
+      this.handleFlick(right.getAxesValues(InputComponent.Thumbstick));
+      this.handleTouch(right.getButtonPressed(InputComponent.Trigger));
+    }
+
+    // The label: the spell or its level changed.
+    const element = aim.element, level = aim.level;
+    if (element !== this.lastElement || level !== this.lastLevel) {
+      const first = this.lastElement === '';
+      this.lastElement = element; this.lastLevel = level;
+      if (!first && playing) this.showLabel(element, level);
+    }
+    if (this.labelLeft > 0) {
+      this.labelLeft -= delta;
+      if (this.labelLeft <= 0 || !playing) { this.labelLeft = 0; this.kit ? this.kit.pop(this.labelHolder, LABEL_SCALE, false) : (this.labelHolder.visible = false); }
+      else this.placeAboveRightHand();
+    }
+  }
+
+  /** Open in front of the right controller, facing your eyes. */
+  private openDial(): void {
+    const e = this.dialEntity, aim = this.aim;
+    if (!e || !aim) return;
+    this.open = true;
+    this.flicked = -1;
+    this.triggerWas = true; // a trigger already held doesn't pick
+    aim.setDisabled(true);
+    if (this.turn && !this.turn.isPaused) this.turn.stop();
+    // Levels and the ring on the current spell.
+    RING.forEach((k) => {
+      this.el[`level-${k}`]?.setProperties({ text: `L${aim.levels.get(k) ?? maxLevel(k)}` });
+    });
+    this.el[`level-${aim.element}`]?.setProperties({ text: `L${aim.level}` });
+    this.markCurrent(aim.element);
+    this.setFocus(RING.indexOf(aim.element as (typeof RING)[number]));
+    const grip = this.player.gripSpaces.right;
+    grip.getWorldPosition(_v);
+    this.camera.getWorldPosition(_head);
+    _fwd.subVectors(_v, _head).setY(0);
+    if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1);
+    _fwd.normalize();
+    this.dialHolder.position.copy(_v).addScaledVector(_fwd, DIAL_AHEAD);
+    this.dialHolder.position.y += DIAL_UP;
+    this.dialHolder.lookAt(_head); // panels face +Z; Object3D.lookAt turns +Z toward the target
+    this.dialHolder.updateMatrixWorld();
+    if (this.kit) this.kit.pop(this.dialHolder, DIAL_SCALE, true); else { this.dialHolder.visible = true; this.dialHolder.scale.setScalar(DIAL_SCALE); }
+    if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
+  }
+
+  private close(): void {
+    if (!this.open) return;
+    this.open = false;
+    const e = this.dialEntity;
+    if (e?.hasComponent(RayInteractable)) e.removeComponent(RayInteractable);
+    if (this.kit) this.kit.pop(this.dialHolder, DIAL_SCALE, false); else this.dialHolder.visible = false;
+    if (this.turn?.isPaused) this.turn.play();
+    // The aim comes back on, but waits for the trigger to be let go (AimSystem).
+    if (this.title?.mode === 'playing') this.aim?.setDisabled(false);
+  }
+
+  /** Choose ring tile `i`: that spell is aimed now; the dial closes. */
+  private pick(i: number): void {
+    if (!this.open || i < 0) return;
+    const k = RING[i];
+    if (this.aim && PORTED_ELEMENTS.includes(k) && this.aim.element !== k) this.aim.element = k;
+    this.close();
+  }
+
+  /** Stick pushed toward a tile focuses it; let go and it is picked. */
+  private handleFlick(axes: { x: number; y: number } | undefined): void {
+    if (!axes) return;
+    const mag = Math.hypot(axes.x, axes.y);
+    if (mag >= FLICK) {
+      // Up on the stick is -y; angle from the top, clockwise.
+      const a = Math.atan2(axes.x, -axes.y);
+      const i = ((Math.round(a / (Math.PI / 3)) % 6) + 6) % 6;
+      if (PORTED_ELEMENTS.includes(RING[i])) { this.flicked = i; this.setFocus(i); }
+    } else if (mag < REST && this.flicked >= 0) {
+      const i = this.flicked;
+      this.flicked = -1;
+      this.pickWithFeel(i);
+    }
+  }
+
+  /** The right controller touching a tile focuses it; the trigger picks it. */
+  private handleTouch(trigger: boolean): void {
+    const press = trigger && !this.triggerWas;
+    this.triggerWas = trigger;
+    this.player.gripSpaces.right.getWorldPosition(_tip);
+    let near = -1, best = TOUCH_R;
+    for (let i = 0; i < RING.length; i++) {
+      if (!PORTED_ELEMENTS.includes(RING[i])) continue;
+      _v.copy(this.tileLocal[i]);
+      this.dialHolder.localToWorld(_v);
+      const d = _v.distanceTo(_tip);
+      if (d < best) { best = d; near = i; }
+    }
+    if (near >= 0) {
+      if (near !== this.focus) this.setFocus(near);
+      if (press) this.pickWithFeel(near);
+    }
+  }
+
+  /** A pick that didn't come through a UIKit click: same chime and buzz. */
+  private pickWithFeel(i: number): void {
+    this.game?.audio?.play('uiConfirm');
+    const actuator = this.input.xr.gamepads.right?.gamepad?.hapticActuators?.[0] as
+      { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
+    actuator?.pulse?.(0.35, 25).catch(() => {});
+    this.pick(i);
+  }
+
+  private setFocus(i: number): void {
+    if (i === this.focus) return;
+    const prev = this.focus;
+    this.focus = i;
+    if (prev >= 0) this.el[`tile-${RING[prev]}`]?.setProperties({ backgroundColor: 'rgba(3, 4, 8, 0.94)' });
+    if (i < 0) return;
+    const k = RING[i];
+    this.el[`tile-${k}`]?.setProperties({ backgroundColor: 'rgba(40, 32, 14, 0.96)' });
+    this.el['hub-title']?.setProperties({ text: NAMES[k] });
+    this.el['hub-hint']?.setProperties({ text: (ELEMENT_META as Record<string, { label: string }>)[k]?.label ?? '' });
+    if (prev >= 0) this.game?.audio?.play('uiTick');
+  }
+
+  /** Gold ring on the spell you have now. */
+  private markCurrent(k: string): void {
+    if (this.shownCurrent) this.el[`tile-${this.shownCurrent}`]?.setProperties({ borderColor: 'rgba(226, 187, 112, 0.35)', borderWidth: 0.35 });
+    this.shownCurrent = k;
+    this.el[`tile-${k}`]?.setProperties({ borderColor: '#ffe299', borderWidth: 0.7 });
+  }
+
+  private showLabel(element: string, level: number): void {
+    const meta = (ELEMENT_META as Record<string, { accent: string }>)[element];
+    this.el['label-name']?.setProperties({ text: NAMES[element] ?? element });
+    this.el['label-level']?.setProperties({ text: `L${level}` });
+    if (meta) this.el['label-dot']?.setProperties({ backgroundColor: meta.accent });
+    this.placeAboveRightHand();
+    if (this.labelLeft <= 0) { if (this.kit) this.kit.pop(this.labelHolder, LABEL_SCALE, true); else { this.labelHolder.visible = true; this.labelHolder.scale.setScalar(LABEL_SCALE); } }
+    this.labelLeft = LABEL_SECONDS;
+  }
+
+  private placeAboveRightHand(): void {
+    this.player.gripSpaces.right.getWorldPosition(_v);
+    _v.y += LABEL_UP;
+    this.labelHolder.position.copy(_v);
+    this.camera.getWorldPosition(_head);
+    this.labelHolder.lookAt(_head);
+  }
+}

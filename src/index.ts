@@ -19,6 +19,7 @@ import { GameSystem } from './game/GameSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
 import { TitleSystem } from './ui/TitleSystem.js';
 import { PanelKitSystem } from './ui/PanelKitSystem.js';
+import { SpellDialSystem } from './ui/SpellDialSystem.js';
 import { LoadingDriftSystem, loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
 
 // Phase 13 S1: every game file has arrived and run by now.
@@ -52,6 +53,8 @@ World.create(
   world.registerSystem(PerfSystem, { priority: 100 });
   // Phase 13: the title screen in VR (replaces the IWSDK sample panel). After the game.
   world.registerSystem(TitleSystem);
+  // Phase 13 S7: the spell dial (A) and the spell label above the right hand.
+  world.registerSystem(SpellDialSystem);
   world.registerSystem(LoadingDriftSystem);
   loadingStep(90, 'Lighting the braziers…', 'systems');
   // Ready once a few frames have drawn (the first ones build the art).

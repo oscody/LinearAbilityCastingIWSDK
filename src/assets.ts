@@ -83,6 +83,17 @@ export default defineAssets({
     type: AssetType.UIKitML,
     name: 'Menu Button',
   },
+  /** Phase 13 S7: the spell dial (A) and the spell label above the right hand (made in code). */
+  'spell-dial': {
+    url: publicAssetUrl('ui/spell-dial.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Spell Dial',
+  },
+  'spell-label': {
+    url: publicAssetUrl('ui/spell-label.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Spell Label',
+  },
   'game-over': {
     url: publicAssetUrl('ui/game-over.uikitml'),
     type: AssetType.UIKitML,
