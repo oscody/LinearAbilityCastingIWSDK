@@ -186,3 +186,4 @@ use a button below the left hand that opens it and pauses the game".
   170 tests pass; tsc clean. Picture: `pictures/menu-button-preview.png`.
 - For the owner: press it with the real ray during a wave; check no spell
   fires when you let go; say if it should sit somewhere else on the hand.
+- Owner 2026-12-10, after S6: "that's good" (Menu button and pause menu kept as built).
