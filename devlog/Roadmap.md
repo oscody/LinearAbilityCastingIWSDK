@@ -54,3 +54,12 @@ Donor: Meta's IWSDK showcase `/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowe
 - **Yes, soon:** a spell label above the hand ("Thunder L5") for about 2 s after switching spell or level (Flowerbed's tool chip).
 - **Liked, later:** a spell dial: a round menu that opens from the controller, picked by pointing, touching or flicking the stick (Flowerbed's tool dial). The hand-tracking version (a button on the wrist like a watch) is for later still.
 - Other borrowings proposed: one panel helper (pop in/out, hover tick and buzz, click chime and buzz, hidden panels skip work: Flowerbed saved ~1 ms/frame), and a title panel that follows your gaze lazily.
+
+### Proposed UI order (2026-12-10, waiting for the owner's go)
+
+1. **Start screens polish** (finishes Phase 13): panel helper (pop, hover tick/buzz, click chime/buzz, hidden panels skip work), title follows your gaze lazily, progress bar inside the Enter VR button, slow camera drift behind the loading screen.
+2. **Hand spell label** ("Thunder L5", ~2 s after a switch).
+3. **In-game help:** arrows for enemies behind you, wave banner with 3-2-1, spell ready ring on the hand.
+4. **Pause menu and Settings** (sound, music, comfort, left hand, replay tutorial).
+5. **Tutorial** (Flowerbed pattern: one card, steps wait for the real action, glowing button hints, skippable, first play only).
+6. **Spell dial** (later); hand-tracking wrist button after that.
