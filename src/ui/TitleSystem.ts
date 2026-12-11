@@ -11,10 +11,16 @@
  * Hidden in the browser (the page's own screen covers it there). Entering VR
  * shows the title until Play is pressed; the game-over panel's "Title screen"
  * brings it back.
+ *
+ * S4: the title follows your gaze lazily with IWSDK's own `Follower` (it
+ * stays put until you look more than 30° away or move 0.6 m, then glides
+ * back in front of you), pops in and out, and its buttons tick, chime and
+ * buzz (PanelKitSystem).
  */
 import {
-  createSystem, type Entity, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
@@ -29,8 +35,12 @@ const HIGH_POS = new Vector3(0, 3.4, -2.2);
 const HIGH_TILT = (34 * Math.PI) / 180;
 const HIGH_SCALE = 0.9;
 
-const _head = new Vector3();
-const _fwd = new Vector3();
+/** Gaze follow: re-aim once you look this far away (degrees) or move this far (m); glide speed. */
+const FOLLOW_ANGLE = 30;
+const FOLLOW_MOVE = 0.6;
+const FOLLOW_SPEED = 3;
+/** The follower holds the panel at eye height; the panel sits this far (m) below. */
+const TITLE_DROP = 0.1;
 
 export type TitleMode = 'title' | 'playing';
 
@@ -56,6 +66,7 @@ export class TitleSystem extends createSystem({}) {
   private game: GameSystem | undefined;
   private aim: AimSystem | undefined;
   private gameState: Entity | undefined;
+  private kit: PanelKitSystem | undefined;
 
   init(): void {
     void this.build();
@@ -71,11 +82,16 @@ export class TitleSystem extends createSystem({}) {
     panel.name = 'Title panel';
     this.holder.name = 'Title panel holder';
     this.holder.add(panel);
+    panel.position.y = -TITLE_DROP / TITLE_SCALE;
+    this.holder.visible = false;
     this.entity = this.world.createTransformEntity(this.holder);
+    this.kit = this.world.getSystem(PanelKitSystem);
+    this.kit?.register(panel);
     for (const id of ['title-sub', 'title-controls', 'title-buttons', 'title-hint', 'play-button', 'how-button', 'how-text', 'exit-button']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
+      if (this.kit) { this.cleanupFuncs.push(this.kit.button(this.el[id], f)); return; }
       this.el[id]?.addEventListener('click', f);
       this.cleanupFuncs.push(() => this.el[id]?.removeEventListener('click', f));
     };
@@ -108,7 +124,8 @@ export class TitleSystem extends createSystem({}) {
     if (this.readout === undefined) this.readout = this.scene.getObjectByName('FPS readout') ?? null; // looked up once
     if (this.readout) this.readout.visible = this.mode !== 'title';
     if (this.mode !== 'title') return;
-    if (this.settle > 0) { this.settle--; this.place(); }
+    // Snap (no glide) while the first VR frames still carry the browser pose.
+    if (this.settle > 0) { this.settle--; this.entity?.setValue(Follower, 'needsPositionSync', true); }
     // While the title is up: no waves, no spells, whatever else happened this frame.
     const s = this.state();
     if (s && s.getValue(GameState, 'waves')) s.setValue(GameState, 'waves', false);
@@ -131,32 +148,35 @@ export class TitleSystem extends createSystem({}) {
     this.setMode(this.mode);
   }
 
-  /** Title: in front of your eyes, level, facing you. Playing: up high. */
+  /** Title: follows your gaze at eye height, facing you. Playing: up high. Pops in. */
   private place(): void {
-    if (!this.panel || this.world.visibilityState.peek() === VisibilityState.NonImmersive) return;
+    const e = this.entity;
+    if (!this.panel || !e || this.world.visibilityState.peek() === VisibilityState.NonImmersive) return;
     const h = this.holder;
-    h.visible = true;
-    h.rotation.set(0, 0, 0);
-    h.rotation.order = 'YXZ';
     if (this.mode === 'title') {
-      this.camera.getWorldPosition(_head);
-      this.camera.getWorldDirection(_fwd);
-      _fwd.y = 0;
-      if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1);
-      _fwd.normalize();
-      h.position.set(_head.x + _fwd.x * TITLE_DIST, _head.y - 0.1, _head.z + _fwd.z * TITLE_DIST);
-      h.rotation.y = Math.atan2(_head.x - h.position.x, _head.z - h.position.z);
-      h.scale.setScalar(TITLE_SCALE);
+      if (!e.hasComponent(Follower)) {
+        e.addComponent(Follower, {
+          target: this.player.head, behavior: FollowBehavior.PivotY,
+          maxAngle: FOLLOW_ANGLE, tolerance: FOLLOW_MOVE, speed: FOLLOW_SPEED,
+        });
+        e.getVectorView(Follower, 'offsetPosition').set([0, 0, -TITLE_DIST]);
+      }
+      e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
+      this.kit ? this.kit.pop(h, TITLE_SCALE, true) : (h.visible = true, h.scale.setScalar(TITLE_SCALE));
     } else {
+      if (e.hasComponent(Follower)) e.removeComponent(Follower);
+      h.rotation.set(0, 0, 0);
+      h.rotation.order = 'YXZ';
       h.position.copy(HIGH_POS);
       h.rotation.x = HIGH_TILT;
-      h.scale.setScalar(HIGH_SCALE);
+      this.kit ? this.kit.pop(h, HIGH_SCALE, true) : (h.visible = true, h.scale.setScalar(HIGH_SCALE));
     }
-    if (this.entity && !this.entity.hasComponent(RayInteractable)) this.entity.addComponent(RayInteractable);
+    if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
   }
 
   private hide(): void {
     this.holder.visible = false;
+    if (this.entity?.hasComponent(Follower)) this.entity.removeComponent(Follower);
     if (this.entity?.hasComponent(RayInteractable)) this.entity.removeComponent(RayInteractable);
   }
 

@@ -308,6 +308,27 @@ export function bossDeath(sr) {
   return normalize(x);
 }
 
+/** Phase 13: the pointer moves onto a button: a soft, short wooden tick. */
+export function uiTick(sr) {
+  const n = Math.floor(sr * 0.11), x = new Float32Array(n), r = noise(61); // tick ~15 ms, then silence
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    x[i] = Math.sin(2 * Math.PI * 1250 * t) * env(t, 0.0008, 0.009) + r() * 0.25 * env(t, 0.0005, 0.003);
+  }
+  return normalize(lowpass(x, sr, 4500));
+}
+
+/** Phase 13: a button is pressed: two bright bell notes, a fourth apart. */
+export function uiConfirm(sr) {
+  const n = Math.floor(sr * 0.42), x = new Float32Array(n);
+  const bell = (u, f) => (u < 0 ? 0 : (Math.sin(2 * Math.PI * f * u) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * u) * Math.exp(-u / 0.05)) * env(u, 0.002, 0.12));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    x[i] = bell(t, 784) + 0.9 * bell(t - 0.07, 1046.5);
+  }
+  return normalize(lowpass(x, sr, 6000));
+}
+
 /** Every game sound by name, with its playback volume (balanced by measured
  *  loudness, VR_BEST_PRACTICES 7.6: see the test that prints RMS × volume). */
 export const SOUNDS = Object.freeze({
@@ -330,4 +351,7 @@ export const SOUNDS = Object.freeze({
   bossBolts: { make: bossBolts, volume: 0.36 },
   bossCharge: { make: bossCharge, volume: 0.68 },
   bossDeath: { make: bossDeath, volume: 0.56 },
+  // Phase 13: menu buttons (quiet: you hear them right at your hand).
+  uiTick: { make: uiTick, volume: 0.2 },
+  uiConfirm: { make: uiConfirm, volume: 0.22 },
 });

@@ -18,7 +18,8 @@ import { ImpSystem } from './imps/ImpSystem.js';
 import { GameSystem } from './game/GameSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
 import { TitleSystem } from './ui/TitleSystem.js';
-import { loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
+import { PanelKitSystem } from './ui/PanelKitSystem.js';
+import { LoadingDriftSystem, loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
 
 // Phase 13 S1: every game file has arrived and run by now.
 loadingStep(50, 'Raising the courtyard…', 'code');
@@ -41,6 +42,8 @@ World.create(
   world.registerSystem(ImpSystem);
   // Phase 11: imps hit you, your health, game over and restart. After ImpSystem.
   world.registerSystem(GameSystem);
+  // Phase 13 S4: panel pop, button feel, only visible panels updated. Before the panels' systems.
+  world.registerSystem(PanelKitSystem);
   world.registerSystem(GameHudSystem);
   // DEBUG BRANCH ONLY (Phase_3_IceCrystalDebug).
   world.registerSystem(CrystalBench, { priority: 50 });
@@ -49,6 +52,7 @@ World.create(
   world.registerSystem(PerfSystem, { priority: 100 });
   // Phase 13: the title screen in VR (replaces the IWSDK sample panel). After the game.
   world.registerSystem(TitleSystem);
+  world.registerSystem(LoadingDriftSystem);
   loadingStep(90, 'Lighting the braziers…', 'systems');
   // Ready once a few frames have drawn (the first ones build the art).
   let frames = 0;

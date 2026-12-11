@@ -57,24 +57,23 @@
         font-weight: 400;
       }
       .load-sub { font-size: 16px; color: #d6c8ad; margin: 0 0 22px; }
-      .load-bar {
-        height: 10px;
-        border-radius: 5px;
-        background: rgba(8, 11, 18, 0.8);
-        border: 1px solid rgba(208, 174, 108, 0.35);
-        overflow: hidden;
-      }
+      /* Phase 13 S4: the bar fills inside the Enter VR button (after Project
+         Flowerbed), which turns gold and clickable when the game is ready. */
       #load-fill {
-        height: 100%;
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
         width: 3%;
-        border-radius: 5px;
-        background: linear-gradient(90deg, #6fc3ff, #ffe299);
+        background: linear-gradient(90deg, rgba(111, 195, 255, 0.45), rgba(255, 226, 153, 0.75));
         transition: width 0.3s ease;
       }
+      #loading.ready #load-fill { display: none; }
+      #enter-label { position: relative; }
       #load-step { margin-top: 10px; font-size: 13px; letter-spacing: 0.04em; color: #c2b49a; min-height: 18px; }
       #load-ready { display: none; }
       #loading.ready #load-ready { display: block; }
-      #loading.ready .load-bar, #loading.ready #load-step { display: none; }
+      #loading.ready #load-step { display: none; }
       .controls {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -101,17 +100,28 @@
         white-space: nowrap;
       }
       #enter-vr {
+        position: relative;
+        overflow: hidden;
+        min-width: 260px;
         font-family: 'MedievalSharp', serif;
         font-size: 22px;
-        color: #1a1206;
-        background: linear-gradient(180deg, #ffe7a8, #d9a947);
-        border: 2px solid #f6d58a;
+        color: #ffe299;
+        background: rgba(8, 11, 18, 0.85);
+        border: 2px solid rgba(226, 187, 112, 0.6);
         border-radius: 8px;
         padding: 12px 40px;
+        cursor: default;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+        transition: background 0.3s ease, color 0.3s ease;
+      }
+      #loading.ready #enter-vr {
+        color: #1a1206;
+        background: linear-gradient(180deg, #ffe7a8, #d9a947);
+        border-color: #f6d58a;
         cursor: pointer;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 210, 120, 0.25);
       }
-      #enter-vr:disabled { opacity: 0.5; cursor: default; }
+      #loading.ready #enter-vr:disabled { opacity: 0.5; cursor: default; }
       #load-hint { margin-top: 10px; font-size: 12px; color: #c2b49a; }
       #look-2d { margin-top: 6px; background: none; border: none; color: #8fb8dc; font: 13px 'Spectral', Georgia, serif; text-decoration: underline; cursor: pointer; }
       #load-error { display: none; margin-top: 12px; color: #ff8a7a; font-size: 13px; }
@@ -127,16 +137,15 @@
       <div class="load-panel">
         <h1 class="load-title">Arcane Tempest Arena</h1>
         <p class="load-sub">Hold the ruined courtyard with ice, thunder and fire.</p>
-        <div class="load-bar"><div id="load-fill"></div></div>
+        <div class="controls">
+          <div class="ctrl"><span class="key">Trigger</span><span>Hold to aim, let go to cast</span></div>
+          <div class="ctrl"><span class="key">B</span><span>Next spell</span></div>
+          <div class="ctrl"><span class="key">Y / X</span><span>Spell level up / down</span></div>
+          <div class="ctrl"><span class="key">Left stick</span><span>Walk</span></div>
+        </div>
+        <button id="enter-vr" type="button" disabled><span id="load-fill"></span><span id="enter-label">Loading…</span></button>
         <div id="load-step">Opening the gates…</div>
         <div id="load-ready">
-          <div class="controls">
-            <div class="ctrl"><span class="key">Trigger</span><span>Hold to aim, let go to cast</span></div>
-            <div class="ctrl"><span class="key">B</span><span>Next spell</span></div>
-            <div class="ctrl"><span class="key">Y / X</span><span>Spell level up / down</span></div>
-            <div class="ctrl"><span class="key">Left stick</span><span>Walk</span></div>
-          </div>
-          <button id="enter-vr" type="button">Enter VR</button>
           <p id="load-hint">Put on your headset, then press Enter VR</p>
           <button id="look-2d" type="button">or look around in the browser</button>
         </div>
@@ -147,12 +156,15 @@
       // Before the game code runs: move the bar as its files arrive (the dev
       // server sends many small modules), up to 45%. The game code takes over.
       (function () {
-        var fill = document.getElementById('load-fill'), n = 0;
+        var fill = document.getElementById('load-fill'), label = document.getElementById('enter-label'), n = 0;
         window.__loadTaken = false;
         try {
           new PerformanceObserver(function (list) {
             n += list.getEntries().length;
-            if (!window.__loadTaken) fill.style.width = (3 + 42 * (1 - Math.exp(-n / 250))).toFixed(1) + '%';
+            if (window.__loadTaken) return;
+            var pct = 3 + 42 * (1 - Math.exp(-n / 250));
+            fill.style.width = pct.toFixed(1) + '%';
+            label.textContent = 'Loading ' + Math.round(pct) + '%';
           }).observe({ type: 'resource', buffered: true });
         } catch (e) {}
       })();

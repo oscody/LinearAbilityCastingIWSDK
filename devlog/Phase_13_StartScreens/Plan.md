@@ -98,3 +98,42 @@ owner).**
   `game-over-title-button-vr.jpg`.
 - Left: the game-over panel still has the Phase 11 red style, not v2's.
   The owner presses the buttons with the real ray.
+
+**S4 (start screens polish, after Meta's Project Flowerbed): done
+2026-12-10, Quest-checked.** Ideas only from
+`/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowerbed/src/ui/`; our code.
+- `src/ui/PanelKitSystem.ts`: every menu panel registers with it.
+  - Pop: grows in with a small bounce (0.18 s), shrinks away (0.12 s).
+  - Buttons: hover = soft tick + light buzz in the pointing hand; press =
+    bell chime + stronger buzz. New code-made sounds `uiTick`, `uiConfirm`
+    (quieter than everything else; the sounds test now says so).
+  - Replaces IWSDK's PanelUISystem update (walks the whole scene every
+    frame, new Set each frame, updates hidden panels) with: update only
+    registered panels that can be seen.
+- Title follows your gaze with IWSDK's built-in `Follower` (PivotY, 30°,
+  0.6 m, speed 3) instead of being placed once. Snaps for the first 45 VR
+  frames (browser pose, S2 bug), then glides.
+- Game over pops in and out; hidden while you play (it used to wait under
+  the floor, visible and updated every frame).
+- Loading screen: the bar fills inside the Enter VR button ("Loading 45%"),
+  which turns gold and says Enter VR when ready; controls shown from the
+  start; the camera slowly looks side to side behind the panel
+  (`LoadingDriftSystem`, ±35° over 40 s) until VR starts or the screen
+  closes.
+- Quest (plain URL):
+
+  | check | result |
+  | --- | --- |
+  | loading | button read Loading 15%, 50%, 90%, then gold Enter VR |
+  | drift | camera yaw −0.26 → −0.66 rad in 5 s; courtyard moves behind the panel |
+  | enter VR | title 1.92 m ahead at eye height, Follower + RayInteractable |
+  | turn 90° (player rig turned from code) | title glided back to 0° off your gaze, 1.92 m |
+  | pop | scale 1.22 → 1.26 → 1.25; game over shrank and hid |
+  | panel update cost | ours 0.03 ms/frame vs IWSDK's 0.15 (295 scene objects; Flowerbed saw ~1 ms with a bigger scene) |
+
+  170 tests pass; tsc clean. Pictures: `pictures/loading-button-ready-quest.jpg`,
+  `loading-drift-quest.jpg`, `title-follow-vr.jpg`.
+- Not checked from code: the hover tick/buzz and press chime/buzz need a
+  real ray: for the owner.
+- Tooling: the Quest also had the arena worktree open on :8082 (it has
+  CastSystem too), and `connectQuestPage` picked it. It now prefers :8081.

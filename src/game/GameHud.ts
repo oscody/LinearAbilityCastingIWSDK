@@ -12,6 +12,7 @@ import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
 import { GAME } from './gameSettings.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
+import { PanelKitSystem } from '../ui/PanelKitSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 
@@ -23,8 +24,6 @@ const HUD_TILT = -0.95;
 const OVER_SCALE = 0.7;
 const OVER_DIST = 1.3;
 const BAR_WIDTH = 22;
-/** Where the game-over panel waits while you're playing. */
-const PARKED_Y = -100;
 
 const _head = new Vector3();
 const _fwd = new Vector3();
@@ -37,6 +36,7 @@ export class GameHudSystem extends createSystem({}) {
   private overHolder = new Object3D();
   private overEntity: Entity | undefined;
   private el: Record<string, El | null> = {};
+  private kit: PanelKitSystem | undefined;
   // Last values written, so text changes only when they do.
   private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false, boss: -2, angry: false };
 
@@ -60,23 +60,28 @@ export class GameHudSystem extends createSystem({}) {
     this.over = over;
     over.name = 'Game over panel';
     over.scale.setScalar(OVER_SCALE);
-    // An empty entity holds the panel (the ray clicks need an entity), and
-    // it waits under the floor while you play rather than being hidden.
+    // An empty entity holds the panel (the ray clicks need an entity). Hidden
+    // while you play (Phase 13 S4: it pops in and out; until then it waited
+    // under the floor, and was updated every frame there).
     const holder = this.overHolder;
     holder.name = 'Game over panel holder';
-    holder.position.set(0, PARKED_Y, 0);
+    holder.visible = false;
     this.overEntity = this.world.createTransformEntity(holder);
     holder.add(over);
+    const kit = (this.kit = this.world.getSystem(PanelKitSystem));
+    kit?.register(hud);
+    kit?.register(over);
     for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
     for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button', 'title-button']) this.el[id] = over.getElementById(id) as El | null;
     this.set('boss-row', { display: 'none' }); // shown while a boss is alive
-    const restart = () => this.game?.setValue(GameState, 'restart', true);
-    this.el['restart-button']?.addEventListener('click', restart);
-    this.cleanupFuncs.push(() => this.el['restart-button']?.removeEventListener('click', restart));
+    const on = (id: string, f: () => void) => {
+      if (kit) { this.cleanupFuncs.push(kit.button(this.el[id], f)); return; }
+      this.el[id]?.addEventListener('click', f);
+      this.cleanupFuncs.push(() => this.el[id]?.removeEventListener('click', f));
+    };
+    on('restart-button', () => this.game?.setValue(GameState, 'restart', true));
     // Phase 13: back to the title screen.
-    const toTitle = () => this.world.getSystem(TitleSystem)?.showTitle();
-    this.el['title-button']?.addEventListener('click', toTitle);
-    this.cleanupFuncs.push(() => this.el['title-button']?.removeEventListener('click', toTitle));
+    on('title-button', () => this.world.getSystem(TitleSystem)?.showTitle());
   }
 
   private set(id: string, props: Record<string, unknown>): void {
@@ -159,11 +164,12 @@ export class GameHudSystem extends createSystem({}) {
     o.rotation.order = 'YXZ';
     o.rotation.y = Math.atan2(_head.x - o.position.x, _head.z - o.position.z);
     o.rotation.x = pitch;
+    if (this.kit) this.kit.pop(o, 1, true); else o.visible = true;
     if (this.overEntity && !this.overEntity.hasComponent(RayInteractable)) this.overEntity.addComponent(RayInteractable);
   }
 
   private hideOver(): void {
-    this.overHolder.position.set(0, PARKED_Y, 0);
+    if (this.kit) this.kit.pop(this.overHolder, 1, false); else this.overHolder.visible = false;
     if (this.overEntity?.hasComponent(RayInteractable)) this.overEntity.removeComponent(RayInteractable);
   }
 }
