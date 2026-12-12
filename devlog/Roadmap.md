@@ -21,13 +21,13 @@ Branch `Phase_12_Enemies`, not merged to master yet.
 - Bot play test again, then I play a final round.
 - Report, then decide on merging to master.
 
-## Missing: the start of the game
+## The start of the game (Phase 13, built 2026-12-10 to 12-12)
 
-A new player today would not know what to do.
+Was missing on 2026-12-10; now built and checked on the Quest from code (details and the owner's hand checks still open: `devlog/Phase_13_StartScreens/Plan.md`).
 
-- **Loading screen:** none. The Quest browser shows a blank page while the game builds its art in code. Load time not measured yet.
-- **Title screen / UI:** the panel in VR is still the IWSDK sample panel ("Hello, Immersive Web!", "Enter XR", "Exit to Browser"). Our own UI is only the wrist panel (health, boss bar, wave, score) and the game over panel. The floating spell readout (FPS, spell, level, countdown) is a test tool, not game UI. No settings (volume, left handed, comfort).
-- **Tutorial:** none. Nothing teaches casting (hold trigger, aim, let go), switching spells (B), levels (X/Y), walking, or what each enemy warning means (floor mark, slam ring, charge lane).
+- **Loading screen:** built (S0/S1/S4). Shows from the first paint; the bar fills inside the Enter VR button (~9.4 s on the Quest dev server); the camera drifts behind it.
+- **Title screen / UI:** built. Our own title (Play, How to play, Exit) replaces the IWSDK sample panel and follows your gaze; a Menu button below the left hand opens a pause menu; a spell dial on A and a spell label above the hand; a new game-over screen with your best wave. The floating spell readout (FPS, spell, level, countdown) is still a test tool, not game UI. Settings moved to Polish (later).
+- **Tutorial:** still none. Nothing teaches casting (hold trigger, aim, let go), switching spells (B), levels (X/Y), walking, or what each enemy warning means (floor mark, slam ring, charge lane).
 
 Reference for the look: the PillowFort v2 title screen (dark navy panel, gold border, gold title in the MedievalSharp font, a one line story, a controls list, a big Start button). `/Users/bogle/Dev/VR/open_source/PillowFort/v2/arcane-tempest-arena-20b4a651-fadd-4559-a44b-a28619f60238/index.html`. It has no real loading screen.
 
@@ -43,7 +43,7 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 
 ## Agreed order
 
-- **Now: title screen and loading screen**, based on the PillowFort v2 look (Phase 13 started 2026-12-10).
+- **Done: title screen and loading screen**, based on the PillowFort v2 look (Phase 13, 2026-12-10 to 12-12), plus pause menu, spell dial and label, new game over.
 - Finish Phase 12 (the list above) and merge.
 - Tutorial and real spell UI (spell picker or icons on the hand, test readout off for players).
 - Earning your power, then escapes.
@@ -58,9 +58,10 @@ Donor: Meta's IWSDK showcase `/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowe
 
 ### Proposed UI order (2026-12-10, waiting for the owner's go)
 
-1. **Start screens polish** (finishes Phase 13): panel helper (pop, hover tick/buzz, click chime/buzz, hidden panels skip work), title follows your gaze lazily, progress bar inside the Enter VR button, slow camera drift behind the loading screen.
-2. **Hand spell label** ("Thunder L5", ~2 s after a switch).
+1. **Done (Phase 13 S4).** **Start screens polish:** panel helper (pop, hover tick/buzz, click chime/buzz, hidden panels skip work), title follows your gaze lazily, progress bar inside the Enter VR button, slow camera drift behind the loading screen.
+2. **Done (Phase 13 S7).** **Hand spell label** ("Thunder L5", ~2 s after a switch).
 3. **In-game help:** arrows for enemies behind you, wave banner with 3-2-1, spell ready ring on the hand.
 4. **Pause menu** (done in Phase 13 S5/S6). **Settings** moved to Polish (owner, 2026-12-12).
 5. **Tutorial** (Flowerbed pattern: one card, steps wait for the real action, glowing button hints, skippable, first play only).
-6. **Spell dial** (later); hand-tracking wrist button after that.
+6. **Spell dial: done (Phase 13 S7/S8**, owner asked for it early; rides with you, hold A + flick). Hand-tracking wrist button later.
+7. **Game-over screen in the new style: done (Phase 13 S9).**

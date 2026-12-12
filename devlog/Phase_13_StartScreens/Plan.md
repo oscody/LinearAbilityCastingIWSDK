@@ -17,12 +17,23 @@ play test). Roadmap: [../Roadmap.md](../Roadmap.md).
 
 ## Passes
 
-| Pass | What | Check |
+| Pass | What | Status (2026-12-12) |
 | --- | --- | --- |
-| S0 | Measure the load on the Quest: what you see and for how long, step by step | timings logged |
-| S1 | **Loading screen** (the page): title, a progress bar moved by real loading steps, then an "Enter VR" button and the controls when ready | Quest: shows from the first paint, bar moves, button enters VR; no error |
-| S2 | **Title screen in VR** (replaces the IWSDK sample panel): title, story line, Play, How to play, Exit to Browser. Waves wait for Play; spells are off while it is up | Quest picture; Play starts wave 1; trigger on Play casts nothing |
-| S3 | Game over gets "Title screen" as well as "Play again" | Quest: back to title, then play again |
+| S0 | Measure the load on the Quest: what you see and for how long, step by step | done, Quest |
+| S1 | **Loading screen** (the page): title, a progress bar moved by real loading steps, then an "Enter VR" button and the controls when ready | done, Quest |
+| S2 | **Title screen in VR** (replaces the IWSDK sample panel): title, story line, Play, How to play, Exit to Browser. Waves wait for Play; spells are off while it is up | done, Quest (buttons pressed from code) |
+| S3 | Game over gets "Title screen" as well as "Play again" | done, Quest |
+| S4 | Panel pop, button tick/chime/buzz, only visible panels updated; title follows your gaze; loading bar inside Enter VR; camera drift | done, Quest (sounds and buzz not felt yet) |
+| S5 | Pause menu (Resume, How to play, Restart, Title screen, Exit) | done, Quest; opened by ☰ at first, replaced in S6 |
+| S6 | **Menu** button below the left hand opens the pause menu | done, Quest from code; **owner approved** |
+| S7 | Spell dial on A (point, touch or flick) and the spell label above the right hand; jumping off | done, Quest from code |
+| S8 | The dial rides with you while running; hold A, flick, let go | done, Quest from code |
+| S9 | New game-over screen: stat tiles, bar toward your best wave, only buttons restart | done, Quest from code; **owner approved** |
+
+**Everything above works when driven from code on the Quest.** Still to
+check with the owner's hands: button sounds and buzz, no spell on a menu
+press, the dial's stick up = Ice and touch distance, a quick A tap, a
+trigger pull as you die. Owner approval still open for S7/S8 (dial, label).
 
 ## Log
 
