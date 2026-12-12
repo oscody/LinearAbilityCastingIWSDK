@@ -221,3 +221,34 @@ from code.** After Project Flowerbed's tool dial and tool chip (ideas only).
   were resting against the headset).
 - For the owner: A to open, all three ways of picking (the stick's
   up/down direction and touch distance are untested with real hands).
+
+## S8 — the dial rides with you; hold A, flick, let go (2026-12-11)
+
+Owner: running and pressing A felt weird; the dial opened and they ran past
+it. Cause: the dial was put down once at a fixed spot in the world.
+
+- **Rides with you**: at open the dial's offset from the player is kept;
+  each frame it is placed at player position + that offset
+  (`followPlayer()`). It follows the body, not the hand, so touch picking
+  stays steady. Turning is already stopped while it is open.
+- **Hold A, flick, let go**: A held over 0.3 s (`HOLD`) and let go picks
+  the tile the right stick points at; with the stick in the middle it
+  closes with no change. A tap (under 0.3 s) leaves it open as before
+  (point, touch, flick, A again to close).
+- Quest: the browser would not start a VR session from code this time (no
+  session after three tries, headset probably not worn), so tested in the
+  desktop emulator with emulated controllers:
+
+  | check | result |
+  | --- | --- |
+  | hold A | dial opens |
+  | left stick forward 2 s, A still held | player moved ~11 m; dial moved with it (z −0.53 → −11.77), still in front of the right hand |
+  | right stick toward Thunder, let go of A | Thunder picked, dial closed, "Thunder L10" label |
+  | hold A, stick centred, let go | dial closed, spell unchanged |
+  | game over while open | dial closed |
+
+  A real short tap couldn't be timed through the emulator tools (each call
+  is slower than 0.3 s). 170 tests pass; tsc clean. Picture:
+  `pictures/spell-dial-after-run-emulator.png`.
+- For the owner on the Quest: run and open the dial; hold-flick-release;
+  a quick tap still leaves it open.

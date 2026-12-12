@@ -7,9 +7,12 @@
  *   Glacier), each with its level. Pick one by
  *   1. pointing the right ray at it and pulling the trigger,
  *   2. touching it with the right controller and pulling the trigger, or
- *   3. flicking the right stick toward it and letting the stick go.
- *   A again closes it without a change. While it is open the aim is off and
- *   the right stick doesn't turn you; the game keeps running.
+ *   3. flicking the right stick toward it and letting the stick go, or
+ *   4. holding A, pushing the stick toward it and letting go of A.
+ *   A tap leaves it open; A again closes it without a change. Letting go of a
+ *   held A with the stick in the middle closes it without a change. While it
+ *   is open the aim is off and the right stick doesn't turn you; the game
+ *   keeps running. The dial moves with you, so running doesn't leave it behind.
  * - **Label**: "Thunder L5" above the right hand for 2 s whenever the spell
  *   or its level changes (dial, B, X/Y).
  *
@@ -45,6 +48,8 @@ const TOUCH_R = 0.045;
 /** Flick: the stick pushed this far picks a direction; back under REST it is let go. */
 const FLICK = 0.6;
 const REST = 0.25;
+/** A held longer than this (s) is a hold: letting go picks. Shorter is a tap. */
+const HOLD = 0.3;
 
 /** Label: shown this long (s), this far above the right controller (m), at this scale. */
 const LABEL_SECONDS = 2;
@@ -70,6 +75,10 @@ export class SpellDialSystem extends createSystem({}) {
   /** Tile centres in the holder's own space (m, before its scale). */
   private tileLocal = TILE_AT.map(([x, y]) => new Vector3((x + 5.5 - 22) / 100, (22 - (y + 5.5)) / 100, 0));
   private flicked = -1;
+  /** Dial position minus the player's position at open (m): it rides along. */
+  private fromPlayer = new Vector3();
+  /** A held since it opened the dial (s); -1 when this press didn't open it. */
+  private aHeld = -1;
   private triggerWas = false;
   private labelLeft = 0;
   private lastElement = '';
@@ -139,13 +148,16 @@ export class SpellDialSystem extends createSystem({}) {
     // The dial.
     if (this.open && !playing) this.close();
     if (playing && right?.getButtonDown(InputComponent.A_Button)) {
-      if (this.open) this.close(); else this.openDial();
+      if (this.open) { this.aHeld = -1; this.close(); } else { this.openDial(); this.aHeld = 0; }
     }
     if (this.open && right) {
+      this.followPlayer();
       aim.setDisabled(true);
       this.handleFlick(right.getAxesValues(InputComponent.Thumbstick));
-      this.handleTouch(right.getButtonPressed(InputComponent.Trigger));
+      if (this.open) this.handleTouch(right.getButtonPressed(InputComponent.Trigger));
+      if (this.open) this.handleHold(right.getButtonPressed(InputComponent.A_Button), delta);
     }
+    if (!this.open) this.aHeld = -1;
 
     // The label: the spell or its level changed.
     const element = aim.element, level = aim.level;
@@ -187,6 +199,8 @@ export class SpellDialSystem extends createSystem({}) {
     this.dialHolder.position.y += DIAL_UP;
     this.dialHolder.lookAt(_head); // panels face +Z; Object3D.lookAt turns +Z toward the target
     this.dialHolder.updateMatrixWorld();
+    this.player.getWorldPosition(_v);
+    this.fromPlayer.subVectors(this.dialHolder.position, _v);
     if (this.kit) this.kit.pop(this.dialHolder, DIAL_SCALE, true); else { this.dialHolder.visible = true; this.dialHolder.scale.setScalar(DIAL_SCALE); }
     if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
   }
@@ -208,6 +222,23 @@ export class SpellDialSystem extends createSystem({}) {
     const k = RING[i];
     if (this.aim && PORTED_ELEMENTS.includes(k) && this.aim.element !== k) this.aim.element = k;
     this.close();
+  }
+
+  /** Running moves the player; the dial keeps its place in front of you. */
+  private followPlayer(): void {
+    this.player.getWorldPosition(_v);
+    this.dialHolder.position.copy(_v).add(this.fromPlayer);
+    this.dialHolder.updateMatrixWorld();
+  }
+
+  /** Hold A, aim with the stick, let go of A: picks the stick's tile. A tap keeps it open. */
+  private handleHold(aDown: boolean, delta: number): void {
+    if (this.aHeld < 0) return;
+    if (aDown) { this.aHeld += delta; return; }
+    const held = this.aHeld;
+    this.aHeld = -1;
+    if (held < HOLD) return; // a tap: stays open
+    if (this.flicked >= 0) { const i = this.flicked; this.flicked = -1; this.pickWithFeel(i); } else this.close();
   }
 
   /** Stick pushed toward a tile focuses it; let go and it is picked. */
