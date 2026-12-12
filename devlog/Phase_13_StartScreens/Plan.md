@@ -252,3 +252,35 @@ it. Cause: the dial was put down once at a fixed spot in the world.
   `pictures/spell-dial-after-run-emulator.png`.
 - For the owner on the Quest: run and open the dial; hold-flick-release;
   a quick tap still leaves it open.
+
+## S9 — new game-over screen (2026-12-12)
+
+Owner: "go" on the restyle, after reviewing Flowerbed (it has no game over;
+its menu gave the ideas: stat tiles, a bar toward the next goal).
+
+- `public/ui/game-over.uikitml` rewritten in the title/pause style: navy,
+  gold border, MedievalSharp heading "The imps got you" (soft red), a row of
+  three tiles (Wave, Score, Best score; "New best score!" in gold), a bar
+  toward your best wave, gold **Play again** and dark **Title screen**.
+- Best wave: new `GameState.bestWave`, saved in localStorage
+  (`arena.bestWave`) when you die. The HUD remembers the best before this
+  run, so the bar shows "Your best: wave 6 / This run reached wave 4 of 6"
+  or, beating it, a full gold bar "New best: wave 7! / Your old best was
+  wave 6" ("First run: wave N" the first time).
+- The trigger-anywhere restart is gone (`GAME.restartDelay` removed): only
+  the buttons restart, like the other menus, so a pull held as you die
+  can't start a game by accident.
+- Tested in the desktop emulator (the Quest browser was closed):
+
+  | check | result |
+  | --- | --- |
+  | die in wave 1, first time | "First run: wave 1", full gold bar, bestWave 1 saved |
+  | trigger pulled pointing at the floor | still game over |
+  | Play again | health 100, game on |
+  | die again in wave 1 | "Your best: wave 1 / This run reached wave 1 of 1" |
+  | Title screen | panel pops out, title shown |
+
+  170 tests pass; tsc clean. Pictures: `game-over-v2-preview.png`,
+  `game-over-v2-first-run-emulator.png`, `game-over-v2-your-best-emulator.png`.
+- For the owner on the Quest: read it at real size; check a pull as you die
+  doesn't restart.

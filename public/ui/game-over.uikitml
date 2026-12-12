@@ -1,92 +1,158 @@
 <!--
-  Phase 11 G4: the game-over panel (devlog/Phase_11_Game/Plan.md). Shown in
-  front of you when the imps get you. Restart: the button, or any trigger
-  pull. Plain divs, styled like the wrist display (the Horizon kit's Panel and
-  Button are sized for a much larger unit than this panel).
+  Phase 13 S9 (devlog/Phase_13_StartScreens/Plan.md): the game-over panel,
+  restyled to match the title and pause menus (navy, gold border,
+  MedievalSharp heading, Spectral text). After Project Flowerbed's menu
+  (ideas only): a row of stat tiles, and a bar toward your best wave.
+  Set by GameHudSystem: over-wave, over-score, over-best (tiles),
+  best-title, best-fill (width in cm, 0..BAR), best-hint. Only the two
+  buttons start again (the trigger anywhere no longer does).
 -->
 <style>
+  @font-face {
+    font-family: "MedievalSharp";
+    src: url("https://fonts.gstatic.com/s/medievalsharp/v28/EvOJzAlL3oU5AQl2mP5KdgptAq8.ttf");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Spectral";
+    src: url("https://fonts.gstatic.com/s/spectral/v15/rnCr-xNNww_2s0amA-M-.ttf");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Spectral";
+    src: url("https://fonts.gstatic.com/s/spectral/v15/rnCs-xNNww_2s0amA9uCt13G.ttf");
+    font-weight: 700;
+  }
   .root {
     flex-direction: column;
     align-items: center;
-    width: 64;
-    padding-top: 4;
-    padding-bottom: 4;
-    padding-left: 4;
-    padding-right: 4;
-    gap: 1.8;
-    background-color: rgba(12, 10, 16, 0.9);
-    border-radius: 3;
-    border-color: rgba(255, 106, 92, 0.5);
-    border-width: 0.3;
+    width: 72;
+    padding-top: 4.5;
+    padding-bottom: 4.5;
+    padding-left: 5;
+    padding-right: 5;
+    gap: 2.4;
+    font-family: "Spectral";
+    background-color: rgba(3, 4, 8, 0.96);
+    border-radius: 2.2;
+    border-color: rgba(226, 187, 112, 0.75);
+    border-width: 0.35;
   }
   .title {
+    font-family: "MedievalSharp";
+    font-size: 6.4;
+    color: #ff8a6a;
+  }
+  .tiles {
+    flex-direction: row;
+    gap: 2;
+    width: 62;
+  }
+  .tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4;
+    padding-top: 1.6;
+    padding-bottom: 1.6;
+    border-radius: 1.4;
+    background-color: rgba(1, 2, 4, 0.8);
+    border-color: rgba(208, 174, 108, 0.35);
+    border-width: 0.2;
+  }
+  .value {
+    font-family: "MedievalSharp";
     font-size: 6;
+    color: #ffe299;
+  }
+  .label {
+    font-size: 2.6;
+    color: #c2b49a;
+  }
+  .progress {
+    flex-direction: column;
+    width: 62;
+    gap: 1;
+  }
+  .best-title {
+    font-size: 3.2;
     font-weight: 700;
-    color: #ff6a5c;
+    color: #e9dec7;
   }
-  .line {
-    font-size: 3.8;
-    color: rgba(255, 255, 255, 0.92);
+  .track {
+    width: 62;
+    height: 1.4;
+    border-radius: 0.7;
+    background-color: rgba(20, 24, 36, 0.95);
   }
-  .new-best {
-    font-size: 3.4;
-    font-weight: 700;
-    color: #ffd23a;
+  .fill {
+    width: 0;
+    height: 1.4;
+    border-radius: 0.7;
+    background-color: #b98a3a;
   }
-  .button {
-    margin-top: 2;
-    padding-top: 1.8;
-    padding-bottom: 1.8;
-    padding-left: 6;
-    padding-right: 6;
-    border-radius: 2.4;
-    background-color: #e8433a;
-    cursor: pointer;
-  }
-  .button:hover {
-    background-color: #ff6a5c;
-  }
-  .button-label {
-    font-size: 4;
-    font-weight: 700;
-    color: #ffffff;
+  .best-hint {
+    font-size: 2.6;
+    color: #c2b49a;
   }
   .buttons {
     flex-direction: row;
-    gap: 3;
+    gap: 2.4;
+    margin-top: 1;
   }
-  .button-plain {
-    margin-top: 2;
+  .play {
     padding-top: 1.8;
     padding-bottom: 1.8;
-    padding-left: 5;
-    padding-right: 5;
-    border-radius: 2.4;
-    background-color: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.3);
-    border-width: 0.2;
+    padding-left: 7;
+    padding-right: 7;
+    border-radius: 1.4;
+    background-color: #e0b04f;
+    border-color: #f6d58a;
+    border-width: 0.3;
     cursor: pointer;
   }
-  .button-plain:hover {
-    background-color: rgba(255, 255, 255, 0.22);
+  .play:hover {
+    background-color: #f3c969;
   }
-  .hint {
-    font-size: 2.6;
-    color: rgba(255, 255, 255, 0.55);
+  .play-text {
+    font-family: "MedievalSharp";
+    font-size: 4.4;
+    color: #1a1206;
+  }
+  .plain {
+    padding-top: 1.8;
+    padding-bottom: 1.8;
+    padding-left: 4;
+    padding-right: 4;
+    border-radius: 1.4;
+    background-color: rgba(6, 8, 14, 0.95);
+    border-color: rgba(226, 187, 112, 0.55);
+    border-width: 0.25;
+    cursor: pointer;
+  }
+  .plain:hover {
+    background-color: rgba(16, 20, 32, 0.95);
+  }
+  .plain-text {
+    font-size: 3.2;
+    color: #e9dec7;
   }
 </style>
 <div class="root">
   <span class="title">The imps got you</span>
-  <span id="over-wave" class="line">You reached wave 1</span>
-  <span id="over-score" class="line">Score 0</span>
-  <span id="over-best" class="new-best">New best!</span>
-  <div class="buttons">
-    <div id="restart-button" class="button">
-      <span class="button-label">Play again</span>
-    </div>
-    <div id="title-button" class="button-plain">
-      <span class="button-label">Title screen</span>
-    </div>
+  <div class="tiles">
+    <div class="tile"><span id="over-wave" class="value">4</span><span class="label">Wave</span></div>
+    <div class="tile"><span id="over-score" class="value">120</span><span class="label">Score</span></div>
+    <div class="tile"><span id="over-best" class="value">150</span><span id="over-best-label" class="label">Best score</span></div>
   </div>
-  <span class="hint">or pull the trigger anywhere to play again</span>
+  <div class="progress">
+    <span id="best-title" class="best-title">Your best: wave 6</span>
+    <div class="track"><div id="best-fill" class="fill"></div></div>
+    <span id="best-hint" class="best-hint">This run reached wave 4 of 6</span>
+  </div>
+  <div class="buttons">
+    <div id="restart-button" class="play"><span class="play-text">Play again</span></div>
+    <div id="title-button" class="plain"><span class="plain-text">Title screen</span></div>
+  </div>
 </div>

@@ -20,9 +20,6 @@ export const GAME = Object.freeze({
   /** Red glow at the edges of your view when hit: seconds, and strength. */
   hurtFlashTime: 0.35,
   hurtFlashStrength: 0.85,
-  /** Game over: how long before a trigger pull restarts. The trigger must
-   *  also be let go first, so a pull held as you died never restarts. */
-  restartDelay: 1.5,
 
   // G3 waves. Donor `startWave` and its spawn loop (game.ts:562, 2053).
   /** Imps in wave w: base + perWave × w (wave 1 = 10, wave 5 = 26). */

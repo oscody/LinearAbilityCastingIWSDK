@@ -1,7 +1,8 @@
 /**
  * Phase 11 (devlog/Phase_11_Game/Plan.md): the game around the imps.
  * G2: imps standing next to you keep hitting you until you die; game over
- * freezes them and switches spells off; a trigger pull starts again.
+ * freezes them and switches spells off. Phase 13 S9: only the game-over
+ * panel's buttons start again (a trigger pull anywhere used to).
  * G3: waves from the four gates, a break with health back between them,
  * score and best score.
  */
@@ -22,7 +23,8 @@ import { Waves } from './waveRules.js';
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
 const WAVES = WANTED === 0 && new URLSearchParams(location.search).get('waves') !== '0';
-const loadBest = (): number => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } };
+const BEST_WAVE_KEY = 'arena.bestWave';
+const load = (key: string): number => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 const _head = new Vector3();
 
@@ -33,12 +35,11 @@ export class GameSystem extends createSystem({}) {
   /** Health and the safe window, as `takeHits` wants them. */
   private you = { health: GAME.maxHealth as number, safe: 0 };
   private flashLeft = 0;
-  private overFor = 0;
-  private triggerLetGo = false;
   private waves = new Waves(GAME);
   private imps: ImpSystem | undefined;
   private score = 0;
   private best = 0;
+  private bestWave = 0;
   private kills0 = 0;
   /** Phase 12: each kind is worth its own points (`ImpPool.points`). */
   private points0 = 0;
@@ -65,8 +66,9 @@ export class GameSystem extends createSystem({}) {
     const root = new Object3D();
     root.name = 'Game';
     this.state = this.world.createTransformEntity(root);
-    this.best = loadBest();
-    this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best });
+    this.best = load(BEST_KEY);
+    this.bestWave = load(BEST_WAVE_KEY);
+    this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best, bestWave: this.bestWave });
     this.flash = new HurtFlash(this.camera);
     this.cleanupFuncs.push(() => this.flash.dispose());
     this.audio = new GameAudio();
@@ -91,14 +93,6 @@ export class GameSystem extends createSystem({}) {
     if (s.getValue(GameState, 'restart')) { s.setValue(GameState, 'restart', false); this.restart(); }
 
     if (s.getValue(GameState, 'over')) {
-      this.overFor += dt;
-      // Restart on a fresh pull only: the trigger must be let go first. A
-      // player who dies mid-cast is still holding it (seen on the Quest: a
-      // held trigger restarted the game by itself after 1.5 s).
-      const pad = this.input.xr.gamepads.right;
-      const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
-      if (trigger < 0.25) this.triggerLetGo = true;
-      if (this.overFor > GAME.restartDelay && this.triggerLetGo && trigger > 0.5) this.restart();
       this.flash.set(0.55); // the view stays red while you're dead
       return;
     }
@@ -201,9 +195,8 @@ export class GameSystem extends createSystem({}) {
     const s = this.state;
     s.setValue(GameState, 'over', true);
     s.setValue(GameState, 'deaths', (s.getValue(GameState, 'deaths') ?? 0) + 1);
-    this.overFor = 0;
-    this.triggerLetGo = false;
     this.saveBest();
+    this.saveBestWave();
     impField.frozen = true;
     this.world.getSystem(AimSystem)?.setDisabled(true);
     this.buzz(1, 400);
@@ -243,6 +236,15 @@ export class GameSystem extends createSystem({}) {
     this.best = this.score;
     this.state.setValue(GameState, 'best', this.best);
     try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* private mode: best lasts this visit */ }
+  }
+
+  /** Phase 13 S9: the highest wave reached, for the game-over panel's bar. */
+  private saveBestWave(): void {
+    const wave = this.waves.wave;
+    if (wave <= this.bestWave) return;
+    this.bestWave = wave;
+    this.state.setValue(GameState, 'bestWave', wave);
+    try { localStorage.setItem(BEST_WAVE_KEY, String(wave)); } catch { /* private mode */ }
   }
 
   private buzz(strength: number, ms: number): void {
