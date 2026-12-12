@@ -286,3 +286,21 @@ its menu gave the ideas: stat tiles, a bar toward the next goal).
   doesn't restart.
 
 - Owner (2026-12-12): "this is good" (S9 approved).
+
+**S8 + S9 on the Quest (2026-12-12, from code).** Enter VR worked again
+after the Quest Browser was reopened (it had refused every session with
+NotSupportedError; a bare `requestSession('immersive-vr')` now opens).
+
+| check | result |
+| --- | --- |
+| S8: dial open, player slid 1.28 m | dial's offset from the player unchanged (0.001, 0.947, −0.22) |
+| S8: hold A, stick toward Thunder, let go | Thunder picked, dial closed |
+| S8: tap (under 0.3 s) | dial stays open |
+| S8: hold, stick centred, let go | closed, spell unchanged |
+| S9: die before wave 1 | panel up: Wave 0, Score 0, Best score 570, "Your best: wave 1", "The imps got you before the first wave"; 88 FPS |
+| S9: Play again | over false, health 100, playing, panel hidden |
+| S9: die again → Title screen | title mode, panel hidden |
+
+Picture: `pictures/game-over-v2-quest.jpg` (a resting controller covers the
+right side). Still for the owner's hands: button sounds and buzz, no spell
+on a menu press, stick up = Ice, touch distance, a pull as you die.
