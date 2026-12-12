@@ -19,6 +19,7 @@ import { EnemyEars } from '../enemies/enemySounds.js';
 import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
+import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
@@ -186,7 +187,11 @@ export class GameSystem extends createSystem({}) {
     }
     s.setValue(GameState, 'health', this.you.health);
     this.flashLeft = Math.max(0, this.flashLeft - dt);
-    this.flash.set(GAME.hurtFlashStrength * (this.flashLeft / GAME.hurtFlashTime));
+    // Phase 13 S10 (after Subspace Hunter): low health keeps a red edge on
+    // the view, stronger in the red step; a hit flashes over it.
+    const frac = this.you.health / GAME.maxHealth;
+    const low = frac < HEALTH_RED_BELOW ? GAME.lowHealthRed : frac < HEALTH_ORANGE_BELOW ? GAME.lowHealthOrange : 0;
+    this.flash.set(Math.max(low, GAME.hurtFlashStrength * (this.flashLeft / GAME.hurtFlashTime)));
 
     if (this.you.health <= 0) this.gameOver();
   }

@@ -315,3 +315,38 @@ NotSupportedError; a bare `requestSession('immersive-vr')` now opens).
 Picture: `pictures/game-over-v2-quest.jpg` (a resting controller covers the
 right side). Still for the owner's hands: button sounds and buzz, no spell
 on a menu press, stick up = Ice, touch distance, a pull as you die.
+
+## S10 — head HUD after Subspace Hunter (2026-12-12)
+
+Owner: "implement like in the game Subspace Hunter" (study and pictures:
+`/Users/bogle/Dev/VR/open_source/REA/Subspace_Hunter/HOW_IT_WORKS.md`,
+`ui/04_health_bar.png`, `ui/03_stamina_mana_arcs.png`; ideas only). Owner's
+answers: **fixed to the view exactly as in SH** (against lesson 3.6, lazy
+follow: owner's choice), both arcs built with the left one hidden until the
+dash, fade on, health removed from the wrist, wave number in the diamond.
+
+- `src/ui/HeadHudSystem.ts` (plain meshes on the camera, drawn over the
+  world, no UIKit; canvas text redrawn only on change):
+  - **Health bar** 0.51 m ahead, up-left, tilted 0.2 rad: frosted glass
+    frame and glow, pointed fill that slides 25 %/s, green → orange under
+    51 % → red under 21 %; diamond with the wave number; "40 / 100" under it.
+  - **Arcs** framing the view's middle (r 11.5 cm, ±50°): right blue =
+    current spell's cooldown (full = ready), left orange = stamina, built
+    but hidden (`staminaEnabled`) until the dash.
+  - Fade: in over 0.3 s on a change, out over 1 s after 7 s without one.
+    Shown only while playing in VR (not title, pause, game over, browser).
+- `src/ui/hudRules.js` + `tests/hudRules.test.mjs` (colour steps, slide,
+  fade, cooldown fill): 174 tests pass; tsc clean.
+- Low health (SH's red view edge): `GameSystem` keeps the hurt flash at
+  0.18 under 51 % and 0.38 under 21 % (`GAME.lowHealthOrange/Red`); a hit
+  flashes over it. SH also changes music; we have none.
+- Wrist panel: health row removed (boss bar, wave, score stay).
+- Quest (from code): health set to 40 → bar slid 1 → 0.74 in ~1.5 s, then
+  0.40, orange; cooldown 4 s → blue arc partly filled; stamina arc hidden.
+  Frame 11.1 ms mean (p95 13.2) with the HUD vs 11.1 (p95 12.9) without.
+  Picture `pictures/head-hud-quest.jpg` (the left controller rested against
+  the headset, so the Menu button fills the middle; the "21 FPS" is the
+  capture itself).
+- For the owner: how it feels fixed to the view in a fight; size and spot
+  of the bar and arcs; the red edge at low health. The test readout still
+  floats below the middle of the view (hiding it is a separate job).

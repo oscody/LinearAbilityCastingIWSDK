@@ -1,5 +1,5 @@
 /**
- * Phase 11 G4 (devlog/Phase_11_Game/Plan.md): the wrist display (health,
+ * Phase 11 G4 (devlog/Phase_11_Game/Plan.md): the wrist display (boss bar,
  * wave, imps left or the break countdown, score, best) on the left controller,
  * and the game-over panel with "Play again" in front of you (restyled in
  * Phase 13 S9: stat tiles and a bar toward your best wave). Both are UIKitML
@@ -11,7 +11,6 @@ import {
 } from '@iwsdk/core';
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
-import { GAME } from './gameSettings.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
 import { PanelKitSystem } from '../ui/PanelKitSystem.js';
 
@@ -76,7 +75,7 @@ export class GameHudSystem extends createSystem({}) {
     const kit = (this.kit = this.world.getSystem(PanelKitSystem));
     kit?.register(hud);
     kit?.register(over);
-    for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
+    for (const id of ['wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
     for (const id of ['over-wave', 'over-score', 'over-best', 'over-best-label', 'best-title', 'best-fill', 'best-hint', 'restart-button', 'title-button']) this.el[id] = over.getElementById(id) as El | null;
     this.set('boss-row', { display: 'none' }); // shown while a boss is alive
     const on = (id: string, f: () => void) => {
@@ -101,12 +100,7 @@ export class GameHudSystem extends createSystem({}) {
     this.hud.visible = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     const L = this.last;
 
-    const hp = Math.ceil(g.getValue(GameState, 'health') ?? 0);
-    if (hp !== L.hp) {
-      L.hp = hp;
-      this.set('hp-text', { text: String(hp) });
-      this.set('hp-fill', { width: Math.max(0.01, (BAR_WIDTH * hp) / GAME.maxHealth) });
-    }
+    // Health moved to the head HUD (Phase 13 S10, HeadHudSystem).
     const wave = g.getValue(GameState, 'wave') ?? 0;
     const onBreak = !!g.getValue(GameState, 'onBreak');
     const brk = Math.ceil(g.getValue(GameState, 'breakLeft') ?? 0);

@@ -43,18 +43,8 @@
     border-radius: 1.2;
     background-color: #e04dff;
   }
-  .fill {
-    width: 22;
-    height: 2.4;
-    border-radius: 1.2;
-    background-color: #e8433a;
-  }
 </style>
 <div class="hud">
-  <div class="row">
-    <div class="bar"><div id="hp-fill" class="fill"></div></div>
-    <span id="hp-text" class="value">100</span>
-  </div>
   <div id="boss-row" class="row">
     <div class="bar"><div id="boss-fill" class="boss-fill"></div></div>
     <span id="boss-text" class="label">Boss</span>

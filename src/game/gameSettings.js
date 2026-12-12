@@ -20,6 +20,9 @@ export const GAME = Object.freeze({
   /** Red glow at the edges of your view when hit: seconds, and strength. */
   hurtFlashTime: 0.35,
   hurtFlashStrength: 0.85,
+  /** Phase 13 S10: the red edge kept on the view at low health (orange and red steps). */
+  lowHealthOrange: 0.18,
+  lowHealthRed: 0.38,
 
   // G3 waves. Donor `startWave` and its spawn loop (game.ts:562, 2053).
   /** Imps in wave w: base + perWave × w (wave 1 = 10, wave 5 = 26). */
