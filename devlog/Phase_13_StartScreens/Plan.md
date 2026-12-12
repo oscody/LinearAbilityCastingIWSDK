@@ -350,3 +350,7 @@ dash, fade on, health removed from the wrist, wave number in the diamond.
 - For the owner: how it feels fixed to the view in a fight; size and spot
   of the bar and arcs; the red edge at low health. The test readout still
   floats below the middle of the view (hiding it is a separate job).
+- Owner (2026-12-12): "make them see through". Every HUD part now draws at
+  55 % of its opacity (`SEE_THROUGH`), and the glass frame, glow and arc
+  tracks are fainter still. Quest picture:
+  `pictures/head-hud-see-through-quest.jpg`.

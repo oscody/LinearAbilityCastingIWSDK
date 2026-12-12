@@ -44,8 +44,13 @@ const MANA = 0x3fa8ff, STAMINA = 0xffa63a;
 
 type Faded = { group: Group; mats: Array<{ m: MeshBasicMaterial; base: number }>; fader: Fader };
 
+/** Owner (2026-12-12): "make them see through". Every HUD part is drawn at
+ *  this share of its own opacity, so the world shows through the glass and
+ *  the fills alike. */
+const SEE_THROUGH = 0.55;
+
 const glass = (color: number, opacity: number) => new MeshBasicMaterial({
-  color, transparent: true, opacity, depthTest: false, depthWrite: false, side: DoubleSide,
+  color, transparent: true, opacity: opacity * SEE_THROUGH, depthTest: false, depthWrite: false, side: DoubleSide,
 });
 
 export class HeadHudSystem extends createSystem({}) {
@@ -118,9 +123,9 @@ export class HeadHudSystem extends createSystem({}) {
     g.quaternion.setFromRotationMatrix(new Matrix4().lookAt(new Vector3(), BAR_AT, new Vector3(0, 1, 0)));
     g.rotateZ(BAR_TILT);
     // Frosted glass frame with a soft white glow round it.
-    const glow = new Mesh(new PlaneGeometry(BAR_LEN + 0.026, 0.034), glass(0xffffff, 0.22));
-    const frame = new Mesh(new PlaneGeometry(BAR_LEN + 0.016, 0.026), glass(0xb8d4e6, 0.3));
-    const track = new Mesh(new PlaneGeometry(BAR_LEN, BAR_H), glass(0x0a1a12, 0.35));
+    const glow = new Mesh(new PlaneGeometry(BAR_LEN + 0.026, 0.034), glass(0xffffff, 0.14));
+    const frame = new Mesh(new PlaneGeometry(BAR_LEN + 0.016, 0.026), glass(0xb8d4e6, 0.18));
+    const track = new Mesh(new PlaneGeometry(BAR_LEN, BAR_H), glass(0x0a1a12, 0.2));
     glow.position.z = -0.001; track.position.z = 0.0005;
     // The fill: pointed at its left end, scaled from the left.
     const s = new Shape();
@@ -152,8 +157,8 @@ export class HeadHudSystem extends createSystem({}) {
     g.name = left ? 'Stamina arc' : 'Mana arc';
     g.position.copy(ARC_CENTRE);
     if (left) g.scale.x = -1; // mirrored: still fills from the bottom
-    const glow = new Mesh(new RingGeometry(ARC_R - 0.0045, ARC_R + 0.0045, ARC_SEGS, 1, -ARC_HALF, 2 * ARC_HALF), glass(0xffffff, 0.16));
-    const track = new Mesh(new RingGeometry(ARC_R - 0.003, ARC_R + 0.003, ARC_SEGS, 1, -ARC_HALF, 2 * ARC_HALF), glass(0xdfe8f0, 0.32));
+    const glow = new Mesh(new RingGeometry(ARC_R - 0.0045, ARC_R + 0.0045, ARC_SEGS, 1, -ARC_HALF, 2 * ARC_HALF), glass(0xffffff, 0.1));
+    const track = new Mesh(new RingGeometry(ARC_R - 0.003, ARC_R + 0.003, ARC_SEGS, 1, -ARC_HALF, 2 * ARC_HALF), glass(0xdfe8f0, 0.22));
     // Ring indices go segment by segment from thetaStart (the bottom), so
     // the draw range shows the bottom part.
     const fill = new Mesh(new RingGeometry(ARC_R - 0.0024, ARC_R + 0.0024, ARC_SEGS, 1, -ARC_HALF, 2 * ARC_HALF), glass(color, 0.95));
