@@ -36,6 +36,7 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 1. **Earning your power:** start at low spell levels, level up from kills or cleared waves, maybe pick an upgrade between waves. Today any level 0 to 10 is picked with X/Y, so there is nothing to work toward.
 2. **Escapes when surrounded:** Thunder pulse (shockwave around you) and Blink dash (teleport to a clear spot).
 3. **Polish:** death sounds for bruiser and stalker, music, bigger hit effects, the boss stunned when it charges into a pillar.
+   - **Settings panel (owner, 2026-12-12: polish, later).** Opened from the pause menu and the title screen; Back returns. Rows with − / + buttons: volume (0–100 %, a sound plays on change), turning (snap or smooth, IWSDK `TurnSystem.turningMethod`), snap angle (30/45/90°), smooth turn speed (slow/normal/fast), comfort vignette (off/low/high, `SlideSystem.comfortAssist`). Saved in localStorage like the best score and applied at start. Defaults: snap 45°, volume 90 %, vignette low. Left-handed mode and a music volume wait (left hand touches aim, dial and Menu button; there is no music yet).
 4. **Arena extras:** breakable pillars, exploding crystals, rune tiles.
 5. **Two players casting against each other** (planned since 2026-12-03). Biggest job; we have never built multiplayer.
 6. **Speed check of the snare combo:** snare plus thunder measured 19 ms a frame, over budget.
@@ -60,6 +61,6 @@ Donor: Meta's IWSDK showcase `/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowe
 1. **Start screens polish** (finishes Phase 13): panel helper (pop, hover tick/buzz, click chime/buzz, hidden panels skip work), title follows your gaze lazily, progress bar inside the Enter VR button, slow camera drift behind the loading screen.
 2. **Hand spell label** ("Thunder L5", ~2 s after a switch).
 3. **In-game help:** arrows for enemies behind you, wave banner with 3-2-1, spell ready ring on the hand.
-4. **Pause menu and Settings** (sound, music, comfort, left hand, replay tutorial).
+4. **Pause menu** (done in Phase 13 S5/S6). **Settings** moved to Polish (owner, 2026-12-12).
 5. **Tutorial** (Flowerbed pattern: one card, steps wait for the real action, glowing button hints, skippable, first play only).
 6. **Spell dial** (later); hand-tracking wrist button after that.
