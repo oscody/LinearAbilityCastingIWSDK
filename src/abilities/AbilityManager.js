@@ -75,11 +75,12 @@ export class AbilityManager {
    * otherwise build them, and compile their shaders, mid-game). Returns the
    * instance's group, shown, for the caller to compile; hide it afterwards.
    */
-  warm(element) {
+  warm(element, before) {
     const pool = this.pools.get(element);
     if (!pool) return null;
     const ability = pool.acquire();
     pool.release(ability);
+    before?.(ability); // e.g. ice's V2 upgrade, so the shader compiled now is the one cast uses
     ability.prepareWarm?.(); // draw nothing visible while it compiles
     ability.group.visible = true;
     return ability.group;

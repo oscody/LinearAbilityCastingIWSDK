@@ -26,6 +26,7 @@ import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { FrameUniformSystem } from '../core/FrameUniformSystem.js';
+import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
@@ -60,6 +61,8 @@ export const SKIP_TITLE = params.has('bench') || params.has('imps') || params.ge
 export class TitleSystem extends createSystem({}) {
   /** Public for tests. */
   public mode: TitleMode = SKIP_TITLE ? 'playing' : 'title';
+  /** The menu and the Menu button are built (fonts loaded): Enter VR waits for this. */
+  public built = false;
   private panel: UIKitMLAsset | undefined;
   private holder = new Object3D();
   private entity: Entity | undefined;
@@ -68,9 +71,11 @@ export class TitleSystem extends createSystem({}) {
   /** Frames left to snap (not glide) after entering VR: the first VR frames
    *  still have the browser camera's pose (Quest: 5.4 m off). */
   private settle = 0;
-  /** The head-locked FPS/spell readout (PerfSystem): it sits over the
-   *  buttons, so it hides while the panel is up. */
+  /** The head-locked FPS readout (PerfSystem): it sits over the buttons, so
+   *  it hides while the panel is up; shown in play only when the menu's
+   *  "Debug panel" switch is on. */
   private readout: Object3D | null | undefined;
+  private perf: PerfSystem | undefined;
   private menuHolder = new Object3D();
   private menuEntity: Entity | undefined;
   private menuShown = false;
@@ -84,7 +89,12 @@ export class TitleSystem extends createSystem({}) {
   init(): void {
     void this.build();
     this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
-      if (v === VisibilityState.NonImmersive) this.hide();
+      if (v === VisibilityState.NonImmersive) {
+        // Leaving VR mid-game pauses it (review 2026-12-12: imps kept walking
+        // and hitting in the 2D view). Test URLs that skip the title keep running.
+        if (!SKIP_TITLE && this.mode === 'playing' && !this.over()) this.pause();
+        this.hide();
+      }
       else if (v === VisibilityState.Visible) { this.settle = 45; this.place(); }
       else if (v === VisibilityState.VisibleBlurred && this.mode === 'playing' && !this.over()) this.pause();
     }));
@@ -101,7 +111,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'debug-button', 'debug-text']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -114,6 +124,9 @@ export class TitleSystem extends createSystem({}) {
     on('restart-button', () => this.play());
     on('title-button', () => this.showTitle());
     on('exit-button', () => this.world.exitXR());
+    this.perf = this.world.getSystem(PerfSystem);
+    on('debug-button', () => { this.perf?.setPanel(!this.perf.showPanel); this.showDebugText(); });
+    this.showDebugText();
     this.cleanupFuncs.push(() => this.entity?.dispose());
     // S6: the Menu button below the left hand.
     const menu = await this.world.assets.instantiate<UIKitMLAsset>('menu-button');
@@ -133,6 +146,7 @@ export class TitleSystem extends createSystem({}) {
       if (s) this.frozen.push(s as unknown as Pausable);
     }
     this.setMode(this.mode);
+    this.built = true;
     if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) { this.settle = 45; this.place(); }
   }
 
@@ -158,6 +172,8 @@ export class TitleSystem extends createSystem({}) {
   pause(): void {
     if (this.mode !== 'playing') return;
     this.aimSys()?.setDisabled(true);
+    const aim = this.aimSys();
+    if (aim) aim.paused = true;
     for (const s of this.frozen) if (!s.isPaused) s.stop();
     this.setMode('paused');
     this.place();
@@ -174,7 +190,7 @@ export class TitleSystem extends createSystem({}) {
 
   update(): void {
     if (this.readout === undefined) this.readout = this.scene.getObjectByName('FPS readout') ?? null; // looked up once
-    if (this.readout) this.readout.visible = this.mode === 'playing';
+    if (this.readout) this.readout.visible = this.mode === 'playing' && !!this.perf?.showPanel;
     this.updateMenuButton();
     if (this.mode === 'playing') return;
     // Snap (no glide) while the first VR frames still carry the browser pose.
@@ -207,6 +223,8 @@ export class TitleSystem extends createSystem({}) {
   }
 
   private unfreeze(): void {
+    const aim = this.aimSys();
+    if (aim) aim.paused = false;
     for (const s of this.frozen) if (s.isPaused) s.play();
   }
 
@@ -223,6 +241,10 @@ export class TitleSystem extends createSystem({}) {
     this.el['title-hint']?.setProperties({ text: 'Point and pull the trigger' });
     show('pause-buttons', paused);
     show('title-controls', mode !== 'playing' && this.howOpen);
+  }
+
+  private showDebugText(): void {
+    this.el['debug-text']?.setProperties({ text: `Debug panel: ${this.perf?.showPanel ? 'On' : 'Off'}` });
   }
 
   private toggleHow(): void {

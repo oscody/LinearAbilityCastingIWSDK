@@ -25,6 +25,8 @@ import { LoadingDriftSystem, loadingFailed, loadingReady, loadingStep } from './
 
 // Phase 13 S1: every game file has arrived and run by now.
 loadingStep(50, 'Raising the courtyard…', 'code');
+/** Longest the Enter VR button waits for the VR menu (ms). */
+const MENU_WAIT_MS = 30000;
 
 World.create(
   document.getElementById('scene-container') as HTMLDivElement,
@@ -59,9 +61,23 @@ World.create(
   world.registerSystem(HeadHudSystem);
   world.registerSystem(LoadingDriftSystem);
   loadingStep(90, 'Lighting the braziers…', 'systems');
-  // Ready once a few frames have drawn (the first ones build the art).
-  let frames = 0;
-  const tick = () => { if (++frames < 4) requestAnimationFrame(tick); else { loadingStep(100, 'Ready', 'frames'); loadingReady(world); } };
+  // Ready once a few frames have drawn (the first ones build the art) and the
+  // VR menu is built: its fonts come from the web, and entering VR before
+  // that left you in an empty courtyard (Quest, nothing cached: Enter VR at
+  // 8.2 s, the menu at 23.4 s). MENU_WAIT_MS is a backstop if a font never comes.
+  const title = world.getSystem(TitleSystem);
+  const t0 = performance.now();
+  let frames = 0, said = false;
+  const tick = () => {
+    const menu = !title || title.built || performance.now() - t0 > MENU_WAIT_MS;
+    if (++frames < 4 || !menu) {
+      if (frames >= 4 && !said) { said = true; loadingStep(95, 'Writing the menu…', 'menu-wait'); }
+      requestAnimationFrame(tick);
+      return;
+    }
+    loadingStep(100, 'Ready', 'frames');
+    loadingReady(world);
+  };
   requestAnimationFrame(tick);
 }).catch((err) => {
   loadingFailed(err);

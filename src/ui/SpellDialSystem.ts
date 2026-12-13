@@ -13,8 +13,9 @@
  *   held A with the stick in the middle closes it without a change. While it
  *   is open the aim is off and the right stick doesn't turn you; the game
  *   keeps running. The dial moves with you, so running doesn't leave it behind.
- * - **Label**: "Thunder L5" above the right hand for 2 s whenever the spell
- *   or its level changes (dial, B, X/Y).
+ * - **Spell chip** (S11): always on while you play, on top of the right
+ *   controller like a watch: the spell's name, a level badge and the imps
+ *   left. (S7 showed a label for 2 s after a change instead.)
  *
  * A used to jump (IWSDK's default); jumping is off in iwsdk.config.json.
  */
@@ -39,6 +40,9 @@ const NAMES: Record<string, string> = { ice: 'Ice', thunder: 'Thunder', meteor: 
 /** Tile top-left corners in the 44 cm dial (cm), as in the uikitml; tiles are 11 cm. */
 const TILE_AT: ReadonlyArray<readonly [number, number]> = [[16.5, 1.5], [29.49, 9], [29.49, 24], [16.5, 31.5], [3.51, 24], [3.51, 9]];
 
+/** Tile backgrounds: normal, and the tile in focus (as in spell-dial.uikitml). */
+const TILE_DARK = 'rgba(3, 4, 8, 0.94)';
+const TILE_LIT = 'rgba(40, 32, 14, 0.96)';
 /** Dial: 44 cm authored, shown ~24 cm wide, this far ahead of the right controller and up (m). */
 const DIAL_SCALE = 0.55;
 const DIAL_AHEAD = 0.22;
@@ -51,10 +55,10 @@ const REST = 0.25;
 /** A held longer than this (s) is a hold: letting go picks. Shorter is a tap. */
 const HOLD = 0.3;
 
-/** Label: shown this long (s), this far above the right controller (m), at this scale. */
-const LABEL_SECONDS = 2;
-const LABEL_UP = 0.11;
-const LABEL_SCALE = 0.3;
+/** Spell chip on the right controller: scale, place and tilt, like the left wrist panel (GameHud). */
+const CHIP_SCALE = 0.22;
+const CHIP_POS = new Vector3(0, 0.045, 0.05);
+const CHIP_TILT = -0.95;
 
 const _v = new Vector3();
 const _head = new Vector3();
@@ -80,7 +84,8 @@ export class SpellDialSystem extends createSystem({}) {
   /** A held since it opened the dial (s); -1 when this press didn't open it. */
   private aHeld = -1;
   private triggerWas = false;
-  private labelLeft = 0;
+  private chipShown = false;
+  private lastImps = -1;
   private lastElement = '';
   private lastLevel = -1;
   private shownCurrent = '';
@@ -130,9 +135,12 @@ export class SpellDialSystem extends createSystem({}) {
     this.labelHolder.name = 'Spell label holder';
     this.labelHolder.add(label);
     this.labelHolder.visible = false;
-    this.scene.add(this.labelHolder); // shown only, never clicked: no entity needed
+    this.labelHolder.position.copy(CHIP_POS);
+    this.labelHolder.rotation.x = CHIP_TILT;
+    this.labelHolder.scale.setScalar(CHIP_SCALE);
+    this.player.gripSpaces.right.add(this.labelHolder); // shown only, never clicked: no entity needed
     this.kit?.register(label);
-    for (const id of ['label-dot', 'label-name', 'label-level']) this.el[id] = label.getElementById(id) as El | null;
+    for (const id of ['label-dot', 'label-name', 'label-level', 'label-imps']) this.el[id] = label.getElementById(id) as El | null;
 
     this.cleanupFuncs.push(() => { this.dialEntity?.dispose(); this.labelHolder.removeFromParent(); });
   }
@@ -159,17 +167,20 @@ export class SpellDialSystem extends createSystem({}) {
     }
     if (!this.open) this.aHeld = -1;
 
-    // The label: the spell or its level changed.
+    // The spell chip: on while you play; text only when it changes.
+    if (playing !== this.chipShown) {
+      this.chipShown = playing;
+      if (this.kit) this.kit.pop(this.labelHolder, CHIP_SCALE, playing); else this.labelHolder.visible = playing;
+    }
     const element = aim.element, level = aim.level;
     if (element !== this.lastElement || level !== this.lastLevel) {
-      const first = this.lastElement === '';
       this.lastElement = element; this.lastLevel = level;
-      if (!first && playing) this.showLabel(element, level);
+      this.setLabel(element, level);
     }
-    if (this.labelLeft > 0) {
-      this.labelLeft -= delta;
-      if (this.labelLeft <= 0 || !playing) { this.labelLeft = 0; this.kit ? this.kit.pop(this.labelHolder, LABEL_SCALE, false) : (this.labelHolder.visible = false); }
-      else this.placeAboveRightHand();
+    const imps = this.game?.state?.getValue(GameState, 'left') ?? 0;
+    if (imps !== this.lastImps) {
+      this.lastImps = imps;
+      this.el['label-imps']?.setProperties({ text: `${imps}` });
     }
   }
 
@@ -188,6 +199,9 @@ export class SpellDialSystem extends createSystem({}) {
     });
     this.el[`level-${aim.element}`]?.setProperties({ text: `L${aim.level}` });
     this.markCurrent(aim.element);
+    // Every tile dark, then light the current spell: nothing left over from last time.
+    this.focus = -1;
+    RING.forEach((k) => this.el[`tile-${k}`]?.setProperties({ backgroundColor: TILE_DARK }));
     this.setFocus(RING.indexOf(aim.element as (typeof RING)[number]));
     const grip = this.player.gripSpaces.right;
     grip.getWorldPosition(_v);
@@ -213,7 +227,8 @@ export class SpellDialSystem extends createSystem({}) {
     if (this.kit) this.kit.pop(this.dialHolder, DIAL_SCALE, false); else this.dialHolder.visible = false;
     if (this.turn?.isPaused) this.turn.play();
     // The aim comes back on, but waits for the trigger to be let go (AimSystem).
-    if (this.title?.mode === 'playing') this.aim?.setDisabled(false);
+    // Not at game over: dying with the dial open used to re-arm the aim there.
+    if (this.title?.mode === 'playing' && !this.game?.state?.getValue(GameState, 'over')) this.aim?.setDisabled(false);
   }
 
   /** Choose ring tile `i`: that spell is aimed now; the dial closes. */
@@ -289,10 +304,10 @@ export class SpellDialSystem extends createSystem({}) {
     if (i === this.focus) return;
     const prev = this.focus;
     this.focus = i;
-    if (prev >= 0) this.el[`tile-${RING[prev]}`]?.setProperties({ backgroundColor: 'rgba(3, 4, 8, 0.94)' });
+    if (prev >= 0) this.el[`tile-${RING[prev]}`]?.setProperties({ backgroundColor: TILE_DARK });
     if (i < 0) return;
     const k = RING[i];
-    this.el[`tile-${k}`]?.setProperties({ backgroundColor: 'rgba(40, 32, 14, 0.96)' });
+    this.el[`tile-${k}`]?.setProperties({ backgroundColor: TILE_LIT });
     this.el['hub-title']?.setProperties({ text: NAMES[k] });
     this.el['hub-hint']?.setProperties({ text: (ELEMENT_META as Record<string, { label: string }>)[k]?.label ?? '' });
     if (prev >= 0) this.game?.audio?.play('uiTick');
@@ -305,21 +320,10 @@ export class SpellDialSystem extends createSystem({}) {
     this.el[`tile-${k}`]?.setProperties({ borderColor: '#ffe299', borderWidth: 0.7 });
   }
 
-  private showLabel(element: string, level: number): void {
+  private setLabel(element: string, level: number): void {
     const meta = (ELEMENT_META as Record<string, { accent: string }>)[element];
     this.el['label-name']?.setProperties({ text: NAMES[element] ?? element });
     this.el['label-level']?.setProperties({ text: `L${level}` });
     if (meta) this.el['label-dot']?.setProperties({ backgroundColor: meta.accent });
-    this.placeAboveRightHand();
-    if (this.labelLeft <= 0) { if (this.kit) this.kit.pop(this.labelHolder, LABEL_SCALE, true); else { this.labelHolder.visible = true; this.labelHolder.scale.setScalar(LABEL_SCALE); } }
-    this.labelLeft = LABEL_SECONDS;
-  }
-
-  private placeAboveRightHand(): void {
-    this.player.gripSpaces.right.getWorldPosition(_v);
-    _v.y += LABEL_UP;
-    this.labelHolder.position.copy(_v);
-    this.camera.getWorldPosition(_head);
-    this.labelHolder.lookAt(_head);
   }
 }

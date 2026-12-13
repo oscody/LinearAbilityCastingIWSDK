@@ -354,3 +354,60 @@ dash, fade on, health removed from the wrist, wave number in the diamond.
   55 % of its opacity (`SEE_THROUGH`), and the glass frame, glow and arc
   tracks are fainter still. Quest picture:
   `pictures/head-hud-see-through-quest.jpg`.
+
+### S10 follow-ups and S11 spell chip (2026-12-12, not committed yet)
+
+- Owner: the health bar is level now (`BAR_TILT` 0.2 → 0).
+- Owner: the mana arc sits further out of the middle (`ARC_R` 0.115 → 0.16 m; `ARC_HALF` 50° → 38° so it stays about the same length). The stamina arc mirrors it.
+- **S11, owner:** an always-on spell chip on the right controller, like the left wrist panel: spell dot and name, a gold spell-level pill ("L10"), and a skull with the imps left. It replaces S7's 2-second pop-up label. It hides on the title, at game over and outside VR. `public/ui/spell-label.uikitml`, `src/ui/SpellDialSystem.ts`.
+- Checked: tsc clean, 174 tests pass, the panel preview (`pictures/spell-chip-preview.png`), and the emulator in play (`pictures/spell-chip-emulator.png`: "Ice L10, 13", the same as the wrist's "13 left"). The chip hid at game over and came back on restart.
+- Not checked yet: the Quest. In the emulator the controller's handle can cover part of the chip.
+- **Owner: test readout.** The spell part (cooldown ring, "ICE L10 READY") is gone from the floating readout; it keeps the FPS counter, the 5-second average, p95 and worst. It is off by default and shows with `?debug=panel` (`DEBUG_PANEL` in `src/debug/DebugFlags.ts`, used in `src/core/PerfSystem.ts`). The `[perf]` console reports run either way. Checked on the Quest from code: 1 readout with `?debug=panel`, none on the plain address. `src/aim/CooldownRing.ts` is unused now.
+- **Owner: debug panel switch in the menu.** The title and pause menus have a "Debug panel: Off/On" button next to Exit (`public/ui/title.uikitml`, `TitleSystem`). It calls `PerfSystem.setPanel()`, which remembers the choice on the device (`localStorage` `arena.debugPanel`); `?debug=panel` still turns it on. The readout shows only while you play with the switch on; with it off there is no canvas drawing. Picture: `pictures/title-debug-switch-preview.png`. Checked on the Quest from code: off at start → click → on and saved "1" → visible in play → click off → hidden in play, saved "0". Left off.
+- **Owner: the menu didn't appear right away on entering VR.** Cause: Enter VR turned on after 4 frames, before the VR title panel was built; its fonts (MedievalSharp, Spectral) come from fonts.gstatic.com and the panel waits for them. Quest, cache off: Enter VR 8.2 s, in VR 9.1 s, menu 23.4 s (14 s of empty courtyard). Fix: `TitleSystem.built`; the start-up tick in `src/index.ts` waits for it (bar shows 95% "Writing the menu…", 30 s backstop). After: Enter VR 10.8 s with the menu built, menu 0.55 s after the session started. Possible next step: serve the two fonts from `public/` to shorten the wait (owner to decide). VR_BEST_PRACTICES 3.16.
+- **Owner: after picking a new spell, the old one stayed lit on the dial.** Cause: the tiles had a CSS `.tile:hover`, and the dial closes under the ray when you click, so the hover never cleared; the code's own focus light then added a second lit tile. Fix: no `.tile:hover`; opening the dial darkens every tile and lights the current spell (`TILE_DARK`/`TILE_LIT` in `SpellDialSystem`). Checked on the Quest from code: pick Thunder → reopen → only Thunder lit (`pictures/spell-dial-one-highlight-quest.jpg`). On the way: a `/* */` note in the dial's style block stopped the dial loading at all; caught by the same test and moved to the header. VR_BEST_PRACTICES 3.17, 3.18.
+
+### Whole-game review (2026-12-12, owner asked; not committed yet)
+
+Four read-only reviewers (game loop and enemies; menus, input and HUDs; spells; effects and arena). I checked each top finding against the code before fixing it.
+
+**Fixed:**
+1. B, X and Y changed spells on the title, pause, game over and with the dial open (`AimSystem`: only while the aim is on and in VR).
+2. Dying with the dial open re-armed the aim at game over (`SpellDialSystem.close`).
+3. Leaving VR mid-game left the game running in 2D: now it pauses (`TitleSystem`; not for test URLs that skip the title).
+4. Cooldowns ran during the pause menu, so Resume gave a free recast (`AimSystem.paused`, set by `TitleSystem`).
+5. Restart and the title screen left the last spell running into the new game (`GameSystem.restart` calls `CastSystem.clearAll()` and the new `ShardSystem.clear()`).
+6. Ice shards and spray ran on real time and kept hurting imps with the headset off (`ShardSystem` uses `frame.uDelta`).
+7. From about wave 18 the 9th bruiser or stalker was invisible but still hit you (`PER_KIND` 8 → `IMPS.max`).
+8. After going back to the title, the wrist stayed on "Get ready" (`GameHud` watches `waves`).
+9. After a restart the head health bar slid up from empty and showed red (`HeadHudSystem` starts at the real health when it appears).
+10. Quitting from the pause menu lost the best score and wave (`restart` saves them when the game isn't over).
+11. Three arrays made every frame (`HealthBars`, `BossMarks`, `LeapMarks`).
+
+**Run 1, bot on the Quest (12 min, extended bot with page-error traps):**
+- 0 errors (system updates, window errors, promise rejections, `console.error`).
+- All 7 fix checks passed: pause freezes cooldowns; pause/resume; restart clears spells and shards; best kept on quit (570 at quit, best 860); full health shown at once; title turns off waves and aim.
+- 0 stuck enemies; every sound heard; 11.7 ms mean, p95 15 ms.
+- Reached wave 3, not 4: wave 1 still carries the test boss (`firstWaveExtras`).
+- The 1.9 s freeze again (worst 1,883 ms).
+
+**Run 2 (20 min):** 0 errors; reached wave 4, then sat 8 min on the pause menu: the game paused itself (headset focus lost, S6 pause-on-blur, by design) and the bot never pressed Resume, so the "stuck" enemies were frozen, not stuck. The 1.9 s "freeze" came right after each bot death: the bot's own 1.8 s wait before restart, logged as one frame (VR_BEST_PRACTICES 8.32; fixed in `scripts/perf/play-bot-quest-test.mjs`). Not a game freeze.
+
+**Run 3 (bot resumes self-pauses, fair frame clock): wave 4 cleared.** 0 errors (system updates, window, promises, console.error), 0 stuck, 0 self-pauses, every kind killed (75 imps, 4 stalkers, 6 bruisers, 4 bosses), every sound heard, 11.6 ms mean, p95 15.1 ms. Worst frame 699 ms, about 1 s after the first ice cast: ice is not in the start-up shader warm-up (`WARMED` in `CastSystem`), so its V2 shaders compile on the first cast. Next fix, needs its own Quest measurement.
+
+**Open, owner to decide (from the review):**
+- Wave 1 still includes the test boss, bruiser and stalker (`firstWaveExtras`): remove?
+- A small hit's 0.45 s safe window also blocks a following boss slam/charge/bolt: let the bigger hit through?
+- Ice shards and glitter particles never show (soft fade with no depth texture, like the other spells already handle): turn them on (changes the ice look, costs frame time)?
+- Thunder hits imps at its end point 1.6–2.2× (thunderclap and last sky strike skip the "already hit" mask): intended?
+- A third spell inside 2 s cuts off the oldest with no fade (`MAX_CONCURRENT = 2`).
+- Ground marks and the aim arrow sit at floor height, so they are hidden under the 0.3 m platform.
+- Perf leads to measure: 23 particle systems drawn every frame even when empty; ground marks never culled.
+
+### First-cast stalls (2026-12-12, owner: fix the stall after the first ice cast)
+
+Measured on the Quest: a fresh VR session, one cast at an imp within 9 m, `renderer.info.programs` before and after, and every frame over 30 ms.
+- **Before:** the first ice cast (L7) built 2 programs (the V2 depth prepass and ice's particles), a 40–48 ms frame; the first shard shot (L2) built the trail program, a **127 ms** frame; the first hit on you built the hurt flash program about 1 s later.
+- **Fix:** ice joins the start-up warm-up with its V2 upgrade applied before compiling (`CastSystem` `WARMED`, `AbilityManager.warm(element, before)`); the shard trail and spray are drawn at zero strength for 3 frames after `sessionstart` (`ShardSystem.warmInXR`); the hurt flash too (`HurtFlash.warm`).
+- **After:** no new programs and no frame over 30 ms on the first cast of ice L2, L4, L7 (line and wall), thunder, beam, meteor, snare and glacier.
+- The 0.7 s frame from bot run 3 did not repeat in any of these tests; the ice and shard compiles were the real, repeatable part. VR_BEST_PRACTICES 1.12 (extended).

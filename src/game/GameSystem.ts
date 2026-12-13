@@ -8,6 +8,8 @@
  */
 import { createSystem, type Entity, InputComponent, Object3D, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimSystem } from '../aim/AimSystem.js';
+import { CastSystem } from '../abilities/CastSystem.js';
+import { ShardSystem } from '../shards/ShardSystem.js';
 import { GameAudio, type SoundName } from './GameAudio.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
@@ -72,6 +74,9 @@ export class GameSystem extends createSystem({}) {
     this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best, bestWave: this.bestWave });
     this.flash = new HurtFlash(this.camera);
     this.cleanupFuncs.push(() => this.flash.dispose());
+    const warmFlash = () => this.flash.warm();
+    this.renderer.xr.addEventListener('sessionstart', warmFlash);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFlash));
     this.audio = new GameAudio();
     this.cleanupFuncs.push(() => this.audio.dispose());
     // The Quest starts audio suspended, and entering VR from the browser's
@@ -211,6 +216,12 @@ export class GameSystem extends createSystem({}) {
   /** A fresh game (also called by the title screen, Phase 13). */
   restart(): void {
     const s = this.state;
+    // A run left from the pause menu still counts for your best (review
+    // 2026-12-12: it was only saved on a cleared wave or a death).
+    if (!s.getValue(GameState, 'over')) { this.saveBest(); this.saveBestWave(); }
+    // Spells from the last game stop (they kept hitting the new wave's imps).
+    this.world.getSystem(CastSystem)?.clearAll();
+    this.world.getSystem(ShardSystem)?.clear();
     this.you.health = GAME.maxHealth;
     this.you.safe = 0;
     this.flashLeft = 0;

@@ -120,7 +120,8 @@ export class BossMarks {
       }
     }
     this.ring.count = nr; this.fill.count = nf; this.lane.count = nl; this.bolts.count = nb;
-    for (const m of [this.ring, this.fill, this.lane, this.bolts]) m.instanceMatrix.needsUpdate = true;
+    this.ring.instanceMatrix.needsUpdate = true; this.fill.instanceMatrix.needsUpdate = true;
+    this.lane.instanceMatrix.needsUpdate = true; this.bolts.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {

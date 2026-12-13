@@ -6,6 +6,7 @@ import { createIceMaterial } from '../materials/IceMaterial.js';
 import { upgradeIceMaterialV2 } from '../v2/IceCrystalsV2.js';
 import { V2_ENABLED } from '../v2/VfxVersion.js';
 import { CastSystem } from '../abilities/CastSystem.js';
+import { frame } from '../core/FrameUniforms.js';
 import { createCrystalGeometry } from '../assets/ProceduralGeometry.js';
 import { DecalType } from '../effects/GroundDecals.js';
 import { BurstMode } from '../effects/BurstSphere.js';
@@ -123,6 +124,8 @@ export class ShardSystem extends createSystem({}) {
   private shardBirth!: InstancedBufferAttribute;
   private spikeBirth!: InstancedBufferAttribute;
   private trailMaterials: ShaderMaterial[] = [];
+  /** Frames left of the VR warm-up (see init). */
+  private xrWarm = 0;
   // Spray particles: positions/velocities/ages in flat arrays, one Points draw.
   private sprayPoints!: Points;
   private sprayPos!: Float32Array;
@@ -243,6 +246,13 @@ export class ShardSystem extends createSystem({}) {
     this.renderer.compile(this.scene, this.camera);
     for (const o of sample) o.visible = false;
     this.shardDraw.count = 0; this.spikeDraw.count = 0;
+    // VR draws both eyes with its own program, so compile() above isn't the one
+    // used in VR: the first shard shot built it mid-game (127 ms frame on the
+    // Quest, 2026-12-12). Draw the trail and spray at zero strength for a few
+    // frames when a session starts (see update).
+    const onXRStart = () => { this.xrWarm = 3; };
+    this.renderer.xr.addEventListener('sessionstart', onXRStart);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', onXRStart));
 
     this.cleanupFuncs.push(() => {
       rootEntity.dispose();
@@ -319,9 +329,39 @@ export class ShardSystem extends createSystem({}) {
     return { visibleDuration: o.duration + Math.max(SPRAY_LIFE, o.frostLife) };
   }
 
-  update(delta: number): void {
-    const dt = Math.min(delta, 0.05);
+  /** Trail and spray drawn invisibly (opacity 0, no puffs) so VR compiles them. */
+  private warmInXR(): void {
+    this.xrWarm--;
+    const shard = this.shards[0];
+    if (shard.alive) { this.xrWarm = 0; return; } // a real shot is already drawing them
+    const m = this.trailMaterials[0];
+    if (this.xrWarm > 0) {
+      m.uniforms.uOpacity.value = 0;
+      shard.trail.visible = true;
+      if (this.sprayEmit <= 0) this.sprayPoints.visible = true;
+    } else {
+      m.uniforms.uOpacity.value = 0.55;
+      shard.trail.visible = false;
+      if (this.sprayEmit <= 0) this.sprayPoints.visible = false;
+    }
+  }
+
+  /** Everything gone at once (a restart or the title screen). */
+  clear(): void {
+    for (const shard of this.shards) { shard.alive = false; shard.mesh.visible = false; shard.trail.visible = false; }
+    for (const spike of this.spikes) { spike.alive = false; spike.mesh.visible = false; }
+    this.sprayEmit = 0;
+    this.sprayAlive = 0;
+    this.sprayAge.fill(SPRAY_LIFE); // old puffs don't come back with the next spray
+    this.sprayPoints.visible = false;
+  }
+
+  update(_delta: number): void {
+    // The game clock, like every other spell (review 2026-12-12: real time kept
+    // the spray hurting imps with the headset off, while other spells froze).
+    const dt = Math.min(frame.uDelta.value, 0.05);
     if (this.sprayPoints.visible) this.updateSpray(dt);
+    if (this.xrWarm > 0) this.warmInXR(); // after the spray update, which hides an empty spray
     for (const shard of this.shards) {
       if (!shard.alive) continue;
       const step = shard.speed * dt;

@@ -76,10 +76,10 @@ export class HealthBars {
       this.fill.setColorAt(n, this.fills[kind]);
       n++;
     }
-    for (const m of [this.back, this.chunk, this.fill]) {
-      m.count = n;
-      m.instanceMatrix.needsUpdate = true;
-    }
+    // No array per frame (review 2026-12-12).
+    this.back.count = n; this.back.instanceMatrix.needsUpdate = true;
+    this.chunk.count = n; this.chunk.instanceMatrix.needsUpdate = true;
+    this.fill.count = n; this.fill.instanceMatrix.needsUpdate = true;
     if (this.chunk.instanceColor) this.chunk.instanceColor.needsUpdate = true;
     if (this.fill.instanceColor) this.fill.instanceColor.needsUpdate = true;
   }

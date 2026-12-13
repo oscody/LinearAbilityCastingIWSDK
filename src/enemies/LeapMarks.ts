@@ -56,7 +56,8 @@ export class LeapMarks {
       this.dot.setMatrixAt(n, _o.matrix);
       n++;
     }
-    for (const m of [this.ring, this.dot]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+    this.ring.count = n; this.ring.instanceMatrix.needsUpdate = true;
+    this.dot.count = n; this.dot.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {

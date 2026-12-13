@@ -117,6 +117,9 @@ export class AimSystem extends createSystem({}) {
   /** Phase 11: game over. No aiming or casting; after it, the trigger must
    *  come off before a new aim can start (the restart pull must not cast). */
   private disabled = false;
+  /** The pause menu is open: cooldowns stop too (review 2026-12-12: they ran on
+   *  through the pause, so Resume gave a free recast). Set by TitleSystem. */
+  public paused = false;
 
   /** Spells fired / releases refused, for tests (mirrored in AimState). */
   public casts = 0;
@@ -279,14 +282,17 @@ export class AimSystem extends createSystem({}) {
   update(delta: number): void {
     // Test control: left Y = level up, X = level down. Not while aiming, so the
     // arrow always matches the level that will fire. (The left stick walks.)
+    // Not on the title, the pause menu, game over or with the spell dial open
+    // (all of them disable the aim): B/X/Y used to change spells there.
+    const buttons = !this.disabled && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     const left = this.input.xr.gamepads.left;
-    if (left && !this.armed) {
+    if (buttons && left && !this.armed) {
       if (left.getButtonDown(InputComponent.Y_Button)) this.setLevel(this.level + 1);
       if (left.getButtonDown(InputComponent.X_Button)) this.setLevel(this.level - 1);
     }
     // Right B = next spell. Not while aiming, for the same reason.
     const right = this.input.xr.gamepads.right;
-    if (right && !this.armed && right.getButtonDown(InputComponent.B_Button)) this.nextSpell();
+    if (buttons && right && !this.armed && right.getButtonDown(InputComponent.B_Button)) this.nextSpell();
     this.rangeConfig.range = levelValue(this.element, this.level, 'range');
     this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
 
@@ -303,7 +309,7 @@ export class AimSystem extends createSystem({}) {
     // "release" and fire. A lost controller cancels instead of firing.
     const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
-    this.now += delta;
+    if (!this.paused) this.now += delta;
     this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
     this.cooldownTotal = this.cooldownTotals.get(this.element) ?? 0;
     const ready = this.cooldownLeft <= 0;

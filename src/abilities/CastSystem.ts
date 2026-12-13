@@ -38,7 +38,7 @@ import { groundHeightAt } from '../arena/layout.js';
  * bottom of this file only runs with `?debug=cycle`.
  */
 /** Spells built and compiled at start (ice is upgraded on its first cast instead). */
-const WARMED = ['thunder', 'beam', 'meteor', 'snare', 'glacier'];
+const WARMED = ['ice', 'thunder', 'beam', 'meteor', 'snare', 'glacier'];
 
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
@@ -132,11 +132,16 @@ export class CastSystem extends createSystem({}) {
 
     this.abilities = new AbilityManager(this.ctx);
 
-    // Build thunder and the Phase 9 spells now and compile their shaders, so the first cast
-    // can't hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice is left alone: its V2
-    // material is upgraded on its first cast, which would compile it twice.
+    // Build every spell now and compile its shaders, so the first cast can't
+    // hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice gets its V2 upgrade first (it
+    // used to be left out, since upgrading on the first cast would compile it
+    // twice; the first ice cast then built 3 programs, a 40-48 ms frame on the
+    // Quest, 2026-12-12).
+    const iceV2 = (ability: { element?: string; material?: unknown }) => {
+      if (V2_ENABLED && ability.element === 'ice') { upgradeIceMaterialV2(ability.material); upgradeIceMeshesV2(ability); }
+    };
     for (const element of WARMED) {
-      const warm = this.abilities.warm(element);
+      const warm = this.abilities.warm(element, iceV2);
       if (warm) this.warmGroups.push(warm);
     }
     if (this.warmGroups.length) {

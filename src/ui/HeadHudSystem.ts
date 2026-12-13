@@ -30,13 +30,13 @@ import { Fader, cooldownFill, healthStep, slideToward } from './hudRules.js';
 const DIST = 0.51;
 /** Health bar: its centre up and to the left, and its tilt (rad, right end up). */
 const BAR_AT = new Vector3(-0.15, 0.115, -DIST);
-const BAR_TILT = 0.2;
+const BAR_TILT = 0; // owner: level (was 0.2, the SH slant)
 const BAR_LEN = 0.15;
 const BAR_H = 0.012;
 /** Arcs: circle centre (a little under the view's middle), radius, half-angle. */
 const ARC_CENTRE = new Vector3(0, -0.02, -DIST);
-const ARC_R = 0.115;
-const ARC_HALF = (50 * Math.PI) / 180;
+const ARC_R = 0.16; // owner: wider, out of the middle (was 0.115)
+const ARC_HALF = (38 * Math.PI) / 180; // was 50°: keeps the arc about the same length at the bigger radius
 const ARC_SEGS = 48;
 
 const GREEN = 0x46e05a, ORANGE = 0xffa600, RED = 0xff2a1a;
@@ -222,11 +222,17 @@ export class HeadHudSystem extends createSystem({}) {
       }
       return;
     }
-    this.root.visible = true;
-
-    // Health: slide toward the real value, colour by step, fade on change.
     const max = s.getValue(GameState, 'maxHealth') || 100;
     const hp = Math.max(0, s.getValue(GameState, 'health') ?? 0);
+    if (!this.root.visible) {
+      // Just shown (new game): start at the real health, not where the last
+      // game ended (it slid up from empty, red, after a restart).
+      this.root.visible = true;
+      this.shown = hp / max;
+      this.step = '';
+    }
+
+    // Health: slide toward the real value, colour by step, fade on change.
     this.shown = slideToward(this.shown, hp / max, delta);
     this.fill.scale.x = Math.max(0.001, this.shown);
     const step = healthStep(this.shown);

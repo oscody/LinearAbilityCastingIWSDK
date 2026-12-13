@@ -73,6 +73,7 @@ await p.evaluate(`globalThis.__t = 'running'; globalThis.__log = []; (async () =
       await wait(1800); game.state.setValue(GameState, 'restart', true);
       for (let i = 0; i < 5; i++) await frame();
       game.state.setValue(GameState, 'godMode', god);
+      last = performance.now(); // the wait above is the bot's, not a game freeze (VR_BEST_PRACTICES 8.32)
       continue;
     }
     const wave = G('wave');

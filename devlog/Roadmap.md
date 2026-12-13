@@ -17,7 +17,7 @@ Branch `Phase_12_Enemies`, not merged to master yet.
 
 - Wave 1 still has every enemy kind including the boss (left from testing). Switch to the real mix: imps first, bruiser from wave 2, stalker from wave 3, boss every 3rd wave.
 - The boss seems too slow to kill (2500 health in wave 1, spells do 60 to 90 a hit). Measure damage per spell, then lower its health if needed.
-- Find one 1.9 second freeze seen in the bot test (probably a restart).
+- ~~Find one 1.9 second freeze seen in the bot test~~: not a game freeze. The bot logged its own 1.8 s wait after a death as one frame (fixed in the bot, 2026-12-12).
 - Bot play test again, then I play a final round.
 - Report, then decide on merging to master.
 
@@ -26,7 +26,7 @@ Branch `Phase_12_Enemies`, not merged to master yet.
 Was missing on 2026-12-10; now built and checked on the Quest from code (details and the owner's hand checks still open: `devlog/Phase_13_StartScreens/Plan.md`).
 
 - **Loading screen:** built (S0/S1/S4). Shows from the first paint; the bar fills inside the Enter VR button (~9.4 s on the Quest dev server); the camera drifts behind it.
-- **Title screen / UI:** built. Our own title (Play, How to play, Exit) replaces the IWSDK sample panel and follows your gaze; a Menu button below the left hand opens a pause menu; a spell dial on A and a spell label above the hand; a new game-over screen with your best wave. The floating spell readout (FPS, spell, level, countdown) is still a test tool, not game UI. Settings moved to Polish (later).
+- **Title screen / UI:** built. Our own title (Play, How to play, Exit) replaces the IWSDK sample panel and follows your gaze; a Menu button below the left hand opens a pause menu; a spell dial on A and an always-on spell chip on the right hand (spell, level, imps left); a new game-over screen with your best wave; a head HUD (health bar, cooldown arc). The floating test readout is FPS only now and is off for players: turn it on with "Debug panel" on the title or pause menu (or `?debug=panel`). Settings moved to Polish (later).
 - **Tutorial:** still none. Nothing teaches casting (hold trigger, aim, let go), switching spells (B), levels (X/Y), walking, or what each enemy warning means (floor mark, slam ring, charge lane).
 
 Reference for the look: the PillowFort v2 title screen (dark navy panel, gold border, gold title in the MedievalSharp font, a one line story, a controls list, a big Start button). `/Users/bogle/Dev/VR/open_source/PillowFort/v2/arcane-tempest-arena-20b4a651-fadd-4559-a44b-a28619f60238/index.html`. It has no real loading screen.
@@ -45,7 +45,7 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 
 - **Done: title screen and loading screen**, based on the PillowFort v2 look (Phase 13, 2026-12-10 to 12-12), plus pause menu, spell dial and label, new game over.
 - Finish Phase 12 (the list above) and merge.
-- Tutorial and real spell UI (spell picker or icons on the hand, test readout off for players).
+- Tutorial. (Spell UI on the hand and the test readout off for players: done in Phase 13.)
 - Earning your power, then escapes.
 
 ## UI ideas from Project Flowerbed (owner, 2026-12-10)

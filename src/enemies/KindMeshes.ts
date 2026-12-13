@@ -9,9 +9,12 @@ import { Color, InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, type Obj
 import { LAYER } from '../core/Layers.js';
 import { makeEnemyBody, type EnemyKind } from './enemyBodies.js';
 import { KIND } from './enemyKinds.js';
+import { IMPS } from '../imps/impSettings.js';
 
-/** At most this many of one kind on the field at once. */
-export const PER_KIND = 8;
+/** At most this many of one kind drawn at once: the whole pool, so none is
+ *  ever invisible (review 2026-12-12: with 8, from about wave 18 the 9th
+ *  bruiser walked and hit you with no body). Only `n` are drawn. */
+export const PER_KIND = IMPS.max;
 
 interface KindDraw { body: InstancedMesh; glow: InstancedMesh; base: Color; glowColor: Color; n: number }
 

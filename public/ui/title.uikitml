@@ -149,6 +149,9 @@
     <div id="restart-button" class="plain"><span class="plain-text">Restart</span></div>
     <div id="title-button" class="plain"><span class="plain-text">Title screen</span></div>
   </div>
-  <div id="exit-button" class="plain"><span class="plain-text">Exit to Browser</span></div>
+  <div class="buttons">
+    <div id="exit-button" class="plain"><span class="plain-text">Exit to Browser</span></div>
+    <div id="debug-button" class="plain"><span id="debug-text" class="plain-text">Debug panel: Off</span></div>
+  </div>
   <span id="title-hint" class="hint">Point and pull the trigger</span>
 </div>

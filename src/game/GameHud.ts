@@ -42,7 +42,7 @@ export class GameHudSystem extends createSystem({}) {
   /** Best wave before this run (the saved one changes the moment you die). */
   private bestWaveBefore = 0;
   // Last values written, so text changes only when they do.
-  private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false, boss: -2, angry: false };
+  private last = { waves: false, hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false, boss: -2, angry: false };
 
   init(): void {
     void this.build();
@@ -105,9 +105,12 @@ export class GameHudSystem extends createSystem({}) {
     const onBreak = !!g.getValue(GameState, 'onBreak');
     const brk = Math.ceil(g.getValue(GameState, 'breakLeft') ?? 0);
     const left = g.getValue(GameState, 'left') ?? 0;
-    if (wave !== L.wave || onBreak !== L.onBreak || (onBreak && brk !== L.brk) || (!onBreak && left !== L.left)) {
-      L.wave = wave; L.onBreak = onBreak; L.brk = brk; L.left = left;
-      if (!g.getValue(GameState, 'waves')) {
+    const waves = !!g.getValue(GameState, 'waves');
+    // `waves` too: back on the title it turns off after the restart, and the
+    // wrist stayed on "Get ready" (review 2026-12-12).
+    if (wave !== L.wave || onBreak !== L.onBreak || waves !== L.waves || (onBreak && brk !== L.brk) || (!onBreak && left !== L.left)) {
+      L.wave = wave; L.onBreak = onBreak; L.brk = brk; L.left = left; L.waves = waves;
+      if (!waves) {
         this.set('wave-text', { text: 'Practice' });
         this.set('left-text', { text: '' });
       } else if (onBreak) {

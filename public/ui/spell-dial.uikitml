@@ -6,6 +6,10 @@
   tile with the controller and pulling the trigger, or flicking the right
   stick toward it and letting go. SpellDialSystem sets the levels, the ring
   on the current spell and the focus. Sizes in cm; scaled down in code.
+  No .tile:hover: the code lights the tile in focus (ray, touch or stick).
+  A hover style got stuck on the tile you clicked, because the dial closes
+  under the ray before the pointer can leave it. (No comments inside the
+  style block: the UIKitML parser rejects them.)
 -->
 <style>
   @font-face {
@@ -64,9 +68,6 @@
     justify-content: center;
     gap: 0.35;
     cursor: pointer;
-  }
-  .tile:hover {
-    background-color: rgba(40, 32, 14, 0.96);
   }
   .dot {
     width: 2.2;
