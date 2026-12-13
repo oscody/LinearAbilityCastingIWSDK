@@ -198,6 +198,35 @@ export function iceSmash(sr) {
   return normalize(x);
 }
 
+/** Ice 10× item 2: an enemy freezes solid: a quick rising crackle of ice forming. */
+export function iceFreeze(sr) {
+  const len = 0.42, n = Math.floor(sr * len), x = new Float32Array(n), r = noise(97);
+  const fizz = highpass(noiseBuf(n, 101), sr, 3500);
+  const ticks = Array.from({ length: 14 }, (_, k) => ({ at: 0.02 + 0.022 * k + 0.008 * r(), f: 3000 + 2500 * (r() + 1) }));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, u = t / len;
+    let s = fizz[i] * 0.7 * Math.min(1, t / 0.05) * Math.exp(-Math.max(0, t - 0.25) / 0.05);
+    for (const k of ticks) { const v = t - k.at; if (v > 0) s += 0.35 * Math.sin(2 * Math.PI * k.f * v) * env(v, 0.0005, 0.012); }
+    x[i] = s * (0.6 + 0.4 * u);
+  }
+  return normalize(x);
+}
+
+/** Ice 10× item 1: a shard shatters a frozen enemy: a bright glassy break and tinkling bits. */
+export function iceShatter(sr) {
+  const len = 0.8, n = Math.floor(sr * len), x = new Float32Array(n), r = noise(103);
+  const crack = highpass(noiseBuf(n, 107), sr, 2500);
+  const bits = Array.from({ length: 12 }, () => ({ f: 3200 + 2600 * (r() + 1), at: 0.03 + 0.25 * (r() + 1) / 2, d: 0.04 + 0.05 * (r() + 1) }));
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let s = crack[i] * 1.8 * env(t, 0.0008, 0.035);
+    s += 0.5 * Math.sin(2 * Math.PI * (1800 - 600 * Math.min(1, t / 0.1)) * t) * env(t, 0.001, 0.05);
+    for (const k of bits) { const u = t - k.at; if (u > 0) s += 0.3 * Math.sin(2 * Math.PI * k.f * u) * env(u, 0.0008, k.d); }
+    x[i] = s;
+  }
+  return normalize(x);
+}
+
 /** A stalker marks the floor under you: a rising hiss and screech (warning). */
 export function stalkerHiss(sr) {
   const len = 0.5, n = Math.floor(sr * len), x = new Float32Array(n);
@@ -345,6 +374,9 @@ export const SOUNDS = Object.freeze({
   whoosh: { make: whoosh, volume: 0.39 },
   iceSmash: { make: iceSmash, volume: 0.63 },
   stalkerHiss: { make: stalkerHiss, volume: 0.51 },
+  // Ice 10×: freezing and shattering (heard often: under the boss's blows).
+  iceFreeze: { make: iceFreeze, volume: 0.4 },
+  iceShatter: { make: iceShatter, volume: 0.5 },
   bossRoar: { make: bossRoar, volume: 0.67 },
   bossWarn: { make: bossWarn, volume: 0.41 },
   bossSlam: { make: bossSlam, volume: 0.68 },

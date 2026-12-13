@@ -45,7 +45,7 @@ const Role = Object.freeze({
 });
 
 const _impCentre = new Vector3(); // Phase 10
-const _impEffect = { damage: 0, slow: 0, knock: 0 };
+const _impEffect = { damage: 0, slow: 0, knock: 0, freeze: 0, ice: true };
 const _emit = {};
 const _pos = new Vector3();
 const _dir = new Vector3();
@@ -1373,6 +1373,7 @@ export class GlacierAbility extends Ability {
         _impEffect.damage = c.damage;
         _impEffect.slow = c.slowTime;
         _impEffect.knock = c.knock;
+        _impEffect.freeze = c.freezeTime;
         hitRing(impField.pool, _impCentre.x, _impCentre.z, Math.max(0, this.radius - c.ringWidth), r, _impEffect, this.impHits.mask);
       }
     }

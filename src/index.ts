@@ -39,7 +39,7 @@ World.create(
   world.registerSystem(StageSystem);
   world.registerSystem(CastSystem);
   // Phase 4 targeting: right controller (or mouse) -> floor aim.
-  // Phase 5: the ice spell's Shard form (levels 0-3). Before AimSystem, which fires it.
+  // Phase 5: the ice spell's Shard form (levels 0-4; 4 is a fan of five). Before AimSystem, which fires it.
   world.registerSystem(ShardSystem);
   world.registerSystem(AimSystem);
   // Phase 10: imps walk in through the gates. Spells hurt them (they read ImpSystem).

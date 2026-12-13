@@ -12,7 +12,7 @@ import { ObjectPool } from '../utils/ObjectPool.js';
  *
  * PORT NOTE: spells arrive one at a time (Phase 6: ice, then thunder, ...).
  * `ELEMENTS` still lists all six, and `cast()` no-ops on an unregistered id,
- * so nothing else has to know. The B button cycles through `PORTED_ELEMENTS`.
+ * so nothing else has to know. The B button cycles through `PICKABLE_ELEMENTS`.
  */
 const ABILITY_TYPES = {
   ice: IceAbility,
@@ -25,6 +25,9 @@ const ABILITY_TYPES = {
 
 /** The spells that exist so far, in `ELEMENTS` order (the source's slot order). */
 export const PORTED_ELEMENTS = ELEMENTS.filter((element) => element in ABILITY_TYPES);
+/** The spells you can pick (dial, B button). Owner 2026-12-13: not the glacier,
+ *  which is cast only through ice levels 9-10 (`borrowedSpell`). */
+export const PICKABLE_ELEMENTS = PORTED_ELEMENTS.filter((element) => element !== 'glacier');
 
 /**
  * PORT NOTE: the source ships 4. Quest renders two views on an 11-14 ms budget
@@ -51,6 +54,8 @@ export class AbilityManager {
   constructor(context) {
     this.ctx = context;
     this.active = [];
+    /** Spells on screen at once (`MAX_CONCURRENT`; raised by `?debug=nocool`). */
+    this.maxConcurrent = MAX_CONCURRENT;
     this.selected = ELEMENTS[0];
 
     this.pools = new Map();
@@ -110,7 +115,7 @@ export class AbilityManager {
     if (!ABILITY_TYPES[element]) return null;
 
     // Retire the oldest cast rather than letting the scene grow without bound.
-    if (this.active.length >= MAX_CONCURRENT) {
+    if (this.active.length >= this.maxConcurrent) {
       const oldest = this.active.shift();
       oldest.destroy();
       this.pools.get(oldest.element).release(oldest);

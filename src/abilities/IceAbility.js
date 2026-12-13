@@ -262,7 +262,10 @@ export class IceAbility extends Ability {
   get visibleDuration() {
     const c = this.config;
     const travel = this.length / Math.max(0.01, c.speed * settings.global.speed) + 0.04; // + the front's 0.08 s ease-in
-    return travel + Math.max(this.impactDuration + this.fadeDuration, c.frostLife * 1.3);
+    // Owner 2026-12-13: the cooldown counts from when the pillars have gone, not
+    // the floor frost (measured on the Quest: the frost left behind costs nothing;
+    // it used to add ~3-4 s to every wait).
+    return travel + this.impactDuration + this.fadeDuration;
   }
 
   /* ------------------------------------------------------------------ */
@@ -270,7 +273,7 @@ export class IceAbility extends Ability {
   /* ------------------------------------------------------------------ */
 
   /**
-   * Phase 12 E2: a fence (the line laid across, ice level 7+ with a twisted
+   * Phase 12 E2: a fence (the line laid across, ice level 6+ with a twisted
    * wrist). Set by the aim right after the cast: re-lays every spike evenly
    * along the line, full height, no cluster at the end.
    */
@@ -727,7 +730,7 @@ export class IceAbility extends Ability {
     const c = this.config;
     const s = upTo / Math.max(0.01, this.length);
     this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, upTo,
-      this._halfWidth(s, c), { damage: c.damage, slow: c.slowTime, knock: c.knock });
+      this._halfWidth(s, c), { damage: c.damage, slow: c.slowTime, knock: c.knock, freeze: c.freezeTime, ice: true });
   }
 
   onTravel(dt) {
@@ -751,7 +754,7 @@ export class IceAbility extends Ability {
     if (impField.pool) {
       // The terminal cluster: a ring of ice round the end point.
       const end = this.pointAt(1, _pos);
-      hitCircle(impField.pool, end.x, end.z, this._halfWidth(1, c), { damage: c.damage, slow: c.slowTime, knock: c.knock }, this.impHits.mask);
+      hitCircle(impField.pool, end.x, end.z, this._halfWidth(1, c), { damage: c.damage, slow: c.slowTime, knock: c.knock, freeze: c.freezeTime, ice: true }, this.impHits.mask);
     }
 
     // One scratch vector for the whole sequence: every consumer below copies

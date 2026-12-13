@@ -22,8 +22,9 @@ import { V2_ENABLED, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
 import { upgradeIceMaterialV2, upgradeIceMeshesV2 } from '../v2/IceCrystalsV2.js';
 import { FrostGridV2 } from '../v2/FrostGridV2.js';
 import { FrostCacheV2 } from '../v2/FrostCacheV2.js';
-import { DEBUG_CYCLE } from '../debug/DebugFlags.js';
+import { DEBUG_CYCLE, DEBUG_NO_COOLDOWN, NOCOOL_MAX_SPELLS } from '../debug/DebugFlags.js';
 import { groundHeightAt } from '../arena/layout.js';
+import { frostField } from '../imps/frostField.js';
 
 /**
  * Casting: the shared VFX services, the ability pool, and the per-frame order
@@ -99,6 +100,15 @@ export class CastSystem extends createSystem({}) {
     this.decals = V2_FROST_CACHE ? new FrostCacheV2(vfxScene, this.world.renderer)
       : V2_FROST_GRID ? new FrostGridV2(vfxScene)
       : V2_ENABLED ? new DecalSystemV2(vfxScene) : new DecalSystem(vfxScene);
+    // Owner 2026-12-13: every frost patch any spell lays also slows imps standing
+    // on it while it lasts (src/imps/frostField.js). One hook here, so no spell
+    // has to know. Invisible patches (the warm-up's, intensity 0) don't count.
+    const decals = this.decals as { spawn: (type: number, pos: Vector3, o?: { radius?: number; life?: number; intensity?: number }) => unknown };
+    const spawnDecal = decals.spawn.bind(decals);
+    decals.spawn = (type, pos, o = {}) => {
+      if (type === DecalType.FROST && (o.intensity ?? 1) > 0) frostField.add(pos.x, pos.z, o.radius ?? 2, o.life ?? 2);
+      return spawnDecal(type, pos, o);
+    };
     this.fissures = new FissureSystem(vfxScene);
     this.bursts = new BurstSystem(vfxScene);
     this.flash = new ScreenFlash();
@@ -131,6 +141,7 @@ export class CastSystem extends createSystem({}) {
     };
 
     this.abilities = new AbilityManager(this.ctx);
+    if (DEBUG_NO_COOLDOWN) this.abilities.maxConcurrent = NOCOOL_MAX_SPELLS;
 
     // Build every spell now and compile its shaders, so the first cast can't
     // hitch (VR_BEST_PRACTICES 1.11, 1.12). Ice gets its V2 upgrade first (it
@@ -179,6 +190,7 @@ export class CastSystem extends createSystem({}) {
     this.abilities.clear();
     this.particles.reset();
     this.decals.clear();
+    frostField.clear();
     this.fissures.clear();
     this.bursts.clear();
     this.lights.reset();

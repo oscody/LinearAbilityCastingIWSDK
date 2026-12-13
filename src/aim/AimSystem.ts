@@ -34,13 +34,14 @@ import {
   AdditiveBlending, createSystem, CylinderGeometry, Entity, InputComponent, MathUtils, Mesh, MeshBasicMaterial, Quaternion,
   Vector3, VisibilityState,
 } from '@iwsdk/core';
-import { ShardSystem, type ShardOptions, type SprayOptions } from '../shards/ShardSystem.js';
+import { ShardSystem, type ShardOptions } from '../shards/ShardSystem.js';
 import { AimIndicator } from '../effects/AimIndicator.js';
 import { ZoneIndicator } from '../effects/ZoneIndicator.js';
 import { CastSystem } from '../abilities/CastSystem.js';
-import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
+import { PICKABLE_ELEMENTS } from '../abilities/AbilityManager.js';
 import { CastShape, castShapeOf, settings } from '../config/settings.js';
-import { isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
+import { DEBUG_NO_COOLDOWN } from '../debug/DebugFlags.js';
+import { borrowedSpell, isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
 import { acrossLine, aimTarget, resolveAim, twisted } from './aimMath.js';
 import { ICE_WALL } from '../config/iceWall.js';
 import { AimState } from './AimState.js';
@@ -78,7 +79,7 @@ function isHeldForm(form: unknown): boolean {
 export class AimSystem extends createSystem({}) {
   /** The spell being aimed. Right B cycles through the ported spells (Phase 6). */
   public element = 'ice';
-  /** Level of each spell (Phase 5). Starts at the top level: today's full spell. */
+  /** Level of each spell (Phase 5). Unset = its lowest built level (0 today). */
   public levels = new Map<string, number>();
   /** Range and minimum range of the aimed spell at its level, refreshed each frame. */
   private rangeConfig = { minRange: 0, range: 0 };
@@ -105,7 +106,7 @@ export class AimSystem extends createSystem({}) {
    * Set it from a CDP script via the system instance; null in normal play.
    */
   public debugHold: { x: number; z: number; y?: number; fwd?: number; across?: boolean } | null = null;
-  /** Phase 12 E2: the ice line goes across (a fence) rather than ahead: wrist twisted, ice level 7+. */
+  /** Phase 12 E2: the ice line goes across (a fence) rather than ahead: wrist twisted, ice level 6+ (the wave; 7+ before 2026-12-13). */
   public across = false;
   private twistedNow = false;
   private shownAcross = false;
@@ -249,20 +250,37 @@ export class AimSystem extends createSystem({}) {
 
   /** Current level of the aimed spell. */
   get level(): number {
-    return this.levels.get(this.element) ?? maxLevel(this.element);
+    return this.levels.get(this.element) ?? minLevel(this.element);
   }
 
   /** Change the aimed spell's level (clamped). Test control until levels are earned. */
-  /** The form of the aimed spell at its level ('shard', 'frost'; undefined = ground eruption). */
+  /** The spell and level a cast really uses: ice 10 casts the Glacial Crown (owner
+   *  2026-12-13). Cooldown, level and the chip stay the aimed spell's. */
+  private get cast(): { element: string; level: number } {
+    return borrowedSpell(this.element, this.level, this.castOut); // no allocation per frame
+  }
+  private castOut = { element: 'ice', level: 0 };
+
+  /** The form of the aimed spell at its level ('shard', 'spark'...; undefined = ground eruption). */
+  /**
+   * Ice 10× (2026-12-13): ice shards (levels 0-4) cool down apart from the
+   * pillars and crowns, so you can freeze a group with a wall, flick down to
+   * shards and shatter them: one shared ice cooldown (5.7-8 s after a wall)
+   * outlasted every freeze (1-2.5 s), and nothing could be shattered.
+   */
+  private get cooldownKey(): string {
+    return this.element === 'ice' && this.form === 'shard' ? 'ice:shard' : this.element;
+  }
+
   get form(): string | undefined {
     return levelValue(this.element, this.level, 'form');
   }
 
   /** Switch to the next ported spell (wraps). Each spell keeps its own level and cooldown. */
   nextSpell(): void {
-    if (PORTED_ELEMENTS.length < 2) return;
-    const i = PORTED_ELEMENTS.indexOf(this.element);
-    this.element = PORTED_ELEMENTS[(i + 1) % PORTED_ELEMENTS.length];
+    if (PICKABLE_ELEMENTS.length < 2) return;
+    const i = PICKABLE_ELEMENTS.indexOf(this.element);
+    this.element = PICKABLE_ELEMENTS[(i + 1) % PICKABLE_ELEMENTS.length];
     // Two short pulses, unlike a level change's one.
     this.buzz(0.5, 30);
     setTimeout(() => this.buzz(0.5, 30), 110);
@@ -293,8 +311,9 @@ export class AimSystem extends createSystem({}) {
     // Right B = next spell. Not while aiming, for the same reason.
     const right = this.input.xr.gamepads.right;
     if (buttons && right && !this.armed && right.getButtonDown(InputComponent.B_Button)) this.nextSpell();
-    this.rangeConfig.range = levelValue(this.element, this.level, 'range');
-    this.rangeConfig.minRange = levelValue(this.element, this.level, 'minRange');
+    const cast = this.cast;
+    this.rangeConfig.range = levelValue(cast.element, cast.level, 'range');
+    this.rangeConfig.minRange = levelValue(cast.element, cast.level, 'minRange');
 
     this.camera.getWorldPosition(this.origin);
     // The caster's feet: the ground under the head, so a cast from the raised
@@ -310,8 +329,8 @@ export class AimSystem extends createSystem({}) {
     const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
     if (!this.paused) this.now += delta;
-    this.cooldownLeft = Math.max(0, (this.readyAt.get(this.element) ?? 0) - this.now);
-    this.cooldownTotal = this.cooldownTotals.get(this.element) ?? 0;
+    this.cooldownLeft = Math.max(0, (this.readyAt.get(this.cooldownKey) ?? 0) - this.now);
+    this.cooldownTotal = this.cooldownTotals.get(this.cooldownKey) ?? 0;
     const ready = this.cooldownLeft <= 0;
     if (this.readyBuzzPending && ready) {
       this.readyBuzzPending = false;
@@ -386,12 +405,12 @@ export class AimSystem extends createSystem({}) {
     // aimed where it points.
     const form = this.form;
     const heldForm = isHeldForm(form);
-    const shardForm = form === 'shard' || form === 'frost' || form === 'spark' || heldForm;
+    const shardForm = form === 'shard' || form === 'spark' || heldForm;
 
     resolveAim(this.origin, this.hasHit ? this.hit : null, this.rangeConfig, this.aim);
     this.direction.set(this.aim.dirX, 0, this.aim.dirZ);
-    // Ice from level 7: a twisted wrist lays the line across, centred where you aim.
-    this.across = this.twistedNow && this.element === 'ice' && this.level >= ICE_WALL.acrossFrom && !shardForm;
+    // Ice from level 6: a twisted wrist lays the line across, centred where you aim.
+    this.across = this.twistedNow && this.element === 'ice' && this.cast.element === 'ice' && this.level >= ICE_WALL.acrossFrom && !shardForm;
     if (this.across) acrossLine(this.origin, this.aim, ICE_WALL.acrossLength, this.fence);
 
     // While held, remember what the arrow shows. Letting go fires exactly that,
@@ -432,7 +451,7 @@ export class AimSystem extends createSystem({}) {
     const visible = this.reveal > 0.001;
     // Shard form shows a line from the hand instead of the floor arrow; an
     // area spell shows the circle (source's AimController: only one at a time).
-    const zoned = castShapeOf(this.element) === CastShape.ZONE;
+    const zoned = castShapeOf(this.cast.element) === CastShape.ZONE;
     this.indicator.setVisible(visible && !shardForm && !zoned);
     this.zone.setVisible(visible && !shardForm && zoned);
     if (visible && !shardForm && !zoned && this.across) {
@@ -442,7 +461,7 @@ export class AimSystem extends createSystem({}) {
     } else if (visible && !shardForm && !zoned) {
       this.indicator.update(this.origin, this.aim.yaw, this.aim.distance, this.reveal, this.aim.valid);
     } else if (visible && !shardForm && zoned) {
-      const radius = Math.max(0.05, Number(levelValue(this.element, this.level, 'zoneRadius') ?? 1));
+      const radius = Math.max(0.05, Number(levelValue(this.cast.element, this.cast.level, 'zoneRadius') ?? 1));
       this.zone.update(this.origin, this.aim.yaw, this.aim.distance, radius, this.rangeConfig.range, this.reveal, this.aim.valid);
     }
     this.aimLine.visible = visible && shardForm;
@@ -524,7 +543,8 @@ export class AimSystem extends createSystem({}) {
 
   /** The aimed spell's cooldown at its level (read each time, so edits apply). */
   private cooldownSeconds(): number {
-    return Math.max(0, levelValue(this.element, this.level, 'cooldown'));
+    const cast = this.cast;
+    return Math.max(0, levelValue(cast.element, cast.level, 'cooldown'));
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
@@ -573,9 +593,9 @@ export class AimSystem extends createSystem({}) {
     const held = this.heldCast;
     if (held && held.castSerial === this.heldSerial) held.letGo();
     this.heldCast = null;
-    const cooldown = this.cooldownSeconds();
-    this.readyAt.set(this.element, this.now + cooldown);
-    this.cooldownTotals.set(this.element, cooldown);
+    const cooldown = DEBUG_NO_COOLDOWN ? 0 : this.cooldownSeconds();
+    this.readyAt.set(this.cooldownKey, this.now + cooldown);
+    this.cooldownTotals.set(this.cooldownKey, cooldown);
     this.cooldownTotal = cooldown;
     this.cooldownLeft = cooldown;
     this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
@@ -587,25 +607,22 @@ export class AimSystem extends createSystem({}) {
     if (this.shownLegal) {
       this.casts++;
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
-      const spray = levelValue(this.element, this.level, 'spray') as SprayOptions | undefined;
       const range = this.rangeConfig.range;
       const handBolt = this.form === 'spark' || isHeldForm(this.form);
       if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
       const spawned = shard && this.shardSystem
         ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard)
-        : spray && this.shardSystem
-          ? this.shardSystem.spray(this.shownHandOrigin, this.shownHandDir, range, spray)
-          : handBolt
-            ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
-            : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.level, this.element, this.floorPose());
+        : handBolt
+          ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
+          : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.cast.level, this.cast.element, this.floorPose());
       // Phase 12 E2: tell ice it is a fence (it lays its pillars evenly along it).
       if (spawned && this.shownAcross) (spawned as unknown as { across: boolean }).across = true;
       // A spell that reports how long it stays on screen (ice) cools down from
       // when it has gone; the others count from the cast, as in the source.
       const lingers = spawned?.visibleDuration ?? 0;
-      const cooldown = lingers + this.cooldownSeconds();
-      this.readyAt.set(this.element, this.now + cooldown);
-      this.cooldownTotals.set(this.element, cooldown);
+      const cooldown = DEBUG_NO_COOLDOWN ? 0 : lingers + this.cooldownSeconds();
+      this.readyAt.set(this.cooldownKey, this.now + cooldown);
+      this.cooldownTotals.set(this.cooldownKey, cooldown);
       this.cooldownTotal = cooldown;
       this.cooldownLeft = cooldown;
       this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;

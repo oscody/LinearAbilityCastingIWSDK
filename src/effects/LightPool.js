@@ -2,7 +2,13 @@ import { PointLight } from '@iwsdk/core';
 import { settings } from '../config/settings.js';
 import { damp } from '../utils/math.js';
 
-const POOL_SIZE = 6;
+/** Ice 10× item 3 (2026-12-13): 3, was 6. Every lit surface checks every
+ *  pooled light on every pixel (even dark ones: `pointLightsSkipOff` only skips
+ *  the maths), so the spare three cost a level 8 ice cast ~2 ms a frame on the
+ *  Quest (15 → 13 ms). Play needs at most 3: two spells on screen
+ *  (`MAX_CONCURRENT`) and the beam's muzzle. A spell that finds none simply has
+ *  no light. */
+const POOL_SIZE = 3;
 
 /**
  * A fixed set of dynamic point lights shared by every ability.

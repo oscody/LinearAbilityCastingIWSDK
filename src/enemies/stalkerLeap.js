@@ -59,7 +59,7 @@ export function stepLeaps(p, dt, hx, hz, walls = null, c = LEAP) {
     const st = p.leap[i];
     if (st === LEAP_NONE) {
       p.leapCd[i] -= dt * (p.slow[i] > 0 ? c.slowRate : 1);
-      if (p.leapCd[i] > 0 || p.root[i] > 0) continue;
+      if (p.leapCd[i] > 0 || p.root[i] > 0 || (p.freeze && p.freeze[i] > 0)) continue;
       const dx = hx - p.x[i], dz = hz - p.z[i];
       const d = Math.hypot(dx, dz);
       if (d < c.min || d > c.max) continue;

@@ -103,6 +103,8 @@ export function stepBoss(p, bolts, dt, hx, hz, walls = null, wallRadius = 27.5, 
   for (let i = 0; i < p.max; i++) {
     if (!p.alive[i] || p.kind[i] !== KIND.boss) continue;
     if (p.dying[i] > 0) { p.atk[i] = ATK_NONE; continue; }
+    // Ice 10× (review 2026-12-13): frozen, its attack breaks off (a charge stops dead) and no new one starts.
+    if (p.freeze && p.freeze[i] > 0) { if (p.atk[i]) endAttack(p, i, c); continue; }
     const dx = hx - p.x[i], dz = hz - p.z[i];
     const d = Math.hypot(dx, dz) || 1e-6;
     const atk = p.atk[i];

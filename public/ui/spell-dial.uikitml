@@ -88,32 +88,27 @@
   <div class="tile" id="tile-ice" style="position-left: 16.5; position-top: 1.5">
     <div class="dot" style="background-color: #5fd0ff"></div>
     <span class="tile-name">Ice</span>
-    <span class="tile-level" id="level-ice">L10</span>
+    <span class="tile-level" id="level-ice">L0</span>
   </div>
-  <div class="tile" id="tile-thunder" style="position-left: 29.49; position-top: 9">
+  <div class="tile" id="tile-thunder" style="position-left: 30.77; position-top: 11.86">
     <div class="dot" style="background-color: #7fb4ff"></div>
     <span class="tile-name">Thunder</span>
-    <span class="tile-level" id="level-thunder">L10</span>
+    <span class="tile-level" id="level-thunder">L0</span>
   </div>
-  <div class="tile" id="tile-meteor" style="position-left: 29.49; position-top: 24">
+  <div class="tile" id="tile-meteor" style="position-left: 25.32; position-top: 28.64">
     <div class="dot" style="background-color: #ff8a3c"></div>
     <span class="tile-name">Meteor</span>
-    <span class="tile-level" id="level-meteor">L10</span>
+    <span class="tile-level" id="level-meteor">L0</span>
   </div>
-  <div class="tile" id="tile-beam" style="position-left: 16.5; position-top: 31.5">
+  <div class="tile" id="tile-beam" style="position-left: 7.68; position-top: 28.64">
     <div class="dot" style="background-color: #7ff0ff"></div>
     <span class="tile-name">Beam</span>
-    <span class="tile-level" id="level-beam">L10</span>
+    <span class="tile-level" id="level-beam">L0</span>
   </div>
-  <div class="tile" id="tile-snare" style="position-left: 3.51; position-top: 24">
+  <div class="tile" id="tile-snare" style="position-left: 2.23; position-top: 11.86">
     <div class="dot" style="background-color: #a98bff"></div>
     <span class="tile-name">Snare</span>
-    <span class="tile-level" id="level-snare">L10</span>
-  </div>
-  <div class="tile" id="tile-glacier" style="position-left: 3.51; position-top: 9">
-    <div class="dot" style="background-color: #8ee8ff"></div>
-    <span class="tile-name">Glacier</span>
-    <span class="tile-level" id="level-glacier">L10</span>
+    <span class="tile-level" id="level-snare">L0</span>
   </div>
   <div class="hub">
     <span class="hub-title" id="hub-title">Spells</span>

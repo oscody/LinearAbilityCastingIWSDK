@@ -1,6 +1,6 @@
 /**
  * Phase 12 E2 (devlog/Phase_12_Enemies/Plan.md): ice pillars as a wall.
- * While an ice line from level 5 up stands, it is a strip on the floor
+ * While an ice line from level 5 up (5-8; 9-10 are the crown) stands, it is a strip on the floor
  * (a capsule: segment A-B, radius r) that imps can't walk through. Pure,
  * no three.js, no allocation per frame: node-tested.
  *

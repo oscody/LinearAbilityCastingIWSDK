@@ -2,7 +2,7 @@
  * Phase 13 S7 (devlog/Phase_13_StartScreens/Plan.md): the spell dial and the
  * spell label, after Project Flowerbed's tool dial and tool chip (ideas only).
  *
- * - **Dial**: press A during play. Six round tiles open in front of the right
+ * - **Dial**: press A during play. Five round tiles open in front of the right
  *   controller (Ice on top, then clockwise Thunder, Meteor, Beam, Snare,
  *   Glacier), each with its level. Pick one by
  *   1. pointing the right ray at it and pulling the trigger,
@@ -27,7 +27,7 @@ import { TitleSystem } from './TitleSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
 import { ELEMENT_META } from '../config/settings.js';
-import { maxLevel } from '../config/levels.js';
+import { minLevel } from '../config/levels.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 
@@ -35,10 +35,11 @@ type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t:
 type Pausable = { stop(): void; play(): void; isPaused: boolean };
 
 /** Ring order, from the top, clockwise (matches spell-dial.uikitml). */
-const RING = ['ice', 'thunder', 'meteor', 'beam', 'snare', 'glacier'] as const;
-const NAMES: Record<string, string> = { ice: 'Ice', thunder: 'Thunder', meteor: 'Meteor', beam: 'Beam', snare: 'Snare', glacier: 'Glacier' };
+/** Owner 2026-12-13: no Glacier tile; ice levels 9-10 cast the Glacial Crown. Five tiles, an even pentagon. */
+const RING = ['ice', 'thunder', 'meteor', 'beam', 'snare'] as const;
+const NAMES: Record<string, string> = { ice: 'Ice', thunder: 'Thunder', meteor: 'Meteor', beam: 'Beam', snare: 'Snare' };
 /** Tile top-left corners in the 44 cm dial (cm), as in the uikitml; tiles are 11 cm. */
-const TILE_AT: ReadonlyArray<readonly [number, number]> = [[16.5, 1.5], [29.49, 9], [29.49, 24], [16.5, 31.5], [3.51, 24], [3.51, 9]];
+const TILE_AT: ReadonlyArray<readonly [number, number]> = [[16.5, 1.5], [30.77, 11.86], [25.32, 28.64], [7.68, 28.64], [2.23, 11.86]];
 
 /** Tile backgrounds: normal, and the tile in focus (as in spell-dial.uikitml). */
 const TILE_DARK = 'rgba(3, 4, 8, 0.94)';
@@ -195,7 +196,7 @@ export class SpellDialSystem extends createSystem({}) {
     if (this.turn && !this.turn.isPaused) this.turn.stop();
     // Levels and the ring on the current spell.
     RING.forEach((k) => {
-      this.el[`level-${k}`]?.setProperties({ text: `L${aim.levels.get(k) ?? maxLevel(k)}` });
+      this.el[`level-${k}`]?.setProperties({ text: `L${aim.levels.get(k) ?? minLevel(k)}` });
     });
     this.el[`level-${aim.element}`]?.setProperties({ text: `L${aim.level}` });
     this.markCurrent(aim.element);
@@ -263,7 +264,8 @@ export class SpellDialSystem extends createSystem({}) {
     if (mag >= FLICK) {
       // Up on the stick is -y; angle from the top, clockwise.
       const a = Math.atan2(axes.x, -axes.y);
-      const i = ((Math.round(a / (Math.PI / 3)) % 6) + 6) % 6;
+      const n = RING.length;
+      const i = ((Math.round(a / ((2 * Math.PI) / n)) % n) + n) % n;
       if (PORTED_ELEMENTS.includes(RING[i])) { this.flicked = i; this.setFocus(i); }
     } else if (mag < REST && this.flicked >= 0) {
       const i = this.flicked;

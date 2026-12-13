@@ -18,3 +18,10 @@ export const DEBUG_CYCLE = debug.includes('cycle');
  * reports and `window.__perf` run either way.
  */
 export const DEBUG_PANEL = debug.includes('panel');
+/**
+ * Stacking test (owner, 2026-12-13: how many casts fit before the frame rate
+ * drops, to choose shorter cooldowns). `?debug=nocool`: no cooldowns, and up
+ * to `NOCOOL_MAX_SPELLS` spells on screen at once instead of 2.
+ */
+export const DEBUG_NO_COOLDOWN = debug.includes('nocool');
+export const NOCOOL_MAX_SPELLS = 10;

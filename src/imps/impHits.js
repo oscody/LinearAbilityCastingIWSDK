@@ -9,7 +9,8 @@
  *   circle centre (cx, cz), `radius`
  *   ring   centre (cx, cz), between `inner` and `outer`
  *
- * An effect is `{ damage, slow?, root?, knock? }`: health off, seconds slowed,
+ * An effect is `{ damage, slow?, root?, knock?, freeze?, ice?, shatter? }`:
+ * health off, seconds slowed,
  * seconds rooted, metres pushed (away from the centre; along the line for a
  * line). Dying imps are not hit again. An optional `mask` (Uint8Array over
  * slots) skips imps already hit by this cast and marks the ones hit now, so a
@@ -24,6 +25,16 @@ export const FLASH_TIME = 0.12;
 /** Seconds of the death pop. */
 export const DEATH_TIME = 0.3;
 
+/** Ice 10× (owner 2026-12-13). A shard on a frozen enemy shatters it for
+ *  `shatterDamage` × and a burst of `burstDamage` within `burstRadius` m. */
+export const SHATTER = Object.freeze({ shatterDamage: 2, burstRadius: 1.6, burstDamage: 30, burstSlow: 2 });
+
+/** End a freeze now (shattered, or broken out of). The boss keeps its chill and its gap. */
+function thaw(p, i, def) {
+  p.freeze[i] = 0;
+  if (def?.chill) p.slow[i] = Math.max(p.slow[i], def.chill);
+}
+
 /**
  * Apply `effect` to imp `i`; push it `knock` metres along (kx, kz) (a unit vector).
  * Phase 11: `effect.tick` marks a steady drain (the snare's 0.25 s ticks): it
@@ -34,6 +45,22 @@ export const DEATH_TIME = 0.3;
 export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
   let damage = effect.damage;
+  const def = KINDS[p.kind[i]];
+  // Ice 10× item 1: a shard on a frozen enemy shatters it. Item 4: a hit that
+  // isn't ice frees a `breakout` kind (the bruiser) at once.
+  if (p.freeze && p.freeze[i] > 0 && !effect.freeze) {
+    if (effect.shatter) {
+      damage *= SHATTER.shatterDamage;
+      thaw(p, i, def);
+      p.shatters++;
+      if (p.shatterN < p.shatterX.length) {
+        p.shatterX[p.shatterN] = p.x[i]; p.shatterZ[p.shatterN] = p.z[i]; p.shatterSlot[p.shatterN] = i; p.shatterN++;
+      }
+    } else if (!effect.ice && def?.breakout) {
+      thaw(p, i, def);
+      p.breakouts++;
+    }
+  }
   if (!effect.tick && !effect.root && p.root[i] > 0 && damage > 0) {
     damage *= IMPS.comboDamage;
     p.combo[i] = IMPS.comboTime;
@@ -43,11 +70,29 @@ export function hurtImp(p, i, effect, kx, kz) {
   p.flash[i] = FLASH_TIME;
   if (!effect.tick) p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
+  if (effect.freeze && p.freeze) {
+    // Owner 2026-12-13: ice pillars and crowns freeze, each kind by its weakness.
+    // Item 4: not while it is still shaking off the last one (`refreezeGap`):
+    // then the ice only slows it.
+    const t = effect.freeze * (def?.iceWeak ?? 1);
+    if (p.iceImmune && p.iceImmune[i] > 0) {
+      p.slow[i] = Math.max(p.slow[i], t);
+    } else if (t > p.freeze[i]) {
+      if (!(p.freeze[i] > 0)) p.freezes++;
+      p.freeze[i] = t;
+      if (p.freezeMax) p.freezeMax[i] = t;
+      if (p.iceImmune && def?.refreezeGap) p.iceImmune[i] = t + def.refreezeGap;
+      if (def?.chill) p.slow[i] = Math.max(p.slow[i], t + def.chill);
+      p.windup[i] = 0; // a frozen swing never lands
+      if (p.leap[i]) cancelLeap(p, i); // a stalker frozen mid-leap drops (item 4)
+    }
+  }
   if (effect.root) {
     p.root[i] = Math.max(p.root[i], effect.root * (KINDS[p.kind[i]]?.rootShare ?? 1));
     if (p.leap[i]) cancelLeap(p, i); // Phase 12 E4: snare cancels a stalker's leap
   }
-  if (effect.knock) {
+  // Frozen in place: only the freezing hit itself (and a shatter, which has thawed it) pushes it (review 2026-12-13).
+  if (effect.knock && !(p.freeze && p.freeze[i] > 0 && !effect.freeze)) {
     const k = effect.knock * (KINDS[p.kind[i]]?.knock ?? 1); // big ones barely move
     p.x[i] += kx * k; p.z[i] += kz * k;
   }

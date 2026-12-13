@@ -51,6 +51,9 @@ export class GameSystem extends createSystem({}) {
   private landHits0 = 0;
   /** Phase 12 E5: bosses killed so far (health back for each). */
   private bossKills0 = 0;
+  /** Ice 10× item 2: freezes and shatters seen so far (a sound and a buzz for each new one). */
+  private freezes0 = 0;
+  private shatters0 = 0;
   /** Phase 12 E6: the enemies' sounds (made once the pool exists). */
   private ears: EnemyEars | null = null;
   private hits0 = 0;
@@ -176,6 +179,17 @@ export class GameSystem extends createSystem({}) {
     if (!this.ears) { this.ears = new EnemyEars(p.max); this.ears.reset(p, impField.walls, impField.bolts); }
     const heard = this.ears.listen(p, _head.x, _head.z, impField.walls, impField.bolts);
     for (let k = 0; k < heard; k++) { const o = this.ears.out[k]; this.audio.play(o.name as SoundName, o.loud, o.pitch); }
+    // Ice 10× item 2: hear and feel your ice freeze (one sound a frame however many) and shatter.
+    if (p.shatters !== this.shatters0) {
+      this.shatters0 = p.shatters;
+      this.audio.play('iceShatter', 1, 0.9 + 0.2 * Math.random());
+      this.buzz(0.6, 70);
+    }
+    if (p.freezes !== this.freezes0) {
+      this.freezes0 = p.freezes;
+      this.audio.play('iceFreeze', 1, 0.9 + 0.2 * Math.random());
+      this.buzz(0.3, 40);
+    }
     if (p.bossKills !== this.bossKills0) {
       this.bossKills0 = p.bossKills;
       this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.bossHeal);
@@ -233,6 +247,8 @@ export class GameSystem extends createSystem({}) {
     this.kills0 = impField.pool?.kills ?? 0;
     this.landHits0 = impField.pool?.landHits ?? 0;
     this.bossKills0 = impField.pool?.bossKills ?? 0;
+    this.freezes0 = impField.pool?.freezes ?? 0;
+    this.shatters0 = impField.pool?.shatters ?? 0;
     impField.bolts.clear();
     if (impField.pool) this.ears?.reset(impField.pool, impField.walls, impField.bolts);
     this.points0 = impField.pool?.points ?? 0;

@@ -57,6 +57,8 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
     p.age[i] += dt;
     if (p.slow[i] > 0) p.slow[i] = Math.max(0, p.slow[i] - dt);
     if (p.root[i] > 0) p.root[i] = Math.max(0, p.root[i] - dt);
+    if (p.freeze[i] > 0) p.freeze[i] = Math.max(0, p.freeze[i] - dt);
+    if (p.iceImmune[i] > 0) p.iceImmune[i] = Math.max(0, p.iceImmune[i] - dt);
     if (p.flash[i] > 0) p.flash[i] = Math.max(0, p.flash[i] - dt);
     if (p.combo[i] > 0) p.combo[i] = Math.max(0, p.combo[i] - dt);
     if (p.dying[i] > 0) {
@@ -83,10 +85,10 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
     // Phase 12 E3: a root holds an imp still; a bruiser or the boss only slows.
     // Phase 12 E3: winding up a swing, it plants its feet, so stepping back
     // dodges it (it followed you before, and the dodge never worked: Quest).
-    const held = (p.root[i] > 0 && !def.rootSlows) || p.windup[i] > 0;
+    const held = (p.root[i] > 0 && !def.rootSlows) || p.windup[i] > 0 || p.freeze[i] > 0;
     // Phase 12 E3: pressed against ice, a smasher stops and breaks it.
     let smashing = false;
-    if (def.smash > 0 && walls && walls.count > 0) {
+    if (def.smash > 0 && !(p.freeze[i] > 0) && walls && walls.count > 0) { // frozen, it can't smash (review 2026-12-13)
       const w = wallTouching(walls, x, z, R);
       if (w >= 0) {
         smashing = true;
@@ -152,8 +154,8 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
       const push = (minGap - e) * 0.5 / e;
       // A rooted imp holds its ground; the other takes the whole push.
       // Phase 12: so does the heavier one (bruiser, boss) against a lighter one.
-      const ri = p.root[i] > 0 || p.radius[i] > p.radius[j] + 0.1;
-      const rj = p.root[j] > 0 || p.radius[j] > p.radius[i] + 0.1;
+      const ri = p.root[i] > 0 || p.freeze[i] > 0 || p.radius[i] > p.radius[j] + 0.1;
+      const rj = p.root[j] > 0 || p.freeze[j] > 0 || p.radius[j] > p.radius[i] + 0.1;
       const wi = ri ? 0 : rj ? 2 : 1, wj = rj ? 0 : ri ? 2 : 1;
       p.x[i] -= ex * push * wi; p.z[i] -= ez * push * wi;
       p.x[j] += ex * push * wj; p.z[j] += ez * push * wj;
@@ -174,7 +176,8 @@ export function stepImps(p, dt, tx, tz, obs, c, walls = null) {
       x = obs[k * 3] + (ox / e) * rr;
       z = obs[k * 3 + 1] + (oz / e) * rr;
     }
-    if (walls && pushOut(walls, x, z, R, _out)) { x = _out[0]; z = _out[1]; }
+    // Frozen into the ice it was caught in (owner 2026-12-13): it stays put until it thaws.
+    if (walls && !(p.freeze[i] > 0) && pushOut(walls, x, z, R, _out)) { x = _out[0]; z = _out[1]; }
     const fromCentre = Math.hypot(x, z);
     if (fromCentre > c.wallRadius) { x *= c.wallRadius / fromCentre; z *= c.wallRadius / fromCentre; }
     const px = x - tx, pz = z - tz;

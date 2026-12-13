@@ -14,4 +14,9 @@ export const V2_ENABLED = vfx === 'v2'
   || bench === 'v2' || bench === 'remaining'
   || (V2_MANUAL && vfx !== 'original');
 export const V2_FROST_GRID = V2_ENABLED && params.get('work') === 'grid';
-export const V2_FROST_CACHE = V2_ENABLED && params.get('work') === 'cache';
+/** Cached frost: each patch's noise baked once into a texture, then read back.
+ *  The default since Ice 10× item 3 (2026-12-13): every measurement since
+ *  Phase 3 used it (`work=cache`), but the plain game URL drew live frost,
+ *  which cost a level 8 cast 18-39 ms a frame (14 ms cached) and grew from
+ *  cast to cast. `?work=live` brings the live frost back (`work=grid` the grid). */
+export const V2_FROST_CACHE = V2_ENABLED && params.get('work') !== 'live' && params.get('work') !== 'grid';

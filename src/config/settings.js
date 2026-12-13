@@ -242,10 +242,11 @@ export const settings = {
     minRange: 2.5, // closer than this and the cast is refused
     speed: 26.0, // how fast the fracture front travels, metres/second
     lifetime: 3.6, // seconds the field stands before it withdraws
-    cooldown: 5, // seconds after the ice has fully disappeared (crystals and frost) before it can be armed again; owner 2026-12-03
+    cooldown: 1, // seconds after the pillars have gone (not the floor frost) before it can be armed again; owner 2026-12-13 (was 5 after the frost, 2026-12-03)
     /* --- Phase 10: what it does to imps (levels 5-10; shards and spray carry their own) --- */
     damage: 100, // health off each imp the band crosses (imps have 100)
     slowTime: 2.4, // seconds slowed (source's ice)
+    freezeTime: 2.0, // seconds frozen solid by the pillars, × the kind's `iceWeak` (owner 2026-12-13)
     knock: 0.4, // metres pushed along the cast
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
@@ -290,10 +291,13 @@ export const settings = {
     sinkTime: 1.0, // seconds to withdraw into the floor
 
     /* --- the ice material --- */
-    colorDeep: '#3e737a', // the colour thick ice accumulates toward
-    colorIce: '#8adaff', // body
-    colorRim: '#f2feff', // fresnel edge
-    colorCore: '#638797', // the light trapped inside a fresh crystal
+    // 2026-12-12 owner: one ice colour for the game, the Glacial Crown's
+    // (glacier block below: colorGlass, colorPrismA/B, colorCore, colorEdge).
+    // Was deep '#3e737a', body '#8adaff', rim '#f2feff', core '#638797'.
+    colorDeep: '#0e4a66', // the colour thick ice accumulates toward (glacier glass)
+    colorIce: '#57f0ff', // body (glacier's cyan edge)
+    colorRim: '#8f9bff', // fresnel edge (glacier's violet edge)
+    colorCore: '#a8f4ff', // the light trapped inside a fresh crystal (glacier core)
     opacity: 0.92,
     depthTint: 1.15, // how fast the deep tint builds with thickness
     fresnel: 2.3,
@@ -1468,6 +1472,7 @@ export const settings = {
     ringWidth: 1.4, // metres inside the rim that the blades fill
     knock: 1.4, // metres the blades throw imps outward
     slowTime: 3.0, // seconds slowed
+    freezeTime: 2.5, // seconds frozen solid in the ring band, × the kind's `iceWeak` (owner 2026-12-13)
     castAnim: 'cast3', // which clip in `CAST_ANIMATIONS` the body throws
 
     /* --- where the front leaves the caster --- */

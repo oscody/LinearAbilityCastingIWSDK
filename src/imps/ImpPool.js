@@ -6,6 +6,9 @@
  */
 import { KINDS } from '../enemies/enemyKinds.js';
 
+/** Shatters one frame can queue for their burst (more are still shattered, without a burst). */
+export const SHATTER_QUEUE = 16;
+
 export class ImpPool {
   /** @param {number} max slots */
   constructor(max) {
@@ -18,6 +21,16 @@ export class ImpPool {
     /** Seconds left slowed, rooted, and of the hit flash. */
     this.slow = new Float32Array(max);
     this.root = new Float32Array(max);
+    /** Seconds frozen solid by ice pillars or a crown (owner 2026-12-13): no walking, swinging or leaping. */
+    this.freeze = new Float32Array(max);
+    /** The freeze it started with (for the thaw ring and shell), and seconds before it can freeze again. */
+    this.freezeMax = new Float32Array(max);
+    this.iceImmune = new Float32Array(max);
+    /** Ice 10× item 1: shatters waiting for their burst (ShardSystem drains them). */
+    this.shatterX = new Float32Array(SHATTER_QUEUE);
+    this.shatterZ = new Float32Array(SHATTER_QUEUE);
+    this.shatterSlot = new Int16Array(SHATTER_QUEUE);
+    this.shatterN = 0;
     this.flash = new Float32Array(max);
     /** Seconds left of the death pop (> 0: dying, no longer walks or takes hits). */
     this.dying = new Float32Array(max);
@@ -36,6 +49,10 @@ export class ImpPool {
     this.hits = 0;
     /** Phase 11 G6: snare combos landed, and per imp the seconds left of its combo burst. */
     this.combos = 0;
+    /** Ice 10×: freezes started, shatters, and bruisers that broke out (for buzzes, sounds and tests). */
+    this.freezes = 0;
+    this.shatters = 0;
+    this.breakouts = 0;
     this.combo = new Float32Array(max);
     /** Phase 12 health bars: health at spawn, and the trailing chunk (0..1 of it). */
     this.maxHp = new Float32Array(max);
@@ -125,6 +142,9 @@ export class ImpPool {
       this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;
+      this.freeze[i] = 0;
+      this.freezeMax[i] = 0;
+      this.iceImmune[i] = 0;
       this.flash[i] = 0;
       this.combo[i] = 0;
       this.dying[i] = 0;
@@ -150,5 +170,6 @@ export class ImpPool {
     this.alive.fill(0);
     this.count = 0;
     this._next = 0;
+    this.shatterN = 0; // no burst from before a restart (review 2026-12-13)
   }
 }

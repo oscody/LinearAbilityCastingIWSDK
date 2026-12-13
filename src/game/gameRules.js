@@ -30,6 +30,7 @@ export function impAttacks(p, dt, hx, hz, reach, every, dodge = 0.3) {
     if (!p.alive[i] || p.dying[i] > 0) { if (p.windup) p.windup[i] = 0; continue; }
     if (p.leap && p.leap[i]) continue; // a stalker marking or mid-leap: its landing is the hit
     if (p.atk && p.atk[i]) continue; // the boss mid-attack: the attack is the hit
+    if (p.freeze && p.freeze[i] > 0) { if (p.windup) p.windup[i] = 0; continue; } // frozen solid (owner 2026-12-13)
     if (p.attackCd[i] > 0) p.attackCd[i] = Math.max(0, p.attackCd[i] - dt);
     const dx = p.x[i] - hx, dz = p.z[i] - hz;
     const dd = dx * dx + dz * dz;

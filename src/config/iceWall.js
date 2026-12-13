@@ -1,12 +1,12 @@
 /**
  * Phase 12 E2 (devlog/Phase_12_Enemies/Plan.md): ice as a wall. Owner,
- * 2026-12-09: ice pillars (levels 5-10) are solid to imps; from level 7 a
+ * 2026-12-09: ice pillars (levels 5-8) are solid to imps; at levels 6-8 a
  * twist of the wrist while aiming lays the line across in front of you (a
  * fence) instead of straight ahead (a lane).
  */
 export const ICE_WALL = Object.freeze({
   /** First ice level whose line can be laid across. */
-  acrossFrom: 7,
+  acrossFrom: 6, // the wave (was 7 before the crown took ice 10, 2026-12-13)
   /** Length of the fence, metres (centred on where you aim). */
   acrossLength: 7,
   /** Half-width of the fence band, metres (the lane's flares out to 1.4-2.5). */

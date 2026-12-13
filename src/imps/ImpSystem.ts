@@ -8,6 +8,7 @@ import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
+import { frostField } from './frostField.js';
 import { HealthBars } from './HealthBars.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
@@ -16,6 +17,7 @@ import { stepLeaps, LEAP, LEAP_MARK } from '../enemies/stalkerLeap.js';
 import { LeapMarks } from '../enemies/LeapMarks.js';
 import { ATK_CHARGE, isAngry, stepBoss, warnTime } from '../enemies/bossAttacks.js';
 import { BossMarks } from '../enemies/BossMarks.js';
+import { FrozenMarks } from '../enemies/FrozenMarks.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -31,6 +33,8 @@ const _move = new Float32Array(2);
 // Tints (linear RGB): slowed, rooted, hit flash, death pop.
 const SLOW = new Color(0.12, 0.35, 0.95);
 const ROOT = new Color(0.1, 0.85, 0.45);
+/** Frozen solid by ice (owner 2026-12-13): pale ice blue. */
+const FROZEN = new Color(0.62, 0.9, 1.0);
 const FLASH = new Color(1.6, 1.4, 1.2);
 const POP = new Color(2.0, 1.1, 0.5);
 /** G6 snare combo burst: bright teal (the donor's 0x5effd8, pushed past 1 to glow). */
@@ -55,6 +59,8 @@ export class ImpSystem extends createSystem({}) {
   private marks!: LeapMarks;
   /** Phase 12 E5: the boss's floor warnings and bolts. */
   private bossMarks!: BossMarks;
+  /** Ice 10×: the ice shell and thaw ring on frozen enemies. */
+  private frozenMarks!: FrozenMarks;
   private angryShown = false;
   private time = 0;
   private bodyColor = new Color();
@@ -103,6 +109,11 @@ export class ImpSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => this.marks.dispose());
     this.bossMarks = new BossMarks(this.root, impField.bolts.max);
     this.cleanupFuncs.push(() => this.bossMarks.dispose());
+    this.frozenMarks = new FrozenMarks(this.root, this.pool.max);
+    this.cleanupFuncs.push(() => this.frozenMarks.dispose());
+    const warmFrozen = () => { this.frozenMarks.warm = 3; };
+    this.renderer.xr.addEventListener('sessionstart', warmFrozen);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFrozen));
     this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
@@ -178,6 +189,9 @@ export class ImpSystem extends createSystem({}) {
         for (let i = this.pool.max - 1; i >= 0 && this.pool.count > wanted; i--) this.pool.kill(i);
       }
     }
+    // Owner 2026-12-13: imps standing on frost stay slowed while it lasts.
+    frostField.step(dt);
+    frostField.chill(this.pool);
     this.camera.getWorldPosition(_head);
     stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
     stepBoss(this.pool, impField.bolts, dt, _head.x, _head.z, impField.walls, IMPS.wallRadius);
@@ -210,7 +224,8 @@ export class ImpSystem extends createSystem({}) {
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
       _c.copy(kind ? this.kindMeshes.base(kind) : this.bodyColor);
-      if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
+      if (p.freeze[i] > 0) _c.lerp(FROZEN, 0.5);
+      else if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
       else if (p.slow[i] > 0) _c.lerp(SLOW, 0.6);
       if (p.flash[i] > 0) _c.lerp(FLASH, p.flash[i] / FLASH_TIME);
       if (p.combo[i] > 0) {
@@ -269,6 +284,7 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < p.max; i++) if (p.alive[i] && p.kind[i] === KIND.boss && isAngry(p, i)) { angry = true; break; }
     if (angry !== this.angryShown) { this.angryShown = angry; this.bossMarks.setAngry(angry); }
     this.bossMarks.update(p, impField.bolts, groundHeightAt, this.time);
+    this.frozenMarks.update(p, groundHeightAt, this.time);
     this.camera.getWorldPosition(_head);
     this.bars.update(p, _head, groundHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;
