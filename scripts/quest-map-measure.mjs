@@ -108,6 +108,10 @@ await page.eval(`(async () => { const w = ${W};
   g.state.setValue(GameState, 'godMode', true);
   g.state.setValue(GameState, 'waves', false);
   g.restart();
+  // Always from the spawn, so every run sees the same view (a run left on a
+  // platform read 1.4 ms faster, 2026-12-14).
+  const L = w.getSystems().find(s => s.constructor.name === 'LocomotionSystem');
+  L.setPlayerPosition(new w.camera.position.constructor(0, 0.3, 0));
   return true; })()`);
 
 await sleep(3000); // warm up after Play

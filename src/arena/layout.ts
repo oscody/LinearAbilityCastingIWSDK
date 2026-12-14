@@ -289,6 +289,32 @@ export const PILLAR_PARTS = {
   jagged: 0.45,
 } as const;
 
+/**
+ * Phase 15 round 3 (owner picked "places to play"): low ruined platforms on
+ * the floor, high enough to need the jump (1.5 m) or the half-height step.
+ * They sit just inward of three braziers, 15 m out, where a search of the
+ * layout found the most room (3.1 m clear of every pillar, rubble and gate
+ * lane). High ground, not a safe spot: imps still come to the edge.
+ */
+export const RUIN = {
+  angles: [67.5, 247.5, 337.5],
+  radius: 15,
+  /** Top slab: width, and the height of its top (the walkable surface). */
+  size: 3.2,
+  height: 0.9,
+  capThickness: 0.14,
+  /** The step on the centre side: width, height, depth. */
+  step: [1.5, 0.45, 0.9] as const,
+  /** Floor circle the imps walk round (covers the step too). */
+  footprint: 2.3,
+  /** Broken column stub on one corner: radius and height range. */
+  stubRadius: 0.32,
+  stubMin: 0.5,
+  stubMax: 1.3,
+  /** Turn jitter (radians). */
+  jitter: 0.25,
+} as const;
+
 /** Phase 8: fake contact shadow at the foot of stone (vertex colour). */
 export const STONE_AO = { depth: 1.2, min: 0.45 } as const;
 
@@ -351,6 +377,20 @@ export interface ArenaLayout {
   walls: WallSpec[];
   cover: PillarSpec[];
   braziers: Array<{ x: number; z: number }>;
+  /** Phase 15: low ruined platforms you can jump onto. */
+  ruins: RuinSpec[];
+}
+
+/** Phase 15 round 3: a low ruined platform; its step faces the centre (`yaw`). */
+export interface RuinSpec {
+  x: number;
+  z: number;
+  /** Turn so the step (local -Z) faces the centre, plus a little jitter. */
+  yaw: number;
+  /** Which top corner the broken column stub stands on (0-3), and its height. */
+  stubCorner: number;
+  stubHeight: number;
+  footprint: number;
 }
 
 /** Point at compass `angle` and `radius` on the floor: [x, z]. */
@@ -527,5 +567,19 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
     return { x, z };
   });
 
-  return { pillars, gateposts, rubble, cliffs, walls, cover, braziers };
+  // Phase 15: its own random stream, so the rest of the arena is unchanged.
+  const randRuin = makeRandom(seed + 1515);
+  const ruins: RuinSpec[] = RUIN.angles.map((deg) => {
+    const [x, z] = compassToXZ((deg * Math.PI) / 180, RUIN.radius);
+    return {
+      x,
+      z,
+      yaw: Math.atan2(x, z) + (randRuin() - 0.5) * 2 * RUIN.jitter,
+      stubCorner: Math.floor(randRuin() * 4),
+      stubHeight: range(randRuin, RUIN.stubMin, RUIN.stubMax),
+      footprint: RUIN.footprint,
+    };
+  });
+
+  return { pillars, gateposts, rubble, cliffs, walls, cover, braziers, ruins };
 }

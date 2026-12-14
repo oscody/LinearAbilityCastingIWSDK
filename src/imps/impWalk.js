@@ -25,13 +25,14 @@ const _out = new Float32Array(2);
  * Every round obstacle on the floor as packed [x, z, radius] triples.
  * @param {{pillars: Array<{x:number,z:number,footprint:number}>, cover: Array<{x:number,z:number,footprint:number}>,
  *   gateposts: Array<{x:number,z:number,footprint:number}>, rubble: Array<{x:number,z:number,footprint:number}>,
+ *   ruins?: Array<{x:number,z:number,footprint:number}>,
  *   braziers: Array<{x:number,z:number}>}} layout `arenaLayout()`
  * @param {number} brazierFootprint
  * @returns {Float32Array}
  */
 export function buildObstacles(layout, brazierFootprint) {
   const list = [];
-  for (const group of [layout.pillars, layout.cover, layout.gateposts, layout.rubble]) {
+  for (const group of [layout.pillars, layout.cover, layout.gateposts, layout.rubble, layout.ruins ?? []]) {
     for (const o of group) list.push(o.x, o.z, o.footprint);
   }
   for (const b of layout.braziers) list.push(b.x, b.z, brazierFootprint);
