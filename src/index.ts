@@ -9,6 +9,7 @@ import { World } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
 import { FrameUniformSystem } from './core/FrameUniformSystem.js';
 import { StageSystem } from './world/StageSystem.js';
+import { SkySystem } from './world/SkySystem.js';
 import { CastSystem } from './abilities/CastSystem.js';
 import { AimSystem } from './aim/AimSystem.js';
 import { ShardSystem } from './shards/ShardSystem.js';
@@ -39,6 +40,7 @@ World.create(
   // that samples them.
   world.registerSystem(FrameUniformSystem, { priority: -10 });
   world.registerSystem(StageSystem);
+  world.registerSystem(SkySystem);
   world.registerSystem(CastSystem);
   // Phase 4 targeting: right controller (or mouse) -> floor aim.
   // Phase 5: the ice spell's Shard form (levels 0-4; 4 is a fan of five). Before AimSystem, which fires it.
