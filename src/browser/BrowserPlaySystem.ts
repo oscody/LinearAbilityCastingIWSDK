@@ -29,6 +29,10 @@ const SPAWN = new Vector3(0, PLATFORM.height, 0);
 const MOUSE_TURN = 0.0024;
 const TOUCH_TURN_PER_WIDTH = 3.4;
 const PITCH_LIMIT = 1.35;
+/** In menus the view levels out (per second, a smoothing rate), so a menu
+ *  opened while looking at the floor or the sky is in front of you. */
+const MENU_PITCH = -0.05;
+const MENU_LEVEL_RATE = 8;
 /** The walk speed IWSDK uses, restored after menus (where it is 0). */
 const MENU_SPEED = 0;
 
@@ -136,7 +140,7 @@ export class BrowserPlaySystem extends createSystem({}) {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   }
 
-  update(): void {
+  update(delta: number): void {
     const browser = inBrowserGame(this.world);
     if (!browser) {
       // The start screen: no walking behind it (WASD would move the view).
@@ -162,6 +166,8 @@ export class BrowserPlaySystem extends createSystem({}) {
     const locked = document.pointerLockElement === this.canvas;
     this.dot.style.display = playing && (locked || browserPlay.touch) ? 'block' : 'none';
     this.hint.style.display = playing && !locked && !browserPlay.touch ? 'block' : 'none';
+    // Menus: you can't look round, so the view levels to where the menu is.
+    if (!playing) this.pitch += (MENU_PITCH - this.pitch) * Math.min(1, delta * MENU_LEVEL_RATE);
     this.applyLook();
   }
 
