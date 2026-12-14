@@ -20,6 +20,7 @@ import { addPillars } from '../arena/pillars.js';
 import { addCentreRing, addPlatform } from '../arena/platform.js';
 import { addRuins } from '../arena/ruins.js';
 import { addBanners } from '../arena/banners.js';
+import { addSkyline } from '../arena/skyline.js';
 import { Batch, freeze } from '../arena/util.js';
 import { addWalls } from '../arena/walls.js';
 // Phase 15: moonlight and firelight on the stone material (patches it on import).
@@ -36,6 +37,7 @@ export function buildArena(seed?: number): Group {
   addBraziers(batch, layout);
   addRuins(batch, layout);
   addBanners(batch, layout);
+  addSkyline(batch, seed);
   addCentreRing(batch);
 
   const arena = batch.build('Arena');
