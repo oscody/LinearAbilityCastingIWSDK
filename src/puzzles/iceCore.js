@@ -1,0 +1,79 @@
+/**
+ * Phase 14 puzzle 2, "climb the broken pillar": the ice core's rules. Pure,
+ * no three.js, so tests can drive it. `IceCoreSystem` draws it and feeds it
+ * hands and positions; `stairsSpot.ts` says where the pillar is.
+ *
+ * An ice core floats over the broken pillar, too high to reach from the
+ * floor. Raise the ice step at its foot, climb up, take the core (grip in VR,
+ * F or the Claim button in the browser), carry it to the altar: touching the
+ * altar with it opens the altar (owner's defaults, 2026-12-14: touch to
+ * place; dying sends it back to the pillar).
+ *
+ *   pillar --take--> carried --at the sealed altar--> placed
+ *     ^                 |                                |
+ *     +----- a restart -+------ the altar seals again ---+
+ */
+
+export const ICE_CORE = Object.freeze({
+  /** Floats this high (m) over the pillar's walkable top. */
+  lift: 0.55,
+  /** VR: a hand this close (m) to the core can take it (grip). */
+  takeReach: 0.45,
+  /** Browser: stand on the pillar top within this distance (m, across the floor). */
+  browserReach: 1.0,
+  /** ...with your feet within this much (m) of the top. */
+  browserTopSlack: 0.4,
+  /** The carried core this close (m, across the floor) to the altar places it. */
+  placeReach: 1.0,
+});
+
+export const CORE_STATE = Object.freeze({ pillar: 'pillar', carried: 'carried', placed: 'placed' });
+
+export class IceCore {
+  constructor() {
+    /** Counters for sounds and tests (only go up). */
+    this.takes = 0;
+    this.places = 0;
+    /** @type {'left' | 'right'} The hand holding it. */
+    this.hand = 'right';
+    /** @type {string} pillar, carried or placed (`CORE_STATE`). */
+    this.state = CORE_STATE.pillar;
+    this.reset();
+  }
+
+  /** A fresh game: back on the pillar. */
+  reset() {
+    this.state = CORE_STATE.pillar;
+    this.hand = 'right';
+  }
+
+  /** @param {'left'|'right'} [hand] @returns {boolean} taken now */
+  take(hand = 'right') {
+    if (this.state !== CORE_STATE.pillar) return false;
+    this.state = CORE_STATE.carried;
+    this.hand = hand;
+    this.takes++;
+    return true;
+  }
+
+  /**
+   * The carried core is at (x, z); the altar is at (ax, az).
+   * Only a sealed altar takes it (an open one has nothing to open).
+   * @returns {boolean} placed now
+   */
+  tryPlace(x, z, ax, az, altarSealed) {
+    if (this.state !== CORE_STATE.carried || !altarSealed) return false;
+    if (Math.hypot(x - ax, z - az) > ICE_CORE.placeReach) return false;
+    this.state = CORE_STATE.placed;
+    this.places++;
+    return true;
+  }
+
+  /** The altar sealed again (a new wave after a claim): a new core on the pillar. */
+  altarSealed() {
+    if (this.state === CORE_STATE.placed) this.state = CORE_STATE.pillar;
+  }
+}
+
+/** The one core the game runs. */
+export const iceCore = new IceCore();

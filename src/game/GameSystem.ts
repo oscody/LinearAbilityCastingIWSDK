@@ -25,6 +25,7 @@ import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 import { firePuzzle } from '../puzzles/firePuzzle.js';
 import { iceStep } from '../puzzles/iceStep.js';
+import { iceCore } from '../puzzles/iceCore.js';
 
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
@@ -290,7 +291,8 @@ export class GameSystem extends createSystem({}) {
     // Phase 14: a new game lights the braziers, seals the altar (an open one
     // is lost) and starts ice back at level 1.
     firePuzzle.reset();
-    iceStep.reset(); // Phase 14 puzzle 2 test: the step goes back under the floor
+    iceStep.reset(); // Phase 14 puzzle 2: the step goes back under the floor
+    iceCore.reset(); // ...and the ice core back on the broken pillar
     this.world.getSystem(AimSystem)?.resetEarned();
     this.waves.reset();
     this.score = 0;

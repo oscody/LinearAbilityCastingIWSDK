@@ -46,6 +46,8 @@ first, you lose it.
   Owner 2026-12-14: no new ledge. Use the real broken pillar instead; an ice
   core on top is carried to the centre altar (the altar moved to the centre).
   The ice step itself works on the Quest (see Plan.md).
+  Built 2026-12-14 (Plan.md, "Puzzle 2 complete"): place the core by touching
+  the altar with it; dying sends it back to the pillar.
 - **Seal:** a breakable ice wall that knows which level hit it. Small to medium.
 
 ## Open questions

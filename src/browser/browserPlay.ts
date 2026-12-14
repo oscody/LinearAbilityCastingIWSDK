@@ -20,8 +20,12 @@ export const browserPlay = {
   trigger: 0,
   /** F, or the Claim button, held: squeeze at the altar crystal. */
   claim: false,
+  /** A press of F / Claim since the last frame: a quick tap counts even if it was let go before a frame ran (taking the ice core). */
+  claimTapped: false,
   /** Written by AltarSystem: close enough to the crystal to claim it. */
   nearAltar: false,
+  /** Phase 14 puzzle 2: standing by the ice core (F or the Claim button takes it). */
+  nearCore: false,
   /** Level change asked for this frame (+1 / -1), used up by AimSystem. */
   levelStep: 0,
   /** Set by BrowserPlaySystem: leave browser play (the menu's "Leave game"). */

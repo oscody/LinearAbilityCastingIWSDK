@@ -84,7 +84,7 @@ map after round 8. The per-round shots are there too.
 
 - The ruin platforms are new places to stand. In a real fight, check that
   enemies don't get stuck on them and that standing on one feels fair.
-- Puzzle 2 (broken pillar and ice core) is on hold, waiting on the owner's
+- Puzzle 2 (broken pillar and ice core) is built (2026-12-14, see Phase 14 Plan.md), was waiting on the owner's
   answers.
 
 ## Owner review (2026-12-14)

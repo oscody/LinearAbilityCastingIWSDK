@@ -1,6 +1,6 @@
 /**
  * Phase 14 puzzle 2 test, "ice stairs" (devlog/Phase_14_EarnPower/Plan.md):
- * a frost mark on the floor 5 m in front of the spawn. Lay an ice line
+ * a frost mark on the floor at the foot of the broken pillar (`stairsSpot.ts`). Lay an ice line
  * (pillars, ice 5+; `?debug=unlocked` to test early) across it and a
  * flat-topped ice step rises out of the mark: ground you can walk onto by
  * jumping, stand on, ride up, and jump from. It stands 15 s, cracks and
@@ -26,6 +26,7 @@ import { groundHeightAt } from '../arena/layout.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ICE_STEP, iceStep, STEP_STATE } from './iceStep.js';
+import { STAIRS } from './stairsSpot.js';
 
 const _top = new Vector3();
 const MARK_ICE = new Color(0.55, 0.85, 1.0);
@@ -44,7 +45,9 @@ export class IceStepSystem extends createSystem({}) {
 
   init(): void {
     this.game = this.world.getSystem(GameSystem);
-    const m = ICE_STEP, floor = groundHeightAt(m.x, m.z);
+    // Puzzle 2: the mark sits at the broken pillar's foot (it was a test spot 5 m ahead).
+    iceStep.mark = Object.freeze({ ...ICE_STEP, x: STAIRS.step.x, z: STAIRS.step.z });
+    const m = iceStep.mark, floor = groundHeightAt(m.x, m.z);
 
     // The mark: a frost ring on the floor that pulses, "put ice here".
     this.markMaterial = new MeshBasicMaterial({
@@ -86,7 +89,7 @@ export class IceStepSystem extends createSystem({}) {
     if (state?.getValue(GameState, 'stepStand')) {
       // Test only (the emulator's jump is unreliable): stand the player on the top.
       state.setValue(GameState, 'stepStand', false);
-      const m = ICE_STEP;
+      const m = iceStep.mark;
       _top.set(m.x, groundHeightAt(m.x, m.z) + m.height + 0.02, m.z);
       this.world.getSystem(LocomotionSystem)?.setPlayerPosition(_top);
     }
@@ -100,7 +103,7 @@ export class IceStepSystem extends createSystem({}) {
   }
 
   private draw(): void {
-    const m = ICE_STEP, lift = iceStep.lift;
+    const m = iceStep.mark, lift = iceStep.lift;
     const eased = 1 - (1 - lift) * (1 - lift) * (1 - lift);
     const floor = groundHeightAt(m.x, m.z);
     this.root.position.y = floor - (m.height + 0.1) * (1 - eased);

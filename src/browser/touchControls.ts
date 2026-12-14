@@ -104,7 +104,7 @@ export class TouchControls {
     this.tap(this.div('btn up', '+'), () => { browserPlay.levelStep = 1; });
     this.tap(this.div('btn down-lv', '−'), () => { browserPlay.levelStep = -1; });
     this.claimBtn = this.div('btn claim', 'Claim');
-    this.hold(this.claimBtn, (on) => { browserPlay.claim = on; });
+    this.hold(this.claimBtn, (on) => { browserPlay.claim = on; if (on) browserPlay.claimTapped = true; });
     this.tap(this.div('btn pause', '☰'), () => this.cb.pause());
     this.root.addEventListener('touchstart', this.onStart, { passive: false });
     this.root.addEventListener('touchmove', this.onMove, { passive: false });
@@ -126,8 +126,9 @@ export class TouchControls {
 
   /** Each frame: the Claim button only near the crystal. */
   update(): void {
-    this.claimBtn.classList.toggle('show', browserPlay.nearAltar);
-    if (!browserPlay.nearAltar && browserPlay.claim) browserPlay.claim = false;
+    const claimable = browserPlay.nearAltar || browserPlay.nearCore;
+    this.claimBtn.classList.toggle('show', claimable);
+    if (!claimable && browserPlay.claim) browserPlay.claim = false;
   }
 
   private releaseAll(): void {

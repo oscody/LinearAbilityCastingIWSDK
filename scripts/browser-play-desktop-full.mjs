@@ -18,7 +18,9 @@ const wait = (ms) => page.waitForTimeout(ms);
 const W = 'globalThis.FRAMEWORK_MCP_RUNTIME.world';
 const S = (n) => `${W}.getSystems().find(s => s.constructor.name === '${n}')`;
 const ev = (js) => page.evaluate(js);
-const BP = `(await import('/src/browser/browserPlay.ts')).browserPlay`;
+// The copy the game uses: after an edit, Vite serves the module as
+// browserPlay.ts?t=..., and a plain import would get a separate, unused copy.
+const BP = `(await import(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/src/browser/browserPlay.ts')).pop() ?? '/src/browser/browserPlay.ts')).browserPlay`;
 const GS = `(await import('/src/game/GameState.ts')).GameState`;
 const setGame = (field, value) => ev(`(async () => { ${S('GameSystem')}.state.setValue(${GS}, '${field}', ${JSON.stringify(value)}); })()`);
 const getGame = (field) => ev(`(async () => ${S('GameSystem')}.state.getValue(${GS}, '${field}'))()`);
@@ -197,6 +199,26 @@ const altar1 = await getGame('altar');
 check('holding F claims the altar', altar1 !== 'ready', `${altar0} -> ${altar1}, level ${ceil0} -> ${await ev(`${S('AimSystem')}.ceiling`)}`);
 await spawn(10, 0); await wait(600);
 check('away from the crystal: not near', !(await ev(`(async () => ${BP}.nearAltar)()`)));
+
+// 12b. Puzzle 2 (the ice core): a fresh game, stand on the broken pillar,
+// tap F to take the core, carry it to the altar, and it opens; dying sends a
+// carried core back. (Raising the step and the climb are checked by hand and
+// by tests/iceCore.test.mjs: no way to aim a cast reliably from here.)
+await setGame('restart', true); await wait(800);
+check('puzzle 2: the core starts on the pillar', (await getGame('core')) === 'pillar', await getGame('core'));
+await setGame('coreStand', true); await wait(800);
+check('puzzle 2: on the pillar top, next to the core', await ev(`(async () => ${BP}.nearCore)()`));
+await page.keyboard.press('KeyF'); await wait(400);
+check('puzzle 2: a tap of F takes the core', (await getGame('core')) === 'carried', await getGame('core'));
+await spawn(0.5, 0.5); await wait(800);
+check('puzzle 2: bringing it to the altar opens it', (await getGame('core')) === 'placed' && (await getGame('altar')) === 'open',
+  `${await getGame('core')}, altar ${await getGame('altar')}`);
+await setGame('restart', true); await wait(800);
+await spawn(8, 0); await wait(300);
+await setGame('coreTake', true); await wait(300);
+const carried = await getGame('core');
+await setGame('restart', true); await wait(800);
+check('puzzle 2: dying sends a carried core back', carried === 'carried' && (await getGame('core')) === 'pillar', `${carried} -> ${await getGame('core')}`);
 
 // 13. Game over: mouse let go, panel, Play again, Title screen.
 await spawn(0, 0); await wait(300);

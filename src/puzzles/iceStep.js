@@ -30,6 +30,7 @@ export const STEP_STATE = Object.freeze({ down: 'down', rising: 'rising', up: 'u
 
 export class IceStep {
   constructor(mark = ICE_STEP) {
+    /** @type {Readonly<Omit<typeof ICE_STEP, 'x' | 'z'> & { x: number, z: number }>} where it is (the game moves it to the broken pillar) */
     this.mark = mark;
     this.reset();
     /** Times it rose (only goes up; for sounds and tests). */

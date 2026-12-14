@@ -413,3 +413,59 @@ Emulator results:
 Still to test on the Quest: the jump onto it, the feel of the rise under your feet, and a real pillar line crossing the mark (needs ice level 5+, so `?debug=unlocked`).
 
 Quest test (owner, 2026-12-14, `?debug=unlocked,nocharge`): a level 5+ pillar line across the mark raised the step, and the owner could stand on it. Working on the headset.
+
+## Puzzle 2 complete: climb the broken pillar, carry the ice core — 2026-12-14
+
+Owner: "okay complete puzzle 2". The open questions were answered with my
+suggested defaults (owner didn't pick in the dialog): touch the altar with the
+core to place it; dying sends it back to the pillar; the sketch as drawn.
+
+How it plays:
+1. The frost mark is now at the foot of the arena's one broken cover pillar
+   (-7.07, -7.07), on the centre side, just clear of the plinth: step at
+   (-5.77, -5.77). `src/puzzles/stairsSpot.ts` works it out from the layout.
+2. A level 5+ pillar line across the mark raises the 1.2 m step (unchanged).
+3. Jump onto the step, then across a 0.62 m gap up to the pillar top at
+   1.94 m (too high from the floor: a jump is 1.5 m).
+4. The ice core floats over the top (spins, bobs, glows, and a faint beam
+   of light rises into the sky so you can find it). VR: hand at it, squeeze
+   grip. Browser: stand by it on top, tap F (phone: the Claim button).
+5. Carry it to the altar: touching the sealed altar sets it in and opens the
+   altar (`firePuzzle.openWithCore`), with the same rise, chime and frost
+   lines as the braziers. Claim after the wave as before.
+6. Dying (a restart) puts a carried core back. A new wave after a claim
+   puts a new core on the pillar.
+
+Files: `src/puzzles/iceCore.js` (rules), `src/puzzles/IceCoreSystem.ts`
+(look, take, carry, place, sounds, buzz; 3 draw calls), `stairsSpot.ts`,
+`firePuzzle.openWithCore`, GameState `core` (read only) and test hooks
+`coreTake`, `coreStand`. `tests/iceCore.test.mjs` (5 tests).
+
+Collider change: the broken cover pillar's walking collider used to be one
+box the width of the plinth (1.9 m), so its top would have had you standing
+on air 0.7 m beyond the visible stone. Now a low box for plinth and base, and
+an 8-sided column the size of the shaft whose top is the ground up there
+(`brokenShaftBlockers` in `src/arena/pillars.ts`).
+
+Bugs found while playing it in Chrome, fixed:
+- A quick tap of F was lost (down and up between two frames). Presses are
+  now recorded (`browserPlay.claimTapped`).
+- The carried core filled a third of the browser view. Smaller, further out.
+
+Checked:
+- Browser (owner's Chrome, LAN address): the whole thing played through with
+  the real game: cast, step up, jump to the step (1.21 m), jump to the pillar
+  top (1.95 m), F took the core, walked it to the altar: placed, altar open;
+  the claim with F; a new core after the next wave; dying while carrying.
+- VR (emulator): grip took the core on the pillar top; walking past the
+  altar with the stick placed it and opened the altar.
+- `scripts/browser-play-desktop-full.mjs`: 60/60 (5 new puzzle 2 checks).
+  Tests: 215 pass.
+- Quest, `quest-map-measure` fight: 15.04 then 14.69 ms (best 14.41; the
+  last runs were 14.44 / 14.56). No measurable cost. The 66 ms spike in the
+  first run didn't come back.
+
+Not done: the puzzle isn't tied to a tier, it's gated by itself (you need
+pillar ice to raise the step). The braziers still open the altar too if you
+drop back to shards. Owner to try the climb on the headset: the jump from the
+step to the pillar top, by feel.

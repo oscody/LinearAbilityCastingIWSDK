@@ -1,0 +1,81 @@
+// Phase 14 puzzle 2, "climb the broken pillar": the ice core's rules, the
+// spot by the broken pillar, and the ground on top of it.
+import './ts-loader.mjs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Raycaster, Vector3 } from 'three';
+
+const { IceCore, CORE_STATE, ICE_CORE } = await import('../src/puzzles/iceCore.js');
+const { FirePuzzle, ALTAR_STATE } = await import('../src/puzzles/firePuzzle.js');
+const { ICE_STEP } = await import('../src/puzzles/iceStep.js');
+const { STAIRS } = await import('../src/puzzles/stairsSpot.ts');
+const { buildArenaCollider } = await import('../src/scene-assets/arena-collider.scene-asset.ts');
+
+/** IWSDK's default jump height (m), as measured in Phase 16. */
+const JUMP = 1.5;
+
+test('take, carry, place at a sealed altar', () => {
+  const c = new IceCore();
+  assert.equal(c.state, CORE_STATE.pillar);
+  assert.equal(c.tryPlace(0, 0, 0, 0, true), false, 'nothing to place before taking it');
+  assert.equal(c.take('left'), true);
+  assert.equal(c.hand, 'left');
+  assert.equal(c.take('right'), false, 'only one core');
+  assert.equal(c.tryPlace(ICE_CORE.placeReach + 0.5, 0, 0, 0, true), false, 'too far from the altar');
+  assert.equal(c.tryPlace(0.3, 0.2, 0, 0, false), false, 'an open altar does not take it');
+  assert.equal(c.state, CORE_STATE.carried);
+  assert.equal(c.tryPlace(0.3, 0.2, 0, 0, true), true);
+  assert.equal(c.state, CORE_STATE.placed);
+  assert.equal(c.takes, 1);
+  assert.equal(c.places, 1);
+});
+
+test('placing it opens the altar; a new wave after the claim puts a new core on the pillar', () => {
+  const c = new IceCore(), fire = new FirePuzzle([{ x: 1, z: 0 }]);
+  c.take();
+  assert.ok(c.tryPlace(0, 0, 0, 0, fire.state === ALTAR_STATE.sealed));
+  assert.equal(fire.openWithCore(), true);
+  assert.equal(fire.state, ALTAR_STATE.open);
+  assert.equal(fire.openWithCore(), false, 'already open');
+  c.altarSealed(); // not sealed yet: nothing happens
+  fire.waveCleared();
+  assert.ok(fire.claim());
+  fire.waveStarted();
+  assert.equal(fire.state, ALTAR_STATE.sealed);
+  c.altarSealed();
+  assert.equal(c.state, CORE_STATE.pillar);
+});
+
+test('dying (a restart) sends a carried core back to the pillar', () => {
+  const c = new IceCore();
+  c.take();
+  c.reset();
+  assert.equal(c.state, CORE_STATE.pillar);
+});
+
+test('the pillar top is out of reach from the floor, but in reach from the ice step', () => {
+  const top = STAIRS.pillar.top;
+  assert.ok(top > JUMP + 0.3, `top ${top.toFixed(2)} m must be too high to jump to from the floor`);
+  const fromStep = top - ICE_STEP.height;
+  assert.ok(fromStep < JUMP - 0.4, `the climb from the step (${fromStep.toFixed(2)} m) must be easy`);
+  assert.ok(STAIRS.gap > 0.1 && STAIRS.gap < 1.2, `gap across ${STAIRS.gap.toFixed(2)} m`);
+  // The step stands toward the centre, clear of the pillar.
+  const d = Math.hypot(STAIRS.step.x, STAIRS.step.z), dp = Math.hypot(STAIRS.pillar.x, STAIRS.pillar.z);
+  assert.ok(d < dp, 'the step is on the centre side');
+});
+
+test('the walking collider has ground on the pillar top, and the core floats over it', () => {
+  const collider = buildArenaCollider();
+  collider.updateMatrixWorld(true);
+  const ray = new Raycaster(new Vector3(STAIRS.pillar.x, 10, STAIRS.pillar.z), new Vector3(0, -1, 0));
+  const hit = ray.intersectObject(collider)[0];
+  assert.ok(hit, 'something under the core');
+  assert.ok(Math.abs(hit.point.y - STAIRS.pillar.top) < 0.02, `ground at ${hit.point.y.toFixed(2)}, expected ${STAIRS.pillar.top.toFixed(2)}`);
+  // Off the shaft (over the plinth's corner) the ground is low: no standing on air.
+  const r = STAIRS.pillar.shaftRadius + 0.25;
+  const side = new Raycaster(new Vector3(STAIRS.pillar.x + r, 10, STAIRS.pillar.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
+  assert.ok(side && side.point.y < 1, `beside the shaft the ground is low (${side?.point.y.toFixed(2)})`);
+  // Nothing solid over the step's mark (it rises there).
+  const mark = new Raycaster(new Vector3(STAIRS.step.x, 10, STAIRS.step.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
+  assert.ok(mark && mark.point.y < 0.05, `the mark is on the floor (${mark?.point.y.toFixed(2)})`);
+});

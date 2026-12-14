@@ -39,7 +39,9 @@ if (typeof playAt === 'object') { if (mobile) await page.touchscreen.tap(playAt.
 await page.waitForTimeout(1500);
 console.log('after play', JSON.stringify(await state()));
 await page.screenshot({ path: OUT + `${mobile ? 'phone' : 'desk'}-2-playing.png` });
-const BP = `(await import('/src/browser/browserPlay.ts')).browserPlay`;
+// The copy the game uses: after an edit, Vite serves the module as
+// browserPlay.ts?t=..., and a plain import would get a separate, unused copy.
+const BP = `(await import(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/src/browser/browserPlay.ts')).pop() ?? '/src/browser/browserPlay.ts')).browserPlay`;
 if (!mobile) {
   await page.mouse.click(640, 500);
   await page.waitForTimeout(400);

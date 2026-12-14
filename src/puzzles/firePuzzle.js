@@ -146,6 +146,17 @@ export class FirePuzzle {
     if (this.state === ALTAR_STATE.open) this.state = ALTAR_STATE.ready;
   }
 
+  /**
+   * Phase 14 puzzle 2: the ice core was set on the altar. It puts the seal
+   * out like four frozen braziers do. @returns {boolean} opened now
+   */
+  openWithCore() {
+    if (this.state !== ALTAR_STATE.sealed) return false;
+    this.state = ALTAR_STATE.open;
+    this.opens++;
+    return true;
+  }
+
   /** A new wave starts: after a claim the fire is lit again. */
   waveStarted() {
     if (this.state === ALTAR_STATE.spent) {

@@ -29,5 +29,8 @@ export const GameState = createComponent('GameState', {
   stepUp: { type: Types.Boolean, default: false, help: 'Test hook: set true to raise the ice step as if an ice line crossed its mark' },
   stepStand: { type: Types.Boolean, default: false, help: 'Test hook: set true to put the player on top of the ice step (raise it first)' },
   step: { type: Types.String, default: 'down', help: 'Read only: the ice step (down, rising, up, sinking)' },
+  coreStand: { type: Types.Boolean, default: false, help: 'Test hook: set true to stand the player on the broken pillar top, by the ice core' },
+  coreTake: { type: Types.Boolean, default: false, help: 'Test hook: set true to put the ice core (puzzle 2) in your right hand' },
+  core: { type: Types.String, default: 'pillar', help: 'Read only: puzzle 2\'s ice core (pillar, carried, placed)' },
   altar: { type: Types.String, default: 'sealed', help: 'Phase 14: the ice altar: sealed (fire), open (wait for the wave to end), ready (touch to claim), spent' },
 });

@@ -227,7 +227,7 @@ export class BrowserPlaySystem extends createSystem({}) {
 
   private onKey = (down: boolean) => (e: KeyboardEvent): void => {
     if (!inBrowserGame(this.world) || browserPlay.touch || e.repeat) return;
-    if (e.code === 'KeyF') browserPlay.claim = down;
+    if (e.code === 'KeyF') { browserPlay.claim = down; if (down && !e.repeat) browserPlay.claimTapped = true; }
     if (!down || !this.playing()) return;
     if (e.code === 'KeyE') browserPlay.levelStep = 1;
     else if (e.code === 'KeyQ') browserPlay.levelStep = -1;

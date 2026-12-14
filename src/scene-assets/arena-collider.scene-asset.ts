@@ -12,10 +12,10 @@
 
 import { CylinderGeometry, BoxGeometry, Matrix4, Mesh } from '@iwsdk/core';
 import { cliffBlockers } from '../arena/cliffs.js';
-import { arenaLayout, COLLIDER_THICKNESS, FLOOR_SEGMENTS, GROUND_RADIUS } from '../arena/layout.js';
+import { arenaLayout, PILLAR, COLLIDER_THICKNESS, FLOOR_SEGMENTS, GROUND_RADIUS } from '../arena/layout.js';
 import { colliderMaterial } from '../arena/palette.js';
 import { brazierBlockers } from '../arena/braziers.js';
-import { pillarBlockers } from '../arena/pillars.js';
+import { brokenShaftBlockers, pillarBlockers } from '../arena/pillars.js';
 import { wallBlockers } from '../arena/walls.js';
 import { platformGeometry } from '../arena/platform.js';
 import { ruinBlockers } from '../arena/ruins.js';
@@ -24,6 +24,7 @@ import { freeze, mergeIndexed } from '../arena/util.js';
 export function buildArenaCollider(seed?: number): Mesh {
   const layout = arenaLayout(seed);
   const box = new BoxGeometry(1, 1, 1);
+  const shaft = new CylinderGeometry(1, 1, 1, PILLAR.segments);
   const ground = new CylinderGeometry(GROUND_RADIUS, GROUND_RADIUS, COLLIDER_THICKNESS, FLOOR_SEGMENTS / 2);
   const identity = new Matrix4();
 
@@ -32,6 +33,8 @@ export function buildArenaCollider(seed?: number): Mesh {
     { geometry: ground, matrix: new Matrix4().makeTranslation(0, -COLLIDER_THICKNESS / 2, 0) },
     { geometry: platformGeometry(), matrix: identity },
     ...pillarBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
+    // Phase 14 puzzle 2: broken cover pillars, climbable to their shaft top.
+    ...brokenShaftBlockers(layout).map((matrix) => ({ geometry: shaft, matrix })),
     ...cliffBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
     ...wallBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
     ...brazierBlockers(layout).map((matrix) => ({ geometry: box, matrix })),
