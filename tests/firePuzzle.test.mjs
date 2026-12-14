@@ -1,0 +1,108 @@
+// Phase 14 puzzle 1: freeze the braziers to open the altar; claim at the end of the wave.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ALTAR_STATE, FIRE_PUZZLE, FirePuzzle, freezeSeconds } from '../src/puzzles/firePuzzle.js';
+
+const SPOTS = [{ x: 10, z: 0 }, { x: 0, z: 10 }, { x: -10, z: 0 }, { x: 0, z: -10 }];
+const freezeAll = (p) => SPOTS.forEach((s) => p.landedAt(s.x, s.z));
+
+test('starts sealed with every fire lit', () => {
+  const p = new FirePuzzle(SPOTS);
+  assert.equal(p.state, ALTAR_STATE.sealed);
+  assert.equal(p.frozenCount, 0);
+});
+
+test('a shard landing by a brazier freezes it; far away does nothing', () => {
+  const p = new FirePuzzle(SPOTS);
+  assert.equal(p.landedAt(10.5, 0.5), 0);
+  assert.equal(p.landedAt(5, 5), -1);
+  assert.equal(p.frozenCount, 1);
+  assert.equal(p.freezes, 1);
+});
+
+test('a shard in the fire freezes it, but not below the bowl or above the flames', () => {
+  const p = new FirePuzzle(SPOTS);
+  assert.equal(p.inFire(0.3, 2, 10), 1);
+  assert.equal(p.inFire(-10, 0.5, 0), -1);
+  assert.equal(p.inFire(-10, FIRE_PUZZLE.flameTop + 0.1, 0), -1);
+});
+
+test('frozen braziers thaw; the fire comes back over the last seconds', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.landedAt(10, 0);
+  assert.equal(p.frozenAmount(0), 1);
+  p.step(FIRE_PUZZLE.thaw - 1);
+  assert.ok(p.frozenAmount(0) > 0 && p.frozenAmount(0) < 1);
+  p.step(2);
+  assert.equal(p.frozenCount, 0);
+});
+
+test('hitting a frozen brazier again restarts its thaw (not a second freeze)', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.landedAt(10, 0);
+  p.step(15);
+  p.landedAt(10, 0);
+  assert.equal(p.left[0], FIRE_PUZZLE.thaw);
+  assert.equal(p.freezes, 1);
+});
+
+test('all four frozen at once opens the altar; it waits for the wave to end', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  assert.equal(p.state, ALTAR_STATE.open);
+  assert.equal(p.claim(), false, 'not yet: the wave is still on');
+  p.step(60);
+  assert.equal(p.state, ALTAR_STATE.open, 'an open altar does not thaw shut');
+  p.waveCleared();
+  assert.equal(p.state, ALTAR_STATE.ready);
+  assert.equal(p.claim(), true);
+  assert.equal(p.claim(), false, 'once only');
+  assert.equal(p.state, ALTAR_STATE.spent);
+});
+
+test('three frozen and one thawed does not open it', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.landedAt(10, 0);
+  p.step(FIRE_PUZZLE.thaw);
+  SPOTS.slice(1).forEach((s) => p.landedAt(s.x, s.z));
+  assert.equal(p.state, ALTAR_STATE.sealed);
+});
+
+test('the next wave relights the fire after a claim, not before', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  p.waveStarted();
+  assert.equal(p.state, ALTAR_STATE.open, 'unclaimed: stays open');
+  p.waveCleared();
+  p.claim();
+  p.waveStarted();
+  assert.equal(p.state, ALTAR_STATE.sealed);
+  assert.equal(p.frozenCount, 0);
+});
+
+test('a restart (you died) loses an open altar', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  p.reset();
+  assert.equal(p.state, ALTAR_STATE.sealed);
+  assert.equal(p.frozenCount, 0);
+});
+
+test('charging freezes longer: L1 20 s, +5 a level, +5 overcharged, shards stop at L4', () => {
+  assert.equal(freezeSeconds(1), 20);
+  assert.equal(freezeSeconds(2), 25);
+  assert.equal(freezeSeconds(4), 35);
+  assert.equal(freezeSeconds(4, true), 40);
+  assert.equal(freezeSeconds(9), 35);
+});
+
+test('a weak hit never shortens a strong freeze; the ring shows the time left', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.landedAt(10, 0, 40);
+  p.step(10);
+  p.landedAt(10, 0, 20);
+  assert.equal(p.left[0], 30);
+  assert.equal(p.timeLeft(0), 0.75);
+  p.landedAt(10, 0, 40);
+  assert.equal(p.timeLeft(0), 1);
+});

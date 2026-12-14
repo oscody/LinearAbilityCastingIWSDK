@@ -16,6 +16,8 @@ import { PerfSystem } from './core/PerfSystem.js';
 import { CrystalBench } from './debug/CrystalBench.js';
 import { ImpSystem } from './imps/ImpSystem.js';
 import { GameSystem } from './game/GameSystem.js';
+import { IceStepSystem } from './puzzles/IceStepSystem.js';
+import { AltarSystem } from './puzzles/AltarSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
 import { TitleSystem } from './ui/TitleSystem.js';
 import { PanelKitSystem } from './ui/PanelKitSystem.js';
@@ -46,6 +48,8 @@ World.create(
   world.registerSystem(ImpSystem);
   // Phase 11: imps hit you, your health, game over and restart. After ImpSystem.
   world.registerSystem(GameSystem);
+  world.registerSystem(AltarSystem); // Phase 14 puzzle 1: freeze the braziers, claim at the altar
+  world.registerSystem(IceStepSystem); // Phase 14 puzzle 2 test: an ice step you can stand on
   // Phase 13 S4: panel pop, button feel, only visible panels updated. Before the panels' systems.
   world.registerSystem(PanelKitSystem);
   world.registerSystem(GameHudSystem);

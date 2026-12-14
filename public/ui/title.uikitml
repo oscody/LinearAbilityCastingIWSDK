@@ -136,7 +136,8 @@
   <span id="title-sub" class="sub">Hold the ruined courtyard with ice, thunder and fire.</span>
   <div id="title-controls" class="controls" style="display: none">
     <div class="row"><div class="key"><span class="key-text">Trigger</span></div><span class="what">Hold to aim, let go to cast</span></div>
-    <div class="row"><div class="key"><span class="key-text">B</span></div><span class="what">Next spell</span></div>
+    <div class="row"><div class="key"><span class="key-text">B</span></div><span class="what">Spell menu</span></div>
+    <div class="row"><div class="key"><span class="key-text">A</span></div><span class="what">Jump</span></div>
     <div class="row"><div class="key"><span class="key-text">Y / X</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk</span></div>
     <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Step out of glowing rings, lanes and marks</span></div>

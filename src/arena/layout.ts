@@ -228,6 +228,28 @@ export const BRAZIER = {
   footprint: 0.8,
 } as const;
 
+/**
+ * Phase 14 (owner 2026-12-14): the ice altar, in the centre of the spawn
+ * platform ("the altar should appear at the centre"). While sealed, only its
+ * fire ring and four gems lie on the platform; when all four braziers are
+ * frozen the stone rises out of the platform (`src/puzzles/AltarSystem.ts`).
+ * Not in the walking collider: you spawn standing where it rises.
+ */
+export const ALTAR = {
+  /** Height of the stone above the platform top: the crystal floats at ~1.35 m, chest height. */
+  height: 0.6,
+  /** Plinth half-width at the top and at the foot. */
+  topHalf: 0.3,
+  footHalf: 0.4,
+  /** The crystal floats this far above the stone. */
+  crystalLift: 0.45,
+  /** The fire ring on the platform, and the gems round it (one toward each brazier). */
+  ringRadius: 0.7,
+  gemRadius: 0.95,
+  /** Seconds for the stone to rise out of the platform (and sink back after a claim). */
+  riseTime: 1.4,
+} as const;
+
 /** Phase 8: the glowing ring round the platform and the marks pointing at the gates. */
 export const CENTRE_RING = {
   inner: 2.45,

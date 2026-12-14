@@ -27,7 +27,11 @@ const ABILITY_TYPES = {
 export const PORTED_ELEMENTS = ELEMENTS.filter((element) => element in ABILITY_TYPES);
 /** The spells you can pick (dial, B button). Owner 2026-12-13: not the glacier,
  *  which is cast only through ice levels 9-10 (`borrowedSpell`). */
-export const PICKABLE_ELEMENTS = PORTED_ELEMENTS.filter((element) => element !== 'glacier');
+/** Owner 2026-12-14 (Phase 14): only ice while we build earning power for it.
+ *  Thunder, meteor, beam and snare stay built (and loaded), just not pickable.
+ *  Put them back in this list to turn them on again. */
+export const ENABLED_SPELLS = ['ice'];
+export const PICKABLE_ELEMENTS = PORTED_ELEMENTS.filter((element) => element !== 'glacier' && ENABLED_SPELLS.includes(element));
 
 /**
  * PORT NOTE: the source ships 4. Quest renders two views on an 11-14 ms budget
@@ -123,6 +127,7 @@ export class AbilityManager {
 
     const ability = this.pools.get(element).acquire();
     ability.level = level; // undefined = the top level (the plain settings block)
+    ability.power = 1; // Phase 14: an overcharged cast sets its own after spawn
     ability.setPose?.(pose);
     ability.spawn(origin, direction, distance);
     this.active.push(ability);

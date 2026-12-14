@@ -1,0 +1,167 @@
+/**
+ * Phase 14 puzzle 1, "freeze the braziers" (devlog/Phase_14_EarnPower/concept/
+ * ice-puzzles/). Pure rules, no three.js, so tests can drive it.
+ *
+ * The altar is sealed by fire. Hit a brazier with ice and it freezes for
+ * `FIRE_PUZZLE.thaw` seconds. Freeze all of them at once and the seal goes
+ * out: the altar opens, but its power waits for the wave to be cleared (owner
+ * 2026-12-14: "you open the altar but it only activates at the end of the
+ * round"). Then touch its crystal to claim the power. A new wave relights the
+ * fire after a claim. Dying (a restart) loses an open altar.
+ *
+ *   sealed --all frozen--> open --wave cleared--> ready --claim--> spent
+ *     ^                                                              |
+ *     +------------------- next wave starts -------------------------+
+ */
+
+export const FIRE_PUZZLE = Object.freeze({
+  /** Seconds a frozen brazier stays frozen after a level 1 tap... */
+  thaw: 20,
+  /** ...plus this much per shard level above 1 (charging), and for an overcharge. */
+  perLevel: 5,
+  /** Shard levels stop at this one (5+ are pillars). */
+  topShardLevel: 4,
+  /** A shard landing on the floor this close (m, flat) to a brazier freezes it. */
+  floorReach: 1.3,
+  /** A shard flying through the fire: this close to the brazier's axis (m)... */
+  flameRadius: 0.8,
+  /** ...between these heights (m). The bowl is at 1.5 m, the flames reach ~3.2 m. */
+  flameBottom: 1.0,
+  flameTop: 3.3,
+  /** The last seconds of a thaw, when the fire starts to come back. */
+  warn: 3,
+});
+
+/**
+ * Owner 2026-12-14 (charge for longer ice): seconds a shard of `level` freezes
+ * a brazier for. L1 20 s, L2 25, L3 30, L4 35, an overcharge +5 (up to 40).
+ */
+export function freezeSeconds(level = 1, overcharged = false) {
+  const l = Math.max(1, Math.min(FIRE_PUZZLE.topShardLevel, Math.round(level)));
+  return FIRE_PUZZLE.thaw + FIRE_PUZZLE.perLevel * (l - 1 + (overcharged ? 1 : 0));
+}
+
+export const ALTAR_STATE = Object.freeze({ sealed: 'sealed', open: 'open', ready: 'ready', spent: 'spent' });
+
+export class FirePuzzle {
+  /** @param {ReadonlyArray<{x: number, z: number}>} spots the braziers */
+  constructor(spots = []) {
+    this.setSpots(spots);
+  }
+
+  /** @param {ReadonlyArray<{x: number, z: number}>} spots */
+  setSpots(spots) {
+    this.spots = spots;
+    /** Seconds of frozen left per brazier (0 = burning). */
+    this.left = new Float32Array(spots.length);
+    /** Seconds each brazier was frozen for (the steam shows left / full). */
+    this.full = new Float32Array(spots.length).fill(FIRE_PUZZLE.thaw);
+    this.reset();
+  }
+
+  /** A fresh game: every fire lit, the altar sealed. */
+  reset() {
+    this.left.fill(0);
+    this.state = ALTAR_STATE.sealed;
+    /** Counters for sounds and tests (only ever go up). */
+    this.freezes = this.freezes ?? 0;
+    this.opens = this.opens ?? 0;
+    this.claims = this.claims ?? 0;
+  }
+
+  /** Braziers frozen now. */
+  get frozenCount() {
+    let n = 0;
+    for (let i = 0; i < this.left.length; i++) if (this.left[i] > 0) n++;
+    return n;
+  }
+
+  /** 0 = burning .. 1 = frozen, easing back to 0 over the last `warn` seconds. */
+  frozenAmount(i) {
+    if (this.state !== ALTAR_STATE.sealed) return 1;
+    return Math.min(1, this.left[i] / FIRE_PUZZLE.warn);
+  }
+
+  /** Time left as a share: 1 = just frozen .. 0 = the fire is back. */
+  timeLeft(i) {
+    return this.full[i] > 0 ? this.left[i] / this.full[i] : 0;
+  }
+
+  /**
+   * Freeze brazier `i` for `seconds` (if the fire still matters).
+   * @param {number} i @param {number} [seconds] @returns {boolean} it froze now
+   */
+  freeze(i, seconds = FIRE_PUZZLE.thaw) {
+    if (this.state !== ALTAR_STATE.sealed || i < 0) return false;
+    const was = this.left[i] > 0;
+    // Hit again: its timer starts over, but a weak hit never shortens a strong one.
+    if (seconds >= this.left[i]) { this.left[i] = seconds; this.full[i] = seconds; }
+    if (!was) this.freezes++;
+    if (this.frozenCount === this.left.length) {
+      this.state = ALTAR_STATE.open;
+      this.opens++;
+    }
+    return !was;
+  }
+
+  /**
+   * A shard landed on the floor at (x, z).
+   * @param {number} x @param {number} z @param {number} [seconds] @returns {number} the brazier frozen, or -1
+   */
+  landedAt(x, z, seconds = FIRE_PUZZLE.thaw) {
+    const i = this.nearest(x, z, FIRE_PUZZLE.floorReach);
+    if (i >= 0) this.freeze(i, seconds);
+    return i;
+  }
+
+  /**
+   * A flying shard is at (x, y, z).
+   * @param {number} x @param {number} y @param {number} z @param {number} [seconds] @returns {number} the brazier whose fire it is in, or -1
+   */
+  inFire(x, y, z, seconds = FIRE_PUZZLE.thaw) {
+    if (y < FIRE_PUZZLE.flameBottom || y > FIRE_PUZZLE.flameTop) return -1;
+    const i = this.nearest(x, z, FIRE_PUZZLE.flameRadius);
+    if (i >= 0) this.freeze(i, seconds);
+    return i;
+  }
+
+  /** @returns {number} the brazier within `reach` (flat) of (x, z), or -1 */
+  nearest(x, z, reach) {
+    let best = -1, bestD = reach * reach;
+    for (let i = 0; i < this.spots.length; i++) {
+      const dx = x - this.spots[i].x, dz = z - this.spots[i].z, d = dx * dx + dz * dz;
+      if (d <= bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  /** Time passes: frozen braziers thaw while the altar is still sealed. */
+  step(dt) {
+    if (this.state !== ALTAR_STATE.sealed) return;
+    for (let i = 0; i < this.left.length; i++) this.left[i] = Math.max(0, this.left[i] - dt);
+  }
+
+  /** The wave was cleared: an open altar becomes ready to claim. */
+  waveCleared() {
+    if (this.state === ALTAR_STATE.open) this.state = ALTAR_STATE.ready;
+  }
+
+  /** A new wave starts: after a claim the fire is lit again. */
+  waveStarted() {
+    if (this.state === ALTAR_STATE.spent) {
+      this.left.fill(0);
+      this.state = ALTAR_STATE.sealed;
+    }
+  }
+
+  /** Touch the crystal. @returns {boolean} the power was claimed now */
+  claim() {
+    if (this.state !== ALTAR_STATE.ready) return false;
+    this.state = ALTAR_STATE.spent;
+    this.claims++;
+    return true;
+  }
+}
+
+/** The one puzzle the game runs (`AltarSystem` gives it the braziers). */
+export const firePuzzle = new FirePuzzle();

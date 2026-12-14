@@ -22,6 +22,8 @@ import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
+import { firePuzzle } from '../puzzles/firePuzzle.js';
+import { iceStep } from '../puzzles/iceStep.js';
 
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
@@ -60,6 +62,9 @@ export class GameSystem extends createSystem({}) {
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
   public audio!: GameAudio;
+  /** Phase 14: the aim, for the charging hum; time for its wobble. */
+  private aim?: AimSystem;
+  private humClock = 0;
   /** Gates take turns (from a random one each wave), so a wave comes from all sides. */
   private gateTurn = 0;
   private spawnOne = (kindName: string, health: number, speed: number): boolean => {
@@ -82,6 +87,21 @@ export class GameSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFlash));
     this.audio = new GameAudio();
     this.cleanupFuncs.push(() => this.audio.dispose());
+    // Phase 14 hold-to-charge: a rising chime for each step climbed.
+    const aim = this.world.getSystem(AimSystem);
+    this.aim = aim;
+    if (aim) {
+      aim.onChargeStep = (frac, top) => this.audio.play('chargeStep', top ? 1 : 0.6 + 0.3 * frac, 0.9 + 0.8 * frac);
+      // An overcharged cast: a bright crack on top of the spell.
+      aim.onOvercharge = () => this.audio.play('iceShatter', 1.4, 1.5);
+      // A backfire: it bursts in your hand. Hurts like a hit (not in god mode).
+      aim.onBackfire = (damage) => {
+        this.audio.play('backfire');
+        if (this.state.getValue(GameState, 'over')) return;
+        if (!this.state.getValue(GameState, 'godMode')) this.you.health = Math.max(0, this.you.health - damage);
+        this.flashLeft = GAME.hurtFlashTime;
+      };
+    }
     // The Quest starts audio suspended, and entering VR from the browser's
     // own button is no user gesture (lesson 7.3): try on every change of
     // view, and below on every trigger pull until it runs. Quiet while the
@@ -100,6 +120,7 @@ export class GameSystem extends createSystem({}) {
       if (pad?.getButtonDown(InputComponent.Trigger)) this.audio.wake();
     }
     if (s.getValue(GameState, 'restart')) { s.setValue(GameState, 'restart', false); this.restart(); }
+    this.chargeHum(dt);
 
     if (s.getValue(GameState, 'over')) {
       this.flash.set(0.55); // the view stays red while you're dead
@@ -144,11 +165,13 @@ export class GameSystem extends createSystem({}) {
         this.gateTurn = (Math.random() * 4) | 0;
         this.buzz(0.5, 120);
         this.audio.play('waveStart');
+        firePuzzle.waveStarted(); // Phase 14: after a claim, the braziers light again
       } else if (event === 'cleared') {
         this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.breakHeal);
         this.saveBest();
         this.buzz(0.4, 60);
         this.audio.play('waveCleared');
+        firePuzzle.waveCleared(); // Phase 14: an open altar is now yours to claim
       }
       s.setValue(GameState, 'wave', this.waves.wave);
       s.setValue(GameState, 'onBreak', this.waves.onBreak);
@@ -215,6 +238,25 @@ export class GameSystem extends createSystem({}) {
     if (this.you.health <= 0) this.gameOver();
   }
 
+  /**
+   * Phase 14 idea 6: a hum while charging, rising through each step, a jump
+   * up at each new step, steady with a shimmer at full charge, and a fast
+   * warble in the overcharge window. Silent when not charging.
+   */
+  private chargeHum(dt: number): void {
+    const aim = this.aim;
+    if (!aim || aim.chargeTier < 0 || aim.chargeOpen < 2) { this.audio.setHum(0, 1); return; }
+    this.humClock += dt;
+    // From 0.75 at the first level to 1.35 at the top, a little more as each level fills.
+    const frac = aim.chargeOpen > 1 ? aim.chargeTier / (aim.chargeOpen - 1) : 1;
+    const full = aim.chargeTier === aim.chargeOpen - 1;
+    let pitch = (0.75 + 0.6 * frac) * (1 + (full ? 0 : 0.06 * aim.chargeProgress));
+    let level = 0.7 + 0.3 * aim.chargeProgress;
+    if (full) level = 1 + 0.15 * Math.sin(this.humClock * 12);
+    if (aim.overcharge === 1) { pitch *= 1 + 0.05 * Math.sin(this.humClock * 45); level = 1.4; }
+    this.audio.setHum(level, pitch);
+  }
+
   private gameOver(): void {
     const s = this.state;
     s.setValue(GameState, 'over', true);
@@ -242,6 +284,11 @@ export class GameSystem extends createSystem({}) {
     this.flash.set(0);
     impField.pool?.clear();
     impField.frozen = false;
+    // Phase 14: a new game lights the braziers, seals the altar (an open one
+    // is lost) and starts ice back at level 1.
+    firePuzzle.reset();
+    iceStep.reset(); // Phase 14 puzzle 2 test: the step goes back under the floor
+    this.world.getSystem(AimSystem)?.resetEarned();
     this.waves.reset();
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;

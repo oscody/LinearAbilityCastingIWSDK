@@ -66,6 +66,8 @@ const AIM_FRAGMENT = /* glsl */ `
   uniform float uReveal;       // 0..1 sweep-out when the cast is armed
   uniform float uInvalid;      // 1 when the target is inside the minimum range
   uniform float uOpacity;
+  uniform float uCharge;       // Phase 14: 0..1 toward the next step, filling tail to tip
+  uniform float uChargeFlash;  // Phase 14: 1 on reaching a step, fading
   uniform vec3  uColorCore;
   uniform vec3  uColorEdge;
   uniform vec3  uColorInvalid;
@@ -167,9 +169,18 @@ const AIM_FRAGMENT = /* glsl */ `
     float sweep = smoothstep(front + 0.25, front - 0.15, p.y);
     float sweepEdge = smoothstep(0.35, 0.0, abs(p.y - front)) * step(uReveal, 0.999);
 
+    /* ---- Phase 14 hold-to-charge (both 0 when not charging) ---- */
+    // A bright core fills the shaft from the tail toward the tip as the next
+    // step nears; reaching a step flashes the whole arrow and the rosette.
+    float chargeFront = uStart + uCharge * (length_ - uStart);
+    float chargeCore = body * smoothstep(chargeFront + 0.1, chargeFront - 0.1, p.y)
+                     * step(0.001, uCharge) * (1.0 - depth * 0.6);
+    float chargeTip = smoothstep(0.3, 0.0, abs(p.y - chargeFront)) * body * step(0.001, uCharge) * step(uCharge, 0.999);
+
     /* ---- assemble ---- */
-    float fill = body * wash * uFill;
-    float lines = outline * uEdgeGlow + ring + arc + glyph;
+    float fill = body * wash * uFill * (1.0 + uChargeFlash * 1.5);
+    float lines = outline * uEdgeGlow * (1.0 + uChargeFlash) + ring + arc + glyph * (1.0 + uChargeFlash * 2.0)
+                + chargeCore * 0.35 + chargeTip * 0.8;
 
     float alpha = clamp(fill + lines + sweepEdge * 0.6, 0.0, 1.0) * sweep * uOpacity;
     if (alpha < 0.004) discard;
@@ -238,6 +249,8 @@ export class AimIndicator {
         uReveal: { value: 0 },
         uInvalid: { value: 0 },
         uOpacity: { value: 1 },
+        uCharge: { value: 0 },
+        uChargeFlash: { value: 0 },
         uColorCore: { value: new Color(0.92, 0.98, 1) },
         uColorEdge: { value: new Color(0.24, 0.7, 1) },
         uColorInvalid: { value: new Color(1, 0.41, 0.36) }
@@ -336,6 +349,15 @@ export class AimIndicator {
 
   setVisible(visible) {
     this.mesh.visible = visible;
+  }
+
+  /**
+   * Phase 14 hold-to-charge: how far toward the next step (0..1, 0 = not
+   * charging) and the step flash (1 on reaching a step, fading to 0).
+   */
+  setCharge(charge, flash) {
+    this.material.uniforms.uCharge.value = charge;
+    this.material.uniforms.uChargeFlash.value = flash;
   }
 
   dispose() {

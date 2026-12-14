@@ -16,6 +16,7 @@ import { getColor } from '../utils/color.js';
 import { hitCircle, hurtImp, impField, impOnSegment } from '../imps/impField.js';
 import { IMPS } from '../imps/impSettings.js';
 import { SHATTER } from '../imps/impHits.js';
+import { firePuzzle, freezeSeconds } from '../puzzles/firePuzzle.js';
 
 /**
  * The ice spell's Shard form (levels 0-4; level 4 fans five shards out,
@@ -63,6 +64,8 @@ type Shard = {
   pos: Vector3; dir: Vector3; speed: number; range: number; travelled: number;
   shatter: boolean; frostTrail: boolean; nextFrost: number; size: number;
   damage: number; splash: number; slow: number;
+  /** Phase 14: seconds it freezes a brazier for (more when charged). */
+  freeze: number;
 };
 type Spike = { mesh: Object3D; alive: boolean; age: number; height: number };
 
@@ -166,7 +169,7 @@ export class ShardSystem extends createSystem({}) {
       this.root.add(trail);
       this.shards.push({
         mesh, trail, alive: false, pos: new Vector3(), dir: new Vector3(), speed: 0, range: 0,
-        travelled: 0, shatter: false, frostTrail: false, nextFrost: 0, size: 1, damage: 0, splash: 0, slow: 0,
+        travelled: 0, shatter: false, frostTrail: false, nextFrost: 0, size: 1, damage: 0, splash: 0, slow: 0, freeze: 0,
       });
     }
     for (let i = 0; i < MAX_SPIKES; i++) {
@@ -205,7 +208,7 @@ export class ShardSystem extends createSystem({}) {
    * Fire the shards of one cast.
    * @returns how long the cast stays on screen (seconds), for the cooldown
    */
-  fire(origin: Vector3, direction: Vector3, range: number, o: ShardOptions): { visibleDuration: number } {
+  fire(origin: Vector3, direction: Vector3, range: number, o: ShardOptions, freeze = freezeSeconds()): { visibleDuration: number } {
     _side.crossVectors(direction, _up);
     if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
     _side.normalize();
@@ -226,6 +229,7 @@ export class ShardSystem extends createSystem({}) {
       shard.damage = o.damage ?? 0;
       shard.splash = o.splash ?? 0;
       shard.slow = o.slow ?? 0;
+      shard.freeze = freeze;
       shard.alive = true;
       shard.mesh.visible = true;
       shard.trail.visible = true;
@@ -290,10 +294,14 @@ export class ShardSystem extends createSystem({}) {
         shard.pos.lerpVectors(_from, shard.pos, _t[0]);
         this.hurtImps(shard, struck);
         this.impact(shard, false);
+      } else if (firePuzzle.inFire(shard.pos.x, shard.pos.y, shard.pos.z, shard.freeze) >= 0) {
+        // Phase 14 puzzle 1: into a brazier's fire. It freezes; the shard bursts there.
+        this.impact(shard, false);
       } else if (shard.pos.y <= 0 && shard.dir.y < 0) {
         // Back up onto the floor so the impact sits exactly where it crossed.
         shard.pos.addScaledVector(shard.dir, -shard.pos.y / shard.dir.y);
         this.hurtImps(shard, -1);
+        firePuzzle.landedAt(shard.pos.x, shard.pos.z, shard.freeze); // Phase 14: landing by a brazier freezes it too
         this.impact(shard, true);
       } else if (shard.travelled >= shard.range) {
         this.impact(shard, false);

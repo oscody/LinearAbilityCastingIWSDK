@@ -23,4 +23,11 @@ export const GameState = createComponent('GameState', {
   bossAngry: { type: Types.Boolean, default: false, help: 'Phase 12 E5: the boss is below half health' },
   restart: { type: Types.Boolean, default: false, help: 'Test hook: set true to restart now' },
   godMode: { type: Types.Boolean, default: false, help: 'Test hook: imps still hit, but your health never drops' },
+  fireFrozen: { type: Types.Int32, default: 0, help: 'Phase 14 puzzle 1: braziers frozen now (all four opens the altar)' },
+  freezeAll: { type: Types.Boolean, default: false, help: 'Test hook: set true to freeze every brazier now' },
+  altarReady: { type: Types.Boolean, default: false, help: 'Test hook: set true to act as if the wave was cleared (an open altar becomes ready)' },
+  stepUp: { type: Types.Boolean, default: false, help: 'Test hook: set true to raise the ice step as if an ice line crossed its mark' },
+  stepStand: { type: Types.Boolean, default: false, help: 'Test hook: set true to put the player on top of the ice step (raise it first)' },
+  step: { type: Types.String, default: 'down', help: 'Read only: the ice step (down, rising, up, sinking)' },
+  altar: { type: Types.String, default: 'sealed', help: 'Phase 14: the ice altar: sealed (fire), open (wait for the wave to end), ready (touch to claim), spent' },
 });
