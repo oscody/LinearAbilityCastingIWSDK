@@ -11,6 +11,7 @@ import { FrameUniformSystem } from './core/FrameUniformSystem.js';
 import { StageSystem } from './world/StageSystem.js';
 import { SkySystem } from './world/SkySystem.js';
 import { BrowserPlaySystem } from './browser/BrowserPlaySystem.js';
+import { StandingJumpFix } from './core/StandingJumpFix.js';
 import { CastSystem } from './abilities/CastSystem.js';
 import { AimSystem } from './aim/AimSystem.js';
 import { ShardSystem } from './shards/ShardSystem.js';
@@ -44,6 +45,8 @@ World.create(
   world.registerSystem(SkySystem);
   // Phase 16: play without a headset (mouse and keys, or touch).
   world.registerSystem(BrowserPlaySystem);
+  // Phase 16: IWSDK 0.5.3 drops a jump from standing still (see the file).
+  world.registerSystem(StandingJumpFix);
   world.registerSystem(CastSystem);
   // Phase 4 targeting: right controller (or mouse) -> floor aim.
   // Phase 5: the ice spell's Shard form (levels 0-4; 4 is a fan of five). Before AimSystem, which fires it.

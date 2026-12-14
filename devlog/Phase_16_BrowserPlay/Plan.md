@@ -96,3 +96,38 @@ and everything worked (lesson 8.38).
 - Things I couldn't judge without hands on it: mouse and swipe look speed,
   button sizes on a real phone, and whether the cooldown arc (right of the
   centre) is too big on a flat screen.
+
+## Full desktop test (2026-12-14)
+
+`scripts/browser-play-desktop-full.mjs`: 55 checks, all passing on two runs
+in a row. It covers: start screen (keys don't walk behind it), title menu,
+How to play, Debug panel, Play (the click doesn't cast), mouse lock and its
+hint and dot, look and the up/down limits, Esc pause (keys don't walk),
+Resume and re-lock, W/D/arrows, standing and running jumps, a wall and the
+open east gate, E/Q levels down to 0 (the shard), hold to aim, release to
+cast, a press during the cooldown refused, a hit and the hurt flash, the FPS
+readout, imps walking in and hitting, the altar (ready, near, hold F claims,
+not near when away), game over (mouse let go, panel, no walking, Play
+again, Title screen), Leave game and starting again, entering and leaving
+VR from browser play, a smaller window, and no page errors.
+
+Bugs it found, all fixed:
+
+1. **Jumping from standing still never worked, in VR too.** IWSDK 0.5.3's
+   locomotion engine sleeps when you stand still on static ground; `jump()`
+   sets the upward speed but leaves the engine's "resting on static ground"
+   flag and its last-input time, so the next engine step goes back to sleep
+   before you leave the ground. Running jumps worked (walking keeps it
+   awake). On the Quest in VR, a raw jump after standing still: 0.35 m ->
+   0.35 m. With the fix: 0.37 m -> 1.72 m -> 0.35 m. Fix:
+   `src/core/StandingJumpFix.ts` sends a zero slide just before each jump
+   (it wakes the engine), without touching the package.
+2. **A menu opened while looking up or down was out of view**, and you can't
+   look round in menus. The view now levels out in menus.
+3. **The debug FPS readout sat 2 m away in the browser** (it hung off the
+   headset's head, which doesn't follow the browser camera). It follows the
+   camera in the browser now.
+
+Test-only lessons: the emulator can't check a jump with screenshots (each
+command takes about 1 s, longer than the jump), so jumps were checked by
+recording the player's height inside the page.
