@@ -17,7 +17,7 @@ import { addCliffs } from '../arena/cliffs.js';
 import { addOuterGround, buildFloor } from '../arena/floor.js';
 import { arenaLayout } from '../arena/layout.js';
 import { addPillars } from '../arena/pillars.js';
-import { addCentreRing, addPlatform } from '../arena/platform.js';
+import { addCentreRing, addPlatform, addRuneCircle } from '../arena/platform.js';
 import { addRuins } from '../arena/ruins.js';
 import { addBanners } from '../arena/banners.js';
 import { addSkyline } from '../arena/skyline.js';
@@ -41,6 +41,7 @@ export function buildArena(seed?: number): Group {
   addSkyline(batch, seed);
   addPortcullises(batch, layout);
   addCentreRing(batch);
+  addRuneCircle(batch, seed);
 
   const arena = batch.build('Arena');
   arena.add(buildFloor());
