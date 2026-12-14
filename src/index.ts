@@ -10,6 +10,7 @@ import projectOptions from 'virtual:iwsdk-project';
 import { FrameUniformSystem } from './core/FrameUniformSystem.js';
 import { StageSystem } from './world/StageSystem.js';
 import { SkySystem } from './world/SkySystem.js';
+import { BrowserPlaySystem } from './browser/BrowserPlaySystem.js';
 import { CastSystem } from './abilities/CastSystem.js';
 import { AimSystem } from './aim/AimSystem.js';
 import { ShardSystem } from './shards/ShardSystem.js';
@@ -41,6 +42,8 @@ World.create(
   world.registerSystem(FrameUniformSystem, { priority: -10 });
   world.registerSystem(StageSystem);
   world.registerSystem(SkySystem);
+  // Phase 16: play without a headset (mouse and keys, or touch).
+  world.registerSystem(BrowserPlaySystem);
   world.registerSystem(CastSystem);
   // Phase 4 targeting: right controller (or mouse) -> floor aim.
   // Phase 5: the ice spell's Shard form (levels 0-4; 4 is a fan of five). Before AimSystem, which fires it.

@@ -53,6 +53,7 @@ import { acrossLine, aimTarget, resolveAim, twisted } from './aimMath.js';
 import { ICE_WALL } from '../config/iceWall.js';
 import { AimState } from './AimState.js';
 import { groundHeightAt } from '../arena/layout.js';
+import { browserPlay, inBrowserGame, playingHere } from '../browser/browserPlay.js';
 
 
 /** A held thunder Arc, as AimSystem drives it (see ThunderAbility). */
@@ -68,6 +69,9 @@ const PRESS_ABOVE = 0.5;
 const RELEASE_BELOW = 0.25;
 /** How long a returning controller must be present before its trigger is trusted. */
 const PAD_SETTLE_S = 0.25;
+/** Phase 16, browser: where the pretend right hand sits from the eyes (metres),
+ *  and how far ahead its throws aim along the view. */
+const BROWSER_HAND = { right: 0.22, down: 0.3, forward: 0.3, aimAt: 12 } as const;
 /** Cooldowns at least this long buzz when they end; shorter ones would buzz after every cast. */
 const READY_BUZZ_MIN_S = 1;
 const FORWARD = new Vector3(0, 0, -1);
@@ -125,6 +129,7 @@ export class AimSystem extends createSystem({}) {
   private fence = { x: 0, z: 0, dirX: 0, dirZ: 1, yaw: 0 };
   private handQuat = new Quaternion();
   private handSide = new Vector3();
+  private browserSide = new Vector3();
   /** Test only: ignore the real controllers (a resting controller can hold its trigger down). */
   public debugIgnorePad = false;
   /** Phase 11: game over. No aiming or casting; after it, the trigger must
@@ -435,12 +440,15 @@ export class AimSystem extends createSystem({}) {
     // arrow always matches the level that will fire. (The left stick walks.)
     // Not on the title, the pause menu, game over or with the spell dial open
     // (all of them disable the aim): B/X/Y used to change spells there.
-    const buttons = !this.disabled && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    const buttons = !this.disabled && playingHere(this.world);
     const left = this.input.xr.gamepads.left;
     if (buttons && left && !this.armed) {
       if (left.getButtonDown(InputComponent.Y_Button)) this.setLevel(this.ceiling + 1);
       if (left.getButtonDown(InputComponent.X_Button)) this.setLevel(this.ceiling - 1);
     }
+    // Phase 16, browser: Q / E or the touch level buttons.
+    if (buttons && browserPlay.levelStep && !this.armed) this.setLevel(this.ceiling + browserPlay.levelStep);
+    browserPlay.levelStep = 0;
     // Right B opens the spell dial (SpellDialSystem); A jumps (owner 2026-12-14).
     this.camera.getWorldPosition(this.origin);
     // The caster's feet: the ground under the head, so a cast from the raised
@@ -449,12 +457,16 @@ export class AimSystem extends createSystem({}) {
     this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
 
     this.hasHit = false;
-    const inXR = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    const browser = inBrowserGame(this.world);
+    const inXR = !browser && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     // Trigger with hysteresis: start aiming past halfway, let go below a
     // quarter, so a finger resting near the click point can't flicker
     // "release" and fire. A lost controller cancels instead of firing.
     const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
-    const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
+    // Phase 16, browser: the left mouse button or the Cast button is the trigger.
+    const browserHand = browser && !this.debugIgnorePad && !this.disabled;
+    const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : browserHand ? browserPlay.trigger : 0;
+    const hand = !!pad || browserHand;
     if (!this.paused) this.now += delta;
     // With hold-to-charge, a press starts at the first step: its wait decides.
     const pressKey = this.chargeLevel < 0 && this.charging ? this.keyFor(tierLevel(this.element, 0, this.ceiling)) : this.cooldownKey;
@@ -474,11 +486,11 @@ export class AimSystem extends createSystem({}) {
       this.armed = false;
       this.heldByScript = false;
     } else {
-      if (!pad && this.armed) this.cancel();
+      if (!hand && this.armed) this.cancel();
       // After a cancel the finger must come off before a new aim can start.
       // A controller that just came back can report 0 for a moment, so only
       // trust a "finger off" reading once it has been back for a while.
-      this.padSeconds = pad ? this.padSeconds + delta : 0;
+      this.padSeconds = hand ? this.padSeconds + delta : 0;
       if (this.needRelease && this.padSeconds > PAD_SETTLE_S && trigger <= RELEASE_BELOW) {
         this.needRelease = false;
       }
@@ -486,7 +498,7 @@ export class AimSystem extends createSystem({}) {
       // Phase 13 S6: a press that starts with the right ray on a panel (the
       // Menu button, a menu) is a click, not an aim: no spell on letting go.
       if (!this.armed && !this.needRelease && trigger >= PRESS_ABOVE && this.input.xr.multiPointers?.right?.getRayBusy?.()) this.needRelease = true;
-      const pressing = !!pad && !this.needRelease
+      const pressing = hand && !this.needRelease
         && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
       // Cooling down: a new aim can't start. One "not ready" per press; keep
       // holding and the aim starts as soon as the spell is ready.
@@ -528,6 +540,20 @@ export class AimSystem extends createSystem({}) {
       space.getWorldQuaternion(this.handQuat);
       this.handSide.set(1, 0, 0).applyQuaternion(this.handQuat);
       this.twistedNow = twisted(this.handSide.y, this.twistedNow, ICE_WALL.twistOn, ICE_WALL.twistOff);
+    } else if (browser) {
+      // Phase 16, browser: aim where the middle of the screen looks. Hand-
+      // thrown forms (shards) leave from about where a right hand would be,
+      // toward the same spot.
+      this.camera.getWorldPosition(this.rayOrigin);
+      this.camera.getWorldDirection(this.rayDir); // a camera's gives its -Z, the view direction
+      this.hasHit = aimTarget(this.rayOrigin, this.rayDir, this.hit);
+      this.browserSide.set(1, 0, 0).applyQuaternion(this.camera.getWorldQuaternion(this.handQuat));
+      this.handOrigin.copy(this.rayOrigin)
+        .addScaledVector(this.browserSide, BROWSER_HAND.right)
+        .addScaledVector(this.rayDir, BROWSER_HAND.forward);
+      this.handOrigin.y -= BROWSER_HAND.down;
+      this.handDir.copy(this.rayOrigin).addScaledVector(this.rayDir, BROWSER_HAND.aimAt).sub(this.handOrigin).normalize();
+      this.twistedNow = false;
     }
     if (this.debugHold) this.twistedNow = !!this.debugHold.across;
     this.stepCharge(delta);

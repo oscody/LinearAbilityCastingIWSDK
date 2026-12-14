@@ -150,10 +150,14 @@ export const PAVING = {
   laneHalfWidth: 2.2,
   laneLift: 0.38,
   laneFrom: 4,
+  /** Metres over which a lane fades in after `laneFrom`. */
+  laneFadeIn: 3,
   mossBand: 6,
   mossTint: [0.66, 0.86, 0.58] as const,
   scorchRadius: 3.4,
   scorchDark: 0.3,
+  /** How sharply the scorch fades toward `scorchRadius` (a power). */
+  scorchFalloff: 1.5,
 } as const;
 
 /** Thickness of the invisible collider's ground slab (VR_BEST_PRACTICES 5.5). */
@@ -275,6 +279,17 @@ export const CENTRE_RING = {
   markRadius: 3.2,
   markLength: 0.9,
   markWidth: 0.12,
+} as const;
+
+/**
+ * Phase 15 round 8: the rune circle round the platform (platform.ts
+ * `addRuneCircle`). Each glyph is `strokes` straight strokes starting on a
+ * `grid` x `grid` grid, each along one of `directions` directions.
+ */
+export const RUNE_CIRCLE = {
+  ringRadius: 3.95, ringWidth: 0.05, glyphRadius: 3.35, glyphs: 16, size: 0.34, stroke: 0.035,
+  strokes: 3, grid: 3, directions: 4, minLength: 0.45,
+  glow: [0.05, 0.17, 0.24] as const,
 } as const;
 
 /** Phase 8: stone arches across the gates, resting on the gateposts. */

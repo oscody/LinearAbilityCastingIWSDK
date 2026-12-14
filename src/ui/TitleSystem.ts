@@ -22,6 +22,7 @@
 import {
   createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { browserPlay, inBrowserGame, playingHere } from '../browser/browserPlay.js';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
@@ -111,7 +112,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'debug-button', 'debug-text']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'desk-controls', 'touch-controls']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -123,7 +124,8 @@ export class TitleSystem extends createSystem({}) {
     on('how-button', () => this.toggleHow());
     on('restart-button', () => this.play());
     on('title-button', () => this.showTitle());
-    on('exit-button', () => this.world.exitXR());
+    // Phase 16: in the browser, Exit leaves the game for the start screen.
+    on('exit-button', () => (inBrowserGame(this.world) ? browserPlay.leave?.() : this.world.exitXR()));
     this.perf = this.world.getSystem(PerfSystem);
     on('debug-button', () => { this.perf?.setPanel(!this.perf.showPanel); this.showDebugText(); });
     this.showDebugText();
@@ -238,9 +240,15 @@ export class TitleSystem extends createSystem({}) {
     const show = (id: string, on: boolean) => this.el[id]?.setProperties({ display: on ? 'flex' : 'none' });
     this.el['title-sub']?.setProperties({ text: paused ? 'Paused' : 'Hold the ruined courtyard with ice, thunder and fire.' });
     this.el['play-text']?.setProperties({ text: paused ? 'Resume' : 'Play' });
-    this.el['title-hint']?.setProperties({ text: 'Point and pull the trigger' });
+    // Phase 16: the browser's own controls and words.
+    const browser = inBrowserGame(this.world);
+    this.el['title-hint']?.setProperties({ text: !browser ? 'Point and pull the trigger' : browserPlay.touch ? 'Tap a button' : 'Click a button' });
+    this.el['exit-text']?.setProperties({ text: browser ? 'Leave game' : 'Exit to Browser' });
     show('pause-buttons', paused);
-    show('title-controls', mode !== 'playing' && this.howOpen);
+    const how = mode !== 'playing' && this.howOpen;
+    show('title-controls', how && !browser);
+    show('desk-controls', how && browser && !browserPlay.touch);
+    show('touch-controls', how && browser && browserPlay.touch);
   }
 
   private showDebugText(): void {
@@ -256,7 +264,7 @@ export class TitleSystem extends createSystem({}) {
   /** Title or paused: follows your gaze at eye height, facing you, and pops in. Playing: pops away. */
   private place(): void {
     const e = this.entity;
-    if (!this.panel || !e || this.world.visibilityState.peek() === VisibilityState.NonImmersive) return;
+    if (!this.panel || !e || !playingHere(this.world)) return;
     const h = this.holder;
     if (this.mode === 'playing') {
       if (e.hasComponent(Follower)) e.removeComponent(Follower);
@@ -266,7 +274,8 @@ export class TitleSystem extends createSystem({}) {
     }
     if (!e.hasComponent(Follower)) {
       e.addComponent(Follower, {
-        target: this.player.head, behavior: FollowBehavior.PivotY,
+        // Phase 16: in the browser the camera is the head.
+        target: inBrowserGame(this.world) ? this.camera : this.player.head, behavior: FollowBehavior.PivotY,
         maxAngle: FOLLOW_ANGLE, tolerance: FOLLOW_MOVE, speed: FOLLOW_SPEED,
       });
       e.getVectorView(Follower, 'offsetPosition').set([0, 0, -TITLE_DIST]);
@@ -274,6 +283,15 @@ export class TitleSystem extends createSystem({}) {
     e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
     if (this.kit) this.kit.pop(h, TITLE_SCALE, true); else { h.visible = true; h.scale.setScalar(TITLE_SCALE); }
     if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
+  }
+
+  /** Phase 16: browser play started or stopped: words, then show or hide the menu. */
+  browserChanged(): void {
+    if (this.entity?.hasComponent(Follower)) this.entity.removeComponent(Follower);
+    this.setMode(this.mode);
+    // Snap for the first frames: the camera was just turned from the start
+    // screen's drifting view, and a lazy follow glided in from there.
+    if (playingHere(this.world)) { this.settle = 30; this.place(); } else this.hide();
   }
 
   private hide(): void {

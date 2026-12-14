@@ -142,6 +142,22 @@
     <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk</span></div>
     <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Step out of glowing rings, lanes and marks</span></div>
   </div>
+  <div id="desk-controls" class="controls" style="display: none">
+    <div class="row"><div class="key"><span class="key-text">Click</span></div><span class="what">Lock the mouse to look around</span></div>
+    <div class="row"><div class="key"><span class="key-text">Hold mouse</span></div><span class="what">Aim, let go to cast</span></div>
+    <div class="row"><div class="key"><span class="key-text">W A S D</span></div><span class="what">Walk</span></div>
+    <div class="row"><div class="key"><span class="key-text">Space</span></div><span class="what">Jump</span></div>
+    <div class="row"><div class="key"><span class="key-text">E / Q</span></div><span class="what">Spell level up / down</span></div>
+    <div class="row"><div class="key"><span class="key-text">F</span></div><span class="what">Hold at the altar to claim</span></div>
+    <div class="row"><div class="key"><span class="key-text">Esc</span></div><span class="what">Pause</span></div>
+  </div>
+  <div id="touch-controls" class="controls" style="display: none">
+    <div class="row"><div class="key"><span class="key-text">Left thumb</span></div><span class="what">Walk (the stick appears where you touch)</span></div>
+    <div class="row"><div class="key"><span class="key-text">Right thumb</span></div><span class="what">Swipe to look</span></div>
+    <div class="row"><div class="key"><span class="key-text">Cast</span></div><span class="what">Hold to aim, let go to cast</span></div>
+    <div class="row"><div class="key"><span class="key-text">+ / -</span></div><span class="what">Spell level up / down</span></div>
+    <div class="row"><div class="key"><span class="key-text">Claim</span></div><span class="what">Hold at the altar</span></div>
+  </div>
   <div id="title-buttons" class="buttons">
     <div id="play-button" class="play"><span id="play-text" class="play-text">Play</span></div>
     <div id="how-button" class="plain"><span id="how-text" class="plain-text">How to play</span></div>
@@ -151,7 +167,7 @@
     <div id="title-button" class="plain"><span class="plain-text">Title screen</span></div>
   </div>
   <div class="buttons">
-    <div id="exit-button" class="plain"><span class="plain-text">Exit to Browser</span></div>
+    <div id="exit-button" class="plain"><span id="exit-text" class="plain-text">Exit to Browser</span></div>
     <div id="debug-button" class="plain"><span id="debug-text" class="plain-text">Debug panel: Off</span></div>
   </div>
   <span id="title-hint" class="hint">Point and pull the trigger</span>

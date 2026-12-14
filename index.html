@@ -123,6 +123,9 @@
       }
       #loading.ready #enter-vr:disabled { opacity: 0.5; cursor: default; }
       #load-hint { margin-top: 10px; font-size: 12px; color: #c2b49a; }
+      /* Phase 16: with no VR here, playing in the browser is the main button. */
+      #look-2d.main { margin-top: 12px; padding: 12px 28px; border-radius: 10px; border: 1px solid #8fb8dc; background: rgba(40, 70, 110, 0.6);
+        color: #eaf4ff; font-size: 17px; text-decoration: none; }
       #look-2d { margin-top: 6px; background: none; border: none; color: #8fb8dc; font: 13px 'Spectral', Georgia, serif; text-decoration: underline; cursor: pointer; }
       #load-error { display: none; margin-top: 12px; color: #ff8a7a; font-size: 13px; }
       @media (max-width: 520px) {
@@ -148,7 +151,7 @@
         <div id="load-step">Opening the gates…</div>
         <div id="load-ready">
           <p id="load-hint">Put on your headset, then press Enter VR</p>
-          <button id="look-2d" type="button">or look around in the browser</button>
+          <button id="look-2d" type="button">or play in the browser</button>
         </div>
         <div id="load-error"></div>
       </div>

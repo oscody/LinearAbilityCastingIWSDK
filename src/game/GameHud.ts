@@ -9,6 +9,7 @@
 import {
   createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { inBrowserGame, playingHere } from '../browser/browserPlay.js';
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
@@ -20,6 +21,9 @@ type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t:
 const HUD_SCALE = 0.28;
 const HUD_POS = new Vector3(0, 0.045, 0.05);
 const HUD_TILT = -0.95;
+/** Phase 16, browser: the wave panel in the lower-left of the view (camera space). */
+const BROWSER_HUD_POS = new Vector3(-0.34, -0.2, -0.7);
+const BROWSER_HUD_SCALE = 0.42;
 /** Game-over panel: 72 cm authored, shown ~50 cm wide, this far in front of your eyes, at eye height. */
 const OVER_SCALE = 0.7;
 const OVER_DIST = 1.3;
@@ -100,7 +104,8 @@ export class GameHudSystem extends createSystem({}) {
     this.game ??= this.world.getSystem(GameSystem)?.state;
     if (!this.game) return;
     const g = this.game;
-    this.hud.visible = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    this.hud.visible = playingHere(this.world);
+    this.placeHud();
     const L = this.last;
 
     // Health moved to the head HUD (Phase 13 S10, HeadHudSystem).
@@ -176,7 +181,8 @@ export class GameHudSystem extends createSystem({}) {
     if (e) {
       if (!e.hasComponent(Follower)) {
         e.addComponent(Follower, {
-          target: this.player.head, behavior: FollowBehavior.PivotY,
+          // Phase 16: in the browser the camera is the head.
+          target: inBrowserGame(this.world) ? this.camera : this.player.head, behavior: FollowBehavior.PivotY,
           maxAngle: OVER_FOLLOW_ANGLE, tolerance: OVER_FOLLOW_MOVE, speed: OVER_FOLLOW_SPEED,
         });
         e.getVectorView(Follower, 'offsetPosition').set([0, 0, -OVER_DIST]);
@@ -185,6 +191,28 @@ export class GameHudSystem extends createSystem({}) {
     }
     if (this.kit) this.kit.pop(o, 1, true); else o.visible = true;
     if (this.overEntity && !this.overEntity.hasComponent(RayInteractable)) this.overEntity.addComponent(RayInteractable);
+  }
+
+  /**
+   * Phase 16: the wave panel rides on the left wrist in VR. In the browser
+   * there is no wrist, so it sits in the lower-left of the view instead.
+   */
+  private placeHud(): void {
+    const hud = this.hud;
+    if (!hud) return;
+    const browser = inBrowserGame(this.world);
+    const parent = browser ? this.camera : this.player.gripSpaces.left;
+    if (hud.parent === parent) return;
+    parent.add(hud);
+    if (browser) {
+      hud.position.copy(BROWSER_HUD_POS);
+      hud.rotation.set(0, 0, 0);
+      hud.scale.setScalar(BROWSER_HUD_SCALE);
+    } else {
+      hud.position.copy(HUD_POS);
+      hud.rotation.set(HUD_TILT, 0, 0);
+      hud.scale.setScalar(HUD_SCALE);
+    }
   }
 
   private hideOver(): void {

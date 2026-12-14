@@ -44,12 +44,12 @@ export function pavingColor(x: number, z: number): [number, number, number] {
   const lane = Math.min(Math.abs(x), Math.abs(z));
   const wobble = (noise2(x * 0.35 + 3.1, z * 0.35 + 7.7) - 0.5) * 1.2;
   const inLane = Math.max(0, 1 - Math.max(0, lane + wobble - PAVING.laneHalfWidth * 0.5) / (PAVING.laneHalfWidth * 0.5));
-  const along = Math.min(1, Math.max(0, (r - PAVING.laneFrom) / 3));
+  const along = Math.min(1, Math.max(0, (r - PAVING.laneFrom) / PAVING.laneFadeIn));
   k *= 1 + PAVING.laneLift * inLane * along * (0.6 + 0.4 * noise2(x * 1.3, z * 1.3));
   // Scorch: darkest just outside the bowl, fading by `scorchRadius`.
   for (const [bx, bz] of BRAZIER_XZ) {
     const d = Math.hypot(x - bx, z - bz);
-    if (d < PAVING.scorchRadius) k *= 1 - (1 - PAVING.scorchDark) * (1 - d / PAVING.scorchRadius) ** 1.5;
+    if (d < PAVING.scorchRadius) k *= 1 - (1 - PAVING.scorchDark) * (1 - d / PAVING.scorchRadius) ** PAVING.scorchFalloff;
   }
   // Moss: patches within `mossBand` of the wall.
   const nearWall = Math.max(0, 1 - (PAVED_RADIUS - r) / PAVING.mossBand);

@@ -7,6 +7,7 @@
  * score and best score.
  */
 import { createSystem, type Entity, InputComponent, Object3D, Vector3, VisibilityState } from '@iwsdk/core';
+import { browserPlay } from '../browser/browserPlay.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
@@ -117,7 +118,8 @@ export class GameSystem extends createSystem({}) {
     const s = this.state;
     if (!this.audio.running) {
       const pad = this.input.xr.gamepads.right;
-      if (pad?.getButtonDown(InputComponent.Trigger)) this.audio.wake();
+      // Phase 16: in the browser, any cast press is a user gesture too.
+      if (pad?.getButtonDown(InputComponent.Trigger) || browserPlay.trigger) this.audio.wake();
     }
     if (s.getValue(GameState, 'restart')) { s.setValue(GameState, 'restart', false); this.restart(); }
     this.chargeHum(dt);
@@ -156,10 +158,11 @@ export class GameSystem extends createSystem({}) {
       // saved (localStorage) only when the wave ends or you die.
       if (this.score > this.best) s.setValue(GameState, 'best', this.score);
     }
-    // Waves: only in VR (nobody walks in while you put the headset on).
+    // Waves: only in VR (nobody walks in while you put the headset on), or
+    // once you chose to play in the browser (Phase 16).
     const wavesOn = !!s.getValue(GameState, 'waves');
     impField.waves = wavesOn;
-    if (wavesOn && vis !== VisibilityState.NonImmersive) {
+    if (wavesOn && (vis !== VisibilityState.NonImmersive || browserPlay.active)) {
       const event = this.waves.step(dt, p.count, this.spawnOne);
       if (event === 'wave') {
         this.gateTurn = (Math.random() * 4) | 0;

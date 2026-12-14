@@ -19,6 +19,7 @@ import {
   CanvasTexture, createSystem, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry,
   Shape, ShapeGeometry, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { playingHere } from '../browser/browserPlay.js';
 import { LAYER } from '../core/Layers.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { GameState } from '../game/GameState.js';
@@ -214,7 +215,7 @@ export class HeadHudSystem extends createSystem({}) {
     this.aim ??= this.world.getSystem(AimSystem);
     const s = this.game?.state;
     const show = !!s && this.title?.mode === 'playing' && !s.getValue(GameState, 'over')
-      && this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+      && playingHere(this.world);
     if (!show) {
       if (this.root.visible) {
         this.root.visible = false;

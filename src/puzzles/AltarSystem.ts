@@ -42,6 +42,7 @@ import {
   InstancedMesh, Float32BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, OctahedronGeometry, PlaneGeometry,
   Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Vector4, InputComponent,
 } from '@iwsdk/core';
+import { browserPlay, inBrowserGame } from '../browser/browserPlay.js';
 import { ALTAR, BRAZIER, groundHeightAt, PLATFORM } from '../arena/layout.js';
 import { BRAZIER_SPOTS, brazierFrozen } from '../arena/braziers.js';
 import { stoneMaterial } from '../arena/palette.js';
@@ -56,6 +57,8 @@ import { SpellDialSystem } from '../ui/SpellDialSystem.js';
 
 /** Hold a controller this close (m) to the crystal and squeeze (grip) to crush it. */
 const CLAIM_REACH = 0.4;
+/** Phase 16, browser: how close (across the floor) you stand to claim with F. */
+const BROWSER_CLAIM_REACH = 1.4;
 /**
  * The claim (owner 2026-12-14, 10x item 1): squeeze for `time` s to crush
  * the crystal (let go and it recovers); the sound drops out for `hush` s,
@@ -379,7 +382,7 @@ export class AltarSystem extends createSystem({}) {
     this.feedback(dt);
     this.drawBraziers();
     this.drawAltar(dt);
-    if (!over && firePuzzle.state === ALTAR_STATE.ready) this.updateClaim(dt); else { this.crush = 0; this.near = false; }
+    if (!over && firePuzzle.state === ALTAR_STATE.ready) this.updateClaim(dt); else { this.crush = 0; this.near = false; browserPlay.nearAltar = false; }
     this.updateBlast(dt);
     this.drawHand(dt);
     if (!over) this.chillImps();
@@ -572,7 +575,14 @@ export class AltarSystem extends createSystem({}) {
    */
   private updateClaim(dt: number): void {
     let near = false, squeezing = false;
-    for (const side of ['right', 'left'] as const) {
+    // Phase 16, browser: no hands. Stand at the crystal and hold F (or the
+    // Claim button); the "hand" is the right side, for the buzz that won't play.
+    if (inBrowserGame(this.world)) {
+      this.camera.getWorldPosition(_hand);
+      near = Math.hypot(_hand.x - this.crystalAt.x, _hand.z - this.crystalAt.z) < BROWSER_CLAIM_REACH;
+      squeezing = near && browserPlay.claim;
+      this.crushHand = 'right';
+    } else for (const side of ['right', 'left'] as const) {
       this.player.gripSpaces[side].getWorldPosition(_hand);
       if (_hand.distanceTo(this.crystalAt) > CLAIM_REACH) continue;
       near = true;
@@ -585,6 +595,7 @@ export class AltarSystem extends createSystem({}) {
     }
     if (near && !this.near) this.buzzSide(this.crushHand, 0.3, 40); // "you can grab this"
     this.near = near;
+    browserPlay.nearAltar = near;
     if (squeezing) {
       this.crush = Math.min(1, this.crush + dt / CRUSH.time);
       this.buzzSide(this.crushHand, 0.15 + 0.85 * this.crush, 40);
