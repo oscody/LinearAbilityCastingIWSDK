@@ -49,7 +49,10 @@ export async function listQuestTargets(port = 9223) {
   const targets = await (await fetch(`http://localhost:${port}/json/list`)).json();
   return targets
     .filter(t => t.type === 'page' && t.webSocketDebuggerUrl && PROJECT_URL.test(t.url))
-    .sort((a, b) => Number(b.url.includes('localhost')) - Number(a.url.includes('localhost')));
+    // This checkout serves :8081; another worktree of the same game (also with
+    // CastSystem) may be open on :8082 and must be left alone.
+    .sort((a, b) => Number(b.url.includes(':8081/')) - Number(a.url.includes(':8081/'))
+      || Number(b.url.includes('localhost')) - Number(a.url.includes('localhost')));
 }
 
 export async function connectQuestPage(port = 9223) {

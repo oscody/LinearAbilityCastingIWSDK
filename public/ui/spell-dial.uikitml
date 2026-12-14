@@ -1,0 +1,117 @@
+<!--
+  Phase 13 S7 (devlog/Phase_13_StartScreens/Plan.md): the spell dial, after
+  Project Flowerbed's tool dial (ideas only). Press A: it opens in front of
+  the right controller. Six round tiles on a ring around a hub that names
+  the spell in focus. Pick by pointing and pulling the trigger, touching a
+  tile with the controller and pulling the trigger, or flicking the right
+  stick toward it and letting go. SpellDialSystem sets the levels, the ring
+  on the current spell and the focus. Sizes in cm; scaled down in code.
+  No .tile:hover: the code lights the tile in focus (ray, touch or stick).
+  A hover style got stuck on the tile you clicked, because the dial closes
+  under the ray before the pointer can leave it. (No comments inside the
+  style block: the UIKitML parser rejects them.)
+-->
+<style>
+  @font-face {
+    font-family: "MedievalSharp";
+    src: url("https://fonts.gstatic.com/s/medievalsharp/v28/EvOJzAlL3oU5AQl2mP5KdgptAq8.ttf");
+    font-weight: 400;
+  }
+  @font-face {
+    font-family: "Spectral";
+    src: url("https://fonts.gstatic.com/s/spectral/v15/rnCr-xNNww_2s0amA-M-.ttf");
+    font-weight: 400;
+  }
+  .dial {
+    width: 44;
+    height: 44;
+    font-family: "Spectral";
+  }
+  .hub {
+    position-type: absolute;
+    position-left: 13;
+    position-top: 13;
+    width: 18;
+    height: 18;
+    border-radius: 9;
+    background-color: rgba(3, 4, 8, 0.96);
+    border-width: 0.35;
+    border-color: rgba(226, 187, 112, 0.75);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4;
+    padding-left: 1.6;
+    padding-right: 1.6;
+  }
+  .hub-title {
+    font-family: "MedievalSharp";
+    color: #ffe299;
+    font-size: 3;
+    text-align: center;
+  }
+  .hub-hint {
+    color: #c2b49a;
+    font-size: 1.4;
+    text-align: center;
+  }
+  .tile {
+    position-type: absolute;
+    width: 11;
+    height: 11;
+    border-radius: 5.5;
+    background-color: rgba(3, 4, 8, 0.94);
+    border-width: 0.35;
+    border-color: rgba(226, 187, 112, 0.35);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35;
+    cursor: pointer;
+  }
+  .dot {
+    width: 2.2;
+    height: 2.2;
+    border-radius: 1.1;
+  }
+  .tile-name {
+    font-family: "MedievalSharp";
+    color: #ffe299;
+    font-size: 2;
+  }
+  .tile-level {
+    color: #c2b49a;
+    font-size: 1.5;
+  }
+</style>
+<div class="dial" id="dial">
+  <div class="tile" id="tile-ice" style="position-left: 16.5; position-top: 1.5">
+    <div class="dot" style="background-color: #5fd0ff"></div>
+    <span class="tile-name">Ice</span>
+    <span class="tile-level" id="level-ice">L0</span>
+  </div>
+  <div class="tile" id="tile-thunder" style="position-left: 30.77; position-top: 11.86">
+    <div class="dot" style="background-color: #7fb4ff"></div>
+    <span class="tile-name">Thunder</span>
+    <span class="tile-level" id="level-thunder">L0</span>
+  </div>
+  <div class="tile" id="tile-meteor" style="position-left: 25.32; position-top: 28.64">
+    <div class="dot" style="background-color: #ff8a3c"></div>
+    <span class="tile-name">Meteor</span>
+    <span class="tile-level" id="level-meteor">L0</span>
+  </div>
+  <div class="tile" id="tile-beam" style="position-left: 7.68; position-top: 28.64">
+    <div class="dot" style="background-color: #7ff0ff"></div>
+    <span class="tile-name">Beam</span>
+    <span class="tile-level" id="level-beam">L0</span>
+  </div>
+  <div class="tile" id="tile-snare" style="position-left: 2.23; position-top: 11.86">
+    <div class="dot" style="background-color: #a98bff"></div>
+    <span class="tile-name">Snare</span>
+    <span class="tile-level" id="level-snare">L0</span>
+  </div>
+  <div class="hub">
+    <span class="hub-title" id="hub-title">Spells</span>
+    <span class="hub-hint" id="hub-hint">Point, touch or flick the stick</span>
+  </div>
+</div>

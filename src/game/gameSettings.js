@@ -11,15 +11,18 @@ export const GAME = Object.freeze({
   impAttackEvery: 0.85,
   /** An imp hits you when its centre is this close to your head (metres). */
   impReach: 1.0,
+  /** Phase 12 E3: a bruiser's (or the boss's) wound-up swing still lands if
+   *  you're within its reach + this when it comes down; further = dodged. */
+  dodge: 0.3,
   /** After a hit nothing can hurt you for this long (seconds), so a crowd
    *  can't take all your health in one frame. Donor `playerInvuln` 0.45. */
   safeWindow: 0.45,
   /** Red glow at the edges of your view when hit: seconds, and strength. */
   hurtFlashTime: 0.35,
   hurtFlashStrength: 0.85,
-  /** Game over: how long before a trigger pull restarts. The trigger must
-   *  also be let go first, so a pull held as you died never restarts. */
-  restartDelay: 1.5,
+  /** Phase 13 S10: the red edge kept on the view at low health (orange and red steps). */
+  lowHealthOrange: 0.18,
+  lowHealthRed: 0.38,
 
   // G3 waves. Donor `startWave` and its spawn loop (game.ts:562, 2053).
   /** Imps in wave w: base + perWave × w (wave 1 = 10, wave 5 = 26). */
@@ -44,4 +47,22 @@ export const GAME = Object.freeze({
   firstBreak: 3,
   /** Points per kill. */
   pointsPerKill: 10,
+  /** Phase 12 E1, for testing on the Quest (owner, 2026-12-09: "for now make
+   *  all enemies show on round 1"): these kinds lead wave 1. Empty it (or
+   *  set the plan's real mix) once each kind is built. */
+  /** Phase 12 E3: bruisers join from this wave, floor(per × wave) of them,
+   *  spread through the queue. (Plan: donor 0.9 a wave; ours start lower.) */
+  bruiserFrom: 2,
+  bruisersPerWave: 0.5,
+  /** Phase 12 E4: stalkers join from this wave, floor(per × wave) of them.
+   *  (Plan: donor 0.85 a wave + 1; ours start lower.) */
+  stalkerFrom: 3,
+  stalkersPerWave: 0.4,
+  /** Phase 12 E5: every `bossEvery`th wave is a boss wave: the boss walks
+   *  in first and the rest of the wave is × `bossWaveShare` (donor: "boss
+   *  first, with fewer others"). Killing it gives `bossHeal` health back. */
+  bossEvery: 3,
+  bossWaveShare: 0.5,
+  bossHeal: 25,
+  firstWaveExtras: Object.freeze(['stalker', 'bruiser', 'boss']),
 });

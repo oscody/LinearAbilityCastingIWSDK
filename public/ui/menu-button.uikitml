@@ -1,0 +1,50 @@
+<!--
+  Phase 13 S6 (devlog/Phase_13_StartScreens/Plan.md): the Menu button that
+  hangs below your left hand while you play (owner 2026-12-10: instead of the
+  ☰ button). Point at it with the right hand and pull the trigger: the game
+  pauses and the menu opens. Same look as the title panel. Sizes in cm;
+  TitleSystem scales it down.
+-->
+<style>
+  @font-face {
+    font-family: "MedievalSharp";
+    src: url("https://fonts.gstatic.com/s/medievalsharp/v28/EvOJzAlL3oU5AQl2mP5KdgptAq8.ttf");
+    font-weight: 400;
+  }
+  .root {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: 22;
+    height: 8;
+    gap: 1.6;
+    background-color: rgba(3, 4, 8, 0.96);
+    border-radius: 4;
+    border-color: rgba(226, 187, 112, 0.85);
+    border-width: 0.45;
+    cursor: pointer;
+  }
+  .root:hover {
+    background-color: rgba(40, 32, 14, 0.96);
+    border-color: #ffe299;
+  }
+  .bars {
+    flex-direction: column;
+    gap: 0.7;
+  }
+  .bar {
+    width: 3.4;
+    height: 0.55;
+    border-radius: 0.3;
+    background-color: #ffe299;
+  }
+  .label {
+    font-family: "MedievalSharp";
+    font-size: 4.2;
+    color: #ffe299;
+  }
+</style>
+<div id="menu-root" class="root">
+  <div class="bars"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+  <span class="label">Menu</span>
+</div>

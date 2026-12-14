@@ -8,6 +8,16 @@ import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
+import { frostField } from './frostField.js';
+import { HealthBars } from './HealthBars.js';
+import { KindMeshes } from '../enemies/KindMeshes.js';
+import { KIND, KINDS } from '../enemies/enemyKinds.js';
+import { stepBars } from './barRules.js';
+import { stepLeaps, LEAP, LEAP_MARK } from '../enemies/stalkerLeap.js';
+import { LeapMarks } from '../enemies/LeapMarks.js';
+import { ATK_CHARGE, isAngry, stepBoss, warnTime } from '../enemies/bossAttacks.js';
+import { BossMarks } from '../enemies/BossMarks.js';
+import { FrozenMarks } from '../enemies/FrozenMarks.js';
 import { ImpPool } from './ImpPool.js';
 import { ImpState } from './ImpState.js';
 import { IMPS } from './impSettings.js';
@@ -23,6 +33,8 @@ const _move = new Float32Array(2);
 // Tints (linear RGB): slowed, rooted, hit flash, death pop.
 const SLOW = new Color(0.12, 0.35, 0.95);
 const ROOT = new Color(0.1, 0.85, 0.45);
+/** Frozen solid by ice (owner 2026-12-13): pale ice blue. */
+const FROZEN = new Color(0.62, 0.9, 1.0);
 const FLASH = new Color(1.6, 1.4, 1.2);
 const POP = new Color(2.0, 1.1, 0.5);
 /** G6 snare combo burst: bright teal (the donor's 0x5effd8, pushed past 1 to glow). */
@@ -39,10 +51,24 @@ export class ImpSystem extends createSystem({}) {
   private root!: Object3D;
   private bodies!: InstancedMesh;
   private eyes!: InstancedMesh;
+  /** Phase 12: a health bar over every hurt imp. */
+  private bars!: HealthBars;
+  /** Phase 12: the stalker, bruiser and boss bodies. */
+  private kindMeshes!: KindMeshes;
+  /** Phase 12 E4: the floor marks where stalkers will land. */
+  private marks!: LeapMarks;
+  /** Phase 12 E5: the boss's floor warnings and bolts. */
+  private bossMarks!: BossMarks;
+  /** Ice 10×: the ice shell and thaw ring on frozen enemies. */
+  private frozenMarks!: FrozenMarks;
+  private angryShown = false;
+  private time = 0;
   private bodyColor = new Color();
   private state!: Entity;
   private obstacles!: Float32Array;
   private spawnTimer = 0;
+  /** The shared field (pool, walls), for tests: a fresh import can be a second copy (lesson 8.26). */
+  public readonly field = impField;
   /** Phase 11 G1: the locomotor's `slide`, wrapped so imps are solid. */
   private solid = false;
   private blockedFrames = 0;
@@ -78,17 +104,30 @@ export class ImpSystem extends createSystem({}) {
     }
     // Make the colour attribute now, so the shader is the same from the first frame.
     for (let i = 0; i < IMPS.max; i++) this.bodies.setColorAt(i, this.bodyColor);
+    this.kindMeshes = new KindMeshes(this.root);
+    this.marks = new LeapMarks(this.root);
+    this.cleanupFuncs.push(() => this.marks.dispose());
+    this.bossMarks = new BossMarks(this.root, impField.bolts.max);
+    this.cleanupFuncs.push(() => this.bossMarks.dispose());
+    this.frozenMarks = new FrozenMarks(this.root, this.pool.max);
+    this.cleanupFuncs.push(() => this.frozenMarks.dispose());
+    const warmFrozen = () => { this.frozenMarks.warm = 3; };
+    this.renderer.xr.addEventListener('sessionstart', warmFrozen);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFrozen));
+    this.cleanupFuncs.push(() => this.kindMeshes.dispose());
+    this.bars = new HealthBars(this.root, IMPS.max);
+    this.cleanupFuncs.push(() => this.bars.dispose());
   }
 
   /** One imp walks in at a gate (random if not given), somewhere across its
    *  corridor. Phase 11: waves give its health and speed (0 = default). */
-  spawnAtGate(gateIndex = -1, health: number = IMPS.health, speed = 0): number {
+  spawnAtGate(gateIndex = -1, health: number = IMPS.health, speed = 0, kind = 0): number {
     const gate = GATES[gateIndex >= 0 ? gateIndex % GATES.length : (Math.random() * GATES.length) | 0];
     const [cx, cz] = compassToXZ(gate.angle, IMPS.spawnRadius);
     const side = (Math.random() * 2 - 1) * (GATE_HALF_WIDTH - 0.6);
     const x = cx + Math.cos(gate.angle) * side;
     const z = cz + Math.sin(gate.angle) * side;
-    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), health, speed);
+    const slot = this.pool.spawn(x, z, Math.atan2(-x, -z), health, speed, kind);
     if (slot >= 0) this.state.setValue(ImpState, 'spawned', (this.state.getValue(ImpState, 'spawned') ?? 0) + 1);
     return slot;
   }
@@ -150,8 +189,15 @@ export class ImpSystem extends createSystem({}) {
         for (let i = this.pool.max - 1; i >= 0 && this.pool.count > wanted; i--) this.pool.kill(i);
       }
     }
+    // Owner 2026-12-13: imps standing on frost stay slowed while it lasts.
+    frostField.step(dt);
+    frostField.chill(this.pool);
     this.camera.getWorldPosition(_head);
-    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS);
+    stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
+    stepBoss(this.pool, impField.bolts, dt, _head.x, _head.z, impField.walls, IMPS.wallRadius);
+    this.time += dt;
+    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
+    stepBars(this.pool, dt);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
     this.state.setValue(ImpState, 'killed', this.pool.kills);
@@ -169,14 +215,17 @@ export class ImpSystem extends createSystem({}) {
   private draw(): void {
     const p = this.pool;
     let n = 0;
+    this.kindMeshes.begin();
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
-      const y = groundHeightAt(x, z);
+      const y = groundHeightAt(x, z) + p.lift[i];
+      const kind = p.kind[i];
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
-      _c.copy(this.bodyColor);
-      if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
+      _c.copy(kind ? this.kindMeshes.base(kind) : this.bodyColor);
+      if (p.freeze[i] > 0) _c.lerp(FROZEN, 0.5);
+      else if (p.root[i] > 0) _c.lerp(ROOT, 0.65);
       else if (p.slow[i] > 0) _c.lerp(SLOW, 0.6);
       if (p.flash[i] > 0) _c.lerp(FLASH, p.flash[i] / FLASH_TIME);
       if (p.combo[i] > 0) {
@@ -190,10 +239,28 @@ export class ImpSystem extends createSystem({}) {
         size = t < 0.3 ? 1 + (t / 0.3) * 0.25 : 1.25 * (1 - (t - 0.3) / 0.7);
         _c.copy(POP);
       }
+      // Phase 12 E3: winding up a swing or a smash, it leans back (arms up)
+      // and its colour heats toward the glow: the warning to step away.
+      let lean = 0;
+      if (kind) {
+        const def = KINDS[kind];
+        if (p.windup[i] > 0 && def.windup > 0) lean = 1 - p.windup[i] / def.windup;
+        else if (p.smash[i] > 0 && def.smash > 0) lean = p.smash[i] / def.smash;
+        else if (p.leap[i] === LEAP_MARK) lean = -Math.min(1, p.leapT[i] / LEAP.markTime); // crouches forward
+        else if (p.atk[i]) {
+          // Phase 12 E5: the boss rears back for a slam or the bolts, and
+          // hunches forward for a charge (and stays hunched as it runs).
+          const k = Math.min(1, p.atkT[i] / warnTime(p, i, p.atk[i]));
+          lean = p.atk[i] === ATK_CHARGE ? -k : k;
+        }
+        if (kind === KIND.boss && p.dying[i] <= 0 && isAngry(p, i)) _c.lerp(this.kindMeshes.glow(kind), 0.3); // angry: it glows
+        if (lean !== 0 && p.dying[i] <= 0) _c.lerp(this.kindMeshes.glow(kind), 0.55 * Math.abs(lean));
+      }
       _m.position.set(x, y, z);
-      _m.rotation.set(0, h, 0);
+      _m.rotation.set(-0.32 * lean, h, 0, 'YXZ');
       _m.scale.setScalar(Math.max(0.001, size));
       _m.updateMatrix();
+      if (kind) { this.kindMeshes.add(kind, _m.matrix, _c); continue; }
       this.bodies.setMatrixAt(n, _m.matrix);
       this.bodies.setColorAt(n, _c);
 
@@ -211,6 +278,15 @@ export class ImpSystem extends createSystem({}) {
     }
     this.bodies.count = n;
     this.eyes.count = n * 2;
+    this.kindMeshes.end();
+    this.marks.update(p, groundHeightAt);
+    let angry = false;
+    for (let i = 0; i < p.max; i++) if (p.alive[i] && p.kind[i] === KIND.boss && isAngry(p, i)) { angry = true; break; }
+    if (angry !== this.angryShown) { this.angryShown = angry; this.bossMarks.setAngry(angry); }
+    this.bossMarks.update(p, impField.bolts, groundHeightAt, this.time);
+    this.frozenMarks.update(p, groundHeightAt, this.time);
+    this.camera.getWorldPosition(_head);
+    this.bars.update(p, _head, groundHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;

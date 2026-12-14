@@ -37,7 +37,8 @@
     },
     "features": {
       "locomotion": {
-        "useWorker": true
+        "useWorker": true,
+        "enableJumping": false
       },
       "grabbing": true,
       "physics": false,

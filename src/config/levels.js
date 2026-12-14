@@ -7,15 +7,19 @@ import { settings } from './settings.js';
  *
  * Ice follows the owner's v2 ladder (devlog/Phase_5_SpellLevels/concept/v2):
  *   Shard   0-3  one shard, shatter on hit, two shards, frost trail
- *   Frost   4    a spray from the hand that ices the floor
- *   Glacier 5-10 first pillar, a few, the wave, shockwave, (shards return), all
+ *   Spray   4    a fan of five shards from the hand (owner 2026-12-13; was a
+ *                cone of frost)
+ *   Glacier 5-8  first pillar, the wave, shockwave, all (full ice); 6-8 can
+ *                be laid across as a wall with the wrist turned
+ *   Crown   9-10 the Glacial Crown at glacier levels 9 and 10 (owner 2026-12-13:
+ *                Ice and Glacier as one branch, see `borrowedSpell`)
  * Thunder follows the owner's v2 ladder (devlog/Phase_6_OtherSpells/concept/thunder/v2):
  *   Spark 0-3  zap, crackle, fork, chain -- from the hand where it points
  *   Arc   4    a live wire held from the hand
  *   Storm 5-10 the ground bolt, heavier, sky strike, thunderclap, rolling storm, all
  * Thunder's `form`, `fork` and `chain` are level-only keys too.
  * Rows that are `null` are not built yet and can't be selected. `form` and
- * `shard` / `spray` are level-only keys (not in `settings.ice`).
+ * `shard` is a level-only key (not in `settings.ice`).
  *
  * Shape controls that rebuild geometry (facets, taper, roughness, bend) are
  * left alone on purpose: changing them per cast would rebuild the meshes. The
@@ -27,21 +31,23 @@ const NO_SHOCKWAVE = 0.01;
 
 export const LEVELS = {
   ice: [
-    // 0-3 Shard: fired from the hand where it points (src/shards/ShardSystem.ts).
-    // `cooldown` counts from when the shard and its frost have gone, as for ice.
+    // 0-4 Shard: fired from the hand where it points (src/shards/ShardSystem.ts).
+    // `cooldown` counts from when the shard lands (owner 2026-12-13; it was
+    // from when its frost had gone).
     // 0 Shard: one ice shard, like a bullet.
-    { form: 'shard', range: 8, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1, damage: 34, splash: 0, slow: 1.2 } },
+    { form: 'shard', range: 8, cooldown: 0.5, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1, damage: 34, splash: 0, slow: 1.2 } },
     // 1 Shard: shatters into small ice spikes where it hits the floor.
-    { form: 'shard', range: 8.5, cooldown: 0.3, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
+    { form: 'shard', range: 8.5, cooldown: 0.5, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 2 Shard: two shards.
-    { form: 'shard', range: 9, cooldown: 0.4, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
+    { form: 'shard', range: 9, cooldown: 0.6, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 3 Shard: + a frost trail on the floor under the path.
-    { form: 'shard', range: 9.5, cooldown: 0.5, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15, damage: 48, splash: 1.3, slow: 2.4 } },
-    // 4 Frost (evolution): a cone of frost sprayed from the hand ices the floor.
-    { form: 'frost', range: 6, cooldown: 0.6, spray: { duration: 0.55, rate: 240, speed: 11, cone: 0.28, frostLife: 3.5, dps: 120, slow: 2.4 } },
+    { form: 'shard', range: 9.5, cooldown: 0.7, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15, damage: 48, splash: 1.3, slow: 2.4 } },
+    // 4 Shard spray (owner 2026-12-13): five shards fanned out from the hand, each
+    // shattering where it lands. (Was a cone of frost; that code was removed, owner 2026-12-13.)
+    { form: 'shard', range: 10, cooldown: 0.9, shard: { count: 5, fan: 0.5, speed: 34, shatter: true, frostTrail: false, size: 0.9, damage: 40, splash: 0.8, slow: 2.0 } },
     // 5 Glacier, evolution: one pillar bursts out of the frozen floor at the end.
     {
-      range: 10, cooldown: 2, damage: 60, lifetime: 2.8,
+      range: 10, cooldown: 1, damage: 60, lifetime: 2.8, freezeTime: 1.0,
       spikeCount: 1, frontBias: 0.02, rubble: 0, scatter: 0,
       widthNear: 0.3, width: 0.5, height: 2.0, peak: 1.15, radius: 0.6,
       frostSpread: 1.0, frostRate: 3.0, frostLife: 5.0, frostIntensity: 0.75,
@@ -50,20 +56,11 @@ export const LEVELS = {
       impactShake: 0.25, impactFlash: 0.03, shockRadius: NO_SHOCKWAVE, rumble: 0.02,
       lightIntensity: 4, glow: 0.7, edgeGlow: 0.9, birthGlow: 1.2,
     },
-    // 6 Glacier: a few pillars, small near you, tall at the end.
+    // (Cut on 2026-12-13 when the crown took levels 9-10: old 6 "a few pillars"
+    // and old 9 "denser and brighter". Levels 6, 7, 8 are the old 7, 8, 10.)
+    // 6 Glacier: the wave. A slow front, so the pillars visibly rise one after another.
     {
-      range: 11, cooldown: 3, damage: 65, lifetime: 3.0,
-      spikeCount: 6, frontBias: 0.35, rubble: 0.1,
-      widthNear: 0.4, width: 1.0, heightNear: 0.6, height: 2.4, peak: 1.2,
-      frostSpread: 1.1, frostRate: 3.0, frostLife: 5.5,
-      mistRate: 0, shardRate: 70, sparkleRate: 50,
-      burstSize: 1.6, burstIntensity: 0.4, burstShards: 35,
-      impactShake: 0.3, impactFlash: 0.04, shockRadius: NO_SHOCKWAVE, rumble: 0.03,
-      lightIntensity: 5, glow: 0.75, edgeGlow: 0.95, birthGlow: 1.3,
-    },
-    // 7 Glacier: the wave. A slow front, so the pillars visibly rise one after another.
-    {
-      range: 12, cooldown: 4, damage: 75, lifetime: 3.2, speed: 9,
+      range: 12, cooldown: 1, damage: 75, lifetime: 3.2, speed: 9, freezeTime: 1.3,
       spikeCount: 40, rubble: 0.25,
       widthNear: 0.45, width: 1.4, heightNear: 0.5, height: 2.7, peak: 1.3,
       frostSpread: 1.2, frostRate: 3.3, frostLife: 6.0,
@@ -72,9 +69,9 @@ export const LEVELS = {
       impactShake: 0.4, impactFlash: 0.06, shockRadius: NO_SHOCKWAVE, rumble: 0.05,
       lightIntensity: 6, glow: 0.8, edgeGlow: 1.0, birthGlow: 1.4,
     },
-    // 8 Glacier: + the shockwave ring at the end (push / slow in duels, later).
+    // 7 Glacier: + the shockwave ring at the end (push / slow in duels, later).
     {
-      range: 13, cooldown: 4.5, damage: 85, lifetime: 3.4, speed: 14,
+      range: 13, cooldown: 1, damage: 85, lifetime: 3.4, speed: 14, freezeTime: 1.6,
       spikeCount: 90,
       width: 2.0, height: 2.9, peak: 1.35,
       frostSpread: 1.3, frostRate: 3.5, frostLife: 6.5,
@@ -83,20 +80,15 @@ export const LEVELS = {
       impactShake: 0.55, impactFlash: 0.08, shockRadius: 5.0, rumble: 0.05,
       lightIntensity: 7.5, glow: 0.85, edgeGlow: 1.05, birthGlow: 1.5,
     },
-    // 9 Glacier: denser and brighter. The tallest pillars shattering into
-    // flying shards comes once the Shard form exists.
-    {
-      range: 14, cooldown: 5, damage: 92, lifetime: 3.5, speed: 20,
-      spikeCount: 140,
-      width: 2.3, height: 3.0, peak: 1.4,
-      frostLife: 6.8,
-      mistRate: 220, shardRate: 140, sparkleRate: 120,
-      burstSize: 3.4, burstIntensity: 0.7, burstShards: 85,
-      impactShake: 0.7, impactFlash: 0.1, shockRadius: 5.3,
-      lightIntensity: 9, glow: 0.9, edgeGlow: 1.1,
-    },
-    // 10 Glacier: everything, exactly `settings.ice` (today's full ice blast).
+    // 8 Glacier: everything, exactly `settings.ice` (the full ice blast).
     {},
+    // 9-10 Crown: cast the Glacial Crown (circle aim, its own range, cooldown and
+    // look) at glacier level `castLevel` (default its top). `cast`/`castLevel`
+    // are read by `borrowedSpell`, never as ice settings.
+    // 9 Crown: glacier 9, bigger, frost spreading far past the ring.
+    { cast: 'glacier', castLevel: 9 },
+    // 10 Glacial Crown (full): glacier 10.
+    { cast: 'glacier' },
   ],
 
   // Thunder (Storm Lance), Phase 6. Settings only, no new forms: each level adds
@@ -515,7 +507,7 @@ export const LEVELS = {
   glacier: [
     // 0 Frost ring: a ring of frost forms on the floor where you aim.
     {
-      range: 8, minRange: 0, cooldown: 0.2, damage: 15, ringWidth: 0.6, knock: 0.2, slowTime: 1.5, zoneRadius: 2.0, lifetime: 1.2, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
+      range: 8, minRange: 0, cooldown: 0.2, damage: 15, ringWidth: 0.6, knock: 0.2, slowTime: 1.5, freezeTime: 0.4, zoneRadius: 2.0, lifetime: 1.2, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
       spikeCount: 0, veil: 0, trailFrostRate: 0, rimeRate: 0.6, frostSpread: 1.1, frostCollarChance: 0,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
       burstSize: 1.0, burstShards: 0, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 0,
@@ -523,7 +515,7 @@ export const LEVELS = {
     },
     // 1 Frost path: frost races from your feet along the floor to the ring.
     {
-      range: 9, minRange: 0, cooldown: 0.25, damage: 15, ringWidth: 0.6, knock: 0.2, slowTime: 1.8, zoneRadius: 2.4, lifetime: 1.4, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
+      range: 9, minRange: 0, cooldown: 0.25, damage: 15, ringWidth: 0.6, knock: 0.2, slowTime: 1.8, freezeTime: 0.5, zoneRadius: 2.4, lifetime: 1.4, shatterDelay: 0.1, shatterStagger: 0.1, sinkTime: 0.4,
       spikeCount: 0, veil: 0, trailFrostRate: 0.6, rimeRate: 0.7, frostSpread: 1.1, frostCollarChance: 0,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
       burstSize: 1.1, burstShards: 0, burstMist: 0, burstGlitter: 0, shatterShards: 0, breachShards: 0,
@@ -531,7 +523,7 @@ export const LEVELS = {
     },
     // 2 Thorns: short thorns of ice push up on the ring.
     {
-      range: 10, minRange: 0, cooldown: 0.3, damage: 30, ringWidth: 0.7, knock: 0.5, slowTime: 2.0, zoneRadius: 2.8, lifetime: 1.7, shatterDelay: 0.2, shatterStagger: 0.2, sinkTime: 0.6,
+      range: 10, minRange: 0, cooldown: 0.3, damage: 30, ringWidth: 0.7, knock: 0.5, slowTime: 2.0, freezeTime: 0.6, zoneRadius: 2.8, lifetime: 1.7, shatterDelay: 0.2, shatterStagger: 0.2, sinkTime: 0.6,
       spikeCount: 10, ringShare: 1, ringHeight: 0.35, ringLean: 0.1, radius: 0.16, tipGlow: 0.4, pipe: 0.6,
       veil: 0, trailFrostRate: 0.7, rimeRate: 0.8, frostSpread: 1.1, frostCollarChance: 0,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
@@ -540,7 +532,7 @@ export const LEVELS = {
     },
     // 3 Thorn ring: the whole ring bristles with thorns.
     {
-      range: 11, minRange: 0, cooldown: 0.4, damage: 40, ringWidth: 0.8, knock: 0.6, slowTime: 2.0, zoneRadius: 3.0, lifetime: 2.0, shatterDelay: 0.25, shatterStagger: 0.25, sinkTime: 0.7,
+      range: 11, minRange: 0, cooldown: 0.4, damage: 40, ringWidth: 0.8, knock: 0.6, slowTime: 2.0, freezeTime: 0.8, zoneRadius: 3.0, lifetime: 2.0, shatterDelay: 0.25, shatterStagger: 0.25, sinkTime: 0.7,
       spikeCount: 30, ringShare: 1, ringHeight: 0.5, ringLean: 0.15, radius: 0.18, tipGlow: 0.4, pipe: 0.6,
       veil: 0, trailFrostRate: 0.8, rimeRate: 0.9, frostSpread: 1.1, frostCollarChance: 0.05,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
@@ -549,7 +541,7 @@ export const LEVELS = {
     },
     // 4 Wall (evolution): tall blades leaning out, rising as a wave, nearest side first.
     {
-      range: 12, minRange: 0, cooldown: 0.5, damage: 55, ringWidth: 1.0, knock: 1.0, slowTime: 2.4, zoneRadius: 3.3, lifetime: 2.6, shatterDelay: 0.3, shatterStagger: 0.3, sinkTime: 0.85,
+      range: 12, minRange: 0, cooldown: 0.5, damage: 55, ringWidth: 1.0, knock: 1.0, slowTime: 2.4, freezeTime: 1.0, zoneRadius: 3.3, lifetime: 2.6, shatterDelay: 0.3, shatterStagger: 0.3, sinkTime: 0.85,
       spikeCount: 60, ringShare: 1, ringHeight: 1.0, ringLean: 0.3, radius: 0.28, tipGlow: 0.5, pipe: 0.7,
       veil: 0, trailFrostRate: 0.9, rimeRate: 1.0, frostSpread: 1.2, frostCollarChance: 0.1,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
@@ -559,7 +551,7 @@ export const LEVELS = {
     // 5-10 Crown (evolution).
     // 5 Crown: the wall closes, broken ice banked against its foot (the skirt).
     {
-      range: 13, minRange: 7, cooldown: 0.6, damage: 60, ringWidth: 1.1, knock: 1.0, slowTime: 2.4, zoneRadius: 3.6, lifetime: 3.0, shatterDelay: 0.35, shatterStagger: 0.35, sinkTime: 0.95,
+      range: 13, minRange: 7, cooldown: 0.6, damage: 60, ringWidth: 1.1, knock: 1.0, slowTime: 2.4, freezeTime: 1.3, zoneRadius: 3.6, lifetime: 3.0, shatterDelay: 0.35, shatterStagger: 0.35, sinkTime: 0.95,
       spikeCount: 110, ringHeight: 1.2, skirtHeight: 1.3, tipGlow: 0.5, pipe: 0.7,
       veil: 0, frostSpread: 1.25, frostCollarChance: 0.12,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
@@ -568,7 +560,7 @@ export const LEVELS = {
     },
     // 6 Light: light runs up the blades; the tips burn white.
     {
-      range: 14, minRange: 7, cooldown: 0.7, damage: 65, ringWidth: 1.2, knock: 1.1, slowTime: 2.6, zoneRadius: 3.8, lifetime: 3.3, shatterDelay: 0.4, shatterStagger: 0.4, sinkTime: 1.0,
+      range: 14, minRange: 7, cooldown: 0.7, damage: 65, ringWidth: 1.2, knock: 1.1, slowTime: 2.6, freezeTime: 1.5, zoneRadius: 3.8, lifetime: 3.3, shatterDelay: 0.4, shatterStagger: 0.4, sinkTime: 1.0,
       spikeCount: 140, ringHeight: 1.3, skirtHeight: 1.5,
       veil: 0, frostSpread: 1.3,
       mistRate: 0, snowRate: 0, glitterRate: 0, vapourRate: 0, ringRate: 0, shockRadius: 0,
@@ -577,7 +569,7 @@ export const LEVELS = {
     },
     // 7 Cold air: cold mist spills off the rim, the curtain rises, snow falls inside.
     {
-      range: 15, minRange: 9, cooldown: 0.8, damage: 70, ringWidth: 1.2, knock: 1.2, slowTime: 2.8, zoneRadius: 4.0, lifetime: 3.6, shatterDelay: 0.45, shatterStagger: 0.4, sinkTime: 1.05,
+      range: 15, minRange: 9, cooldown: 0.8, damage: 70, ringWidth: 1.2, knock: 1.2, slowTime: 2.8, freezeTime: 1.7, zoneRadius: 4.0, lifetime: 3.6, shatterDelay: 0.45, shatterStagger: 0.4, sinkTime: 1.05,
       spikeCount: 165, ringHeight: 1.35, skirtHeight: 1.6, frostSpread: 1.35,
       glitterRate: 0, vapourRate: 1.0, ringRate: 0, shockRadius: 0,
       burstSize: 3.5, burstShards: 100, burstGlitter: 0, shatterShards: 0,
@@ -585,13 +577,13 @@ export const LEVELS = {
     },
     // 8 Shatter: the blades break plate by plate and sink; a shock ring on landing.
     {
-      range: 16, minRange: 9.5, cooldown: 1.0, damage: 80, ringWidth: 1.3, knock: 1.3, slowTime: 3.0, zoneRadius: 4.2, lifetime: 3.9,
+      range: 16, minRange: 9.5, cooldown: 1.0, damage: 80, ringWidth: 1.3, knock: 1.3, slowTime: 3.0, freezeTime: 1.9, zoneRadius: 4.2, lifetime: 3.9,
       spikeCount: 190, frostSpread: 1.4, glitterRate: 0, burstGlitter: 0, ringRate: 0.6, shockRadius: 6.5,
       burstShards: 110, lightIntensity: 13.5, impactFlash: 0.19, impactShake: 0.78,
     },
     // 9 Glacier: bigger, frost spreading far past the ring, glitter in the air.
     {
-      range: 17, minRange: 10, cooldown: 1.3, damage: 85, ringWidth: 1.4, knock: 1.4, slowTime: 3.0, zoneRadius: 4.4, lifetime: 4.1, spikeCount: 205,
+      range: 17, minRange: 10, cooldown: 1.3, damage: 85, ringWidth: 1.4, knock: 1.4, slowTime: 3.0, freezeTime: 2.2, zoneRadius: 4.4, lifetime: 4.1, spikeCount: 205,
     },
     // 10 Glacial Crown (full): exactly `settings.glacier`.
     {},
@@ -601,6 +593,19 @@ export const LEVELS = {
 /** Highest level of a spell (0 if it has no levels). */
 export function maxLevel(element) {
   return Math.max(0, (LEVELS[element]?.length ?? 1) - 1);
+}
+
+/**
+ * A level that casts another spell (owner 2026-12-13: ice 10 is the Glacial
+ * Crown, ice 9 a smaller one). Returns the spell and level actually cast: the row's `castLevel` or that spell's top level,
+ * or the element and level themselves when nothing is borrowed.
+ */
+export function borrowedSpell(element, level, out = { element, level }) {
+  const row = LEVELS[element]?.[level];
+  const other = row?.cast;
+  if (other && LEVELS[other]) { out.element = other; out.level = row.castLevel ?? maxLevel(other); }
+  else { out.element = element; out.level = level; }
+  return out;
 }
 
 /** Lowest level that is built (rows before it are `null`). */

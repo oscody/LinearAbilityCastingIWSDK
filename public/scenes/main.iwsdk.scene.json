@@ -79,36 +79,6 @@
       "components": {
         "LocomotionEnvironment": {}
       }
-    },
-    {
-      "id": "welcome-panel",
-      "name": "Welcome Panel",
-      "content": {
-        "type": "asset",
-        "asset": "welcome-panel"
-      },
-      "transform": {
-        "position": [
-          0,
-          3.4,
-          -2.2
-        ],
-        "rotationDeg": [
-          34,
-          0,
-          0
-        ],
-        "scale": 0.5
-      },
-      "components": {
-        "RayInteractable": {},
-        "ScreenSpace": {
-          "top": "20px",
-          "left": "20px",
-          "width": "25vw",
-          "height": "40%"
-        }
-      }
     }
   ]
 }

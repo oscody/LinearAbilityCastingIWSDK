@@ -30,5 +30,8 @@ test('mix: getting hurt and game over are the loudest; a single imp hit is the q
   console.log('loudness × volume:', Object.fromEntries(Object.entries(heard).map(([k, v]) => [k, +v.toFixed(3)])));
   const sorted = Object.keys(heard).sort((a, b) => heard[b] - heard[a]);
   assert.ok(sorted.indexOf('youHurt') <= 1 && sorted.indexOf('gameOver') <= 2, sorted.join(' > '));
-  assert.equal(sorted.at(-1), 'impHit', sorted.join(' > '));
+  // Phase 13: menu sounds (ui*) play alone, right at your hand, so they sit under everything.
+  const game = sorted.filter((k) => !k.startsWith('ui'));
+  assert.equal(game.at(-1), 'impHit', sorted.join(' > '));
+  for (const k of sorted.filter((k) => k.startsWith('ui'))) assert.ok(heard[k] < heard.impHit && heard[k] > 0.02, `${k}: ${heard[k]}`);
 });

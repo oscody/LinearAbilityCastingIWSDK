@@ -1,7 +1,8 @@
 /**
- * Phase 11 G4 (devlog/Phase_11_Game/Plan.md): the wrist display (health,
+ * Phase 11 G4 (devlog/Phase_11_Game/Plan.md): the wrist display (boss bar,
  * wave, imps left or the break countdown, score, best) on the left controller,
- * and the game-over panel with "Play again" in front of you. Both are UIKitML
+ * and the game-over panel with "Play again" in front of you (restyled in
+ * Phase 13 S9: stat tiles and a bar toward your best wave). Both are UIKitML
  * assets made in code (`game-hud`, `game-over`). Text is written only when a
  * value changes, so nothing re-lays out or allocates on a quiet frame.
  */
@@ -10,7 +11,8 @@ import {
 } from '@iwsdk/core';
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
-import { GAME } from './gameSettings.js';
+import { TitleSystem } from '../ui/TitleSystem.js';
+import { PanelKitSystem } from '../ui/PanelKitSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 
@@ -18,12 +20,12 @@ type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t:
 const HUD_SCALE = 0.28;
 const HUD_POS = new Vector3(0, 0.045, 0.05);
 const HUD_TILT = -0.95;
-/** Game-over panel: 64 cm authored, shown ~45 cm wide, this far in front of your eyes, at eye height. */
+/** Game-over panel: 72 cm authored, shown ~50 cm wide, this far in front of your eyes, at eye height. */
 const OVER_SCALE = 0.7;
 const OVER_DIST = 1.3;
 const BAR_WIDTH = 22;
-/** Where the game-over panel waits while you're playing. */
-const PARKED_Y = -100;
+/** The best-wave bar's track on the game-over panel (cm, as in game-over.uikitml). */
+const BEST_BAR = 62;
 
 const _head = new Vector3();
 const _fwd = new Vector3();
@@ -36,8 +38,11 @@ export class GameHudSystem extends createSystem({}) {
   private overHolder = new Object3D();
   private overEntity: Entity | undefined;
   private el: Record<string, El | null> = {};
+  private kit: PanelKitSystem | undefined;
+  /** Best wave before this run (the saved one changes the moment you die). */
+  private bestWaveBefore = 0;
   // Last values written, so text changes only when they do.
-  private last = { hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false };
+  private last = { waves: false, hp: -1, wave: -1, left: -1, brk: -1, onBreak: false, score: -1, best: -1, over: false, boss: -2, angry: false };
 
   init(): void {
     void this.build();
@@ -59,18 +64,28 @@ export class GameHudSystem extends createSystem({}) {
     this.over = over;
     over.name = 'Game over panel';
     over.scale.setScalar(OVER_SCALE);
-    // An empty entity holds the panel (the ray clicks need an entity), and
-    // it waits under the floor while you play rather than being hidden.
+    // An empty entity holds the panel (the ray clicks need an entity). Hidden
+    // while you play (Phase 13 S4: it pops in and out; until then it waited
+    // under the floor, and was updated every frame there).
     const holder = this.overHolder;
     holder.name = 'Game over panel holder';
-    holder.position.set(0, PARKED_Y, 0);
+    holder.visible = false;
     this.overEntity = this.world.createTransformEntity(holder);
     holder.add(over);
-    for (const id of ['hp-fill', 'hp-text', 'wave-text', 'left-text', 'score-text', 'best-text']) this.el[id] = hud.getElementById(id) as El | null;
-    for (const id of ['over-wave', 'over-score', 'over-best', 'restart-button']) this.el[id] = over.getElementById(id) as El | null;
-    const restart = () => this.game?.setValue(GameState, 'restart', true);
-    this.el['restart-button']?.addEventListener('click', restart);
-    this.cleanupFuncs.push(() => this.el['restart-button']?.removeEventListener('click', restart));
+    const kit = (this.kit = this.world.getSystem(PanelKitSystem));
+    kit?.register(hud);
+    kit?.register(over);
+    for (const id of ['wave-text', 'left-text', 'score-text', 'best-text', 'boss-row', 'boss-fill', 'boss-text']) this.el[id] = hud.getElementById(id) as El | null;
+    for (const id of ['over-wave', 'over-score', 'over-best', 'over-best-label', 'best-title', 'best-fill', 'best-hint', 'restart-button', 'title-button']) this.el[id] = over.getElementById(id) as El | null;
+    this.set('boss-row', { display: 'none' }); // shown while a boss is alive
+    const on = (id: string, f: () => void) => {
+      if (kit) { this.cleanupFuncs.push(kit.button(this.el[id], f)); return; }
+      this.el[id]?.addEventListener('click', f);
+      this.cleanupFuncs.push(() => this.el[id]?.removeEventListener('click', f));
+    };
+    on('restart-button', () => this.game?.setValue(GameState, 'restart', true));
+    // Phase 13: back to the title screen.
+    on('title-button', () => this.world.getSystem(TitleSystem)?.showTitle());
   }
 
   private set(id: string, props: Record<string, unknown>): void {
@@ -85,19 +100,17 @@ export class GameHudSystem extends createSystem({}) {
     this.hud.visible = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
     const L = this.last;
 
-    const hp = Math.ceil(g.getValue(GameState, 'health') ?? 0);
-    if (hp !== L.hp) {
-      L.hp = hp;
-      this.set('hp-text', { text: String(hp) });
-      this.set('hp-fill', { width: Math.max(0.01, (BAR_WIDTH * hp) / GAME.maxHealth) });
-    }
+    // Health moved to the head HUD (Phase 13 S10, HeadHudSystem).
     const wave = g.getValue(GameState, 'wave') ?? 0;
     const onBreak = !!g.getValue(GameState, 'onBreak');
     const brk = Math.ceil(g.getValue(GameState, 'breakLeft') ?? 0);
     const left = g.getValue(GameState, 'left') ?? 0;
-    if (wave !== L.wave || onBreak !== L.onBreak || (onBreak && brk !== L.brk) || (!onBreak && left !== L.left)) {
-      L.wave = wave; L.onBreak = onBreak; L.brk = brk; L.left = left;
-      if (!g.getValue(GameState, 'waves')) {
+    const waves = !!g.getValue(GameState, 'waves');
+    // `waves` too: back on the title it turns off after the restart, and the
+    // wrist stayed on "Get ready" (review 2026-12-12).
+    if (wave !== L.wave || onBreak !== L.onBreak || waves !== L.waves || (onBreak && brk !== L.brk) || (!onBreak && left !== L.left)) {
+      L.wave = wave; L.onBreak = onBreak; L.brk = brk; L.left = left; L.waves = waves;
+      if (!waves) {
         this.set('wave-text', { text: 'Practice' });
         this.set('left-text', { text: '' });
       } else if (onBreak) {
@@ -108,12 +121,24 @@ export class GameHudSystem extends createSystem({}) {
         this.set('left-text', { text: `${left} left` });
       }
     }
+    // Phase 12 E5: the boss's health, shown only while one is alive (steps of 1%).
+    const boss = Math.round((g.getValue(GameState, 'boss') ?? -1) * 100);
+    const angry = !!g.getValue(GameState, 'bossAngry');
+    if (boss !== L.boss || angry !== L.angry) {
+      if ((boss < 0) !== (L.boss < 0)) this.set('boss-row', { display: boss < 0 ? 'none' : 'flex' });
+      L.boss = boss; L.angry = angry;
+      if (boss >= 0) {
+        this.set('boss-fill', { width: Math.max(0.01, (BAR_WIDTH * boss) / 100), backgroundColor: angry ? '#ff3030' : '#e04dff' });
+        this.set('boss-text', { text: angry ? 'Angry!' : 'Boss' });
+      }
+    }
     const score = g.getValue(GameState, 'score') ?? 0;
     if (score !== L.score) { L.score = score; this.set('score-text', { text: `Score ${score}` }); }
     const best = g.getValue(GameState, 'best') ?? 0;
     if (best !== L.best) { L.best = best; this.set('best-text', { text: `Best ${best}` }); }
 
     const over = !!g.getValue(GameState, 'over');
+    if (!over) this.bestWaveBefore = g.getValue(GameState, 'bestWave') ?? 0;
     if (over !== L.over) {
       L.over = over;
       if (over) this.showOver(wave, score, best);
@@ -124,9 +149,23 @@ export class GameHudSystem extends createSystem({}) {
   /** In front of your eyes, facing you (panels face +Z: yaw toward the head). */
   private showOver(wave: number, score: number, best: number): void {
     const o = this.overHolder;
-    this.set('over-wave', { text: wave > 0 ? `You reached wave ${wave}` : 'Before the first wave' });
-    this.set('over-score', { text: `Score ${score}` });
-    this.set('over-best', score > 0 && score >= best ? { text: 'New best!', display: 'flex' } : { text: `Best ${best}`, display: 'flex' });
+    const newBestScore = score > 0 && score >= best;
+    this.set('over-wave', { text: String(wave) });
+    this.set('over-score', { text: String(score) });
+    this.set('over-best', { text: String(best), color: newBestScore ? '#ffd86a' : '#ffe299' });
+    this.set('over-best-label', { text: newBestScore ? 'New best score!' : 'Best score' });
+    // The bar: this run's wave against your best wave before it.
+    const before = this.bestWaveBefore;
+    if (wave > before && wave > 0) {
+      this.set('best-title', { text: before > 0 ? `New best: wave ${wave}!` : `First run: wave ${wave}`, color: '#ffd86a' });
+      this.set('best-fill', { width: BEST_BAR, backgroundColor: '#f3c969' });
+      this.set('best-hint', { text: before > 0 ? `Your old best was wave ${before}` : 'Beat it next time' });
+    } else {
+      const shown = Math.max(before, 1);
+      this.set('best-title', { text: `Your best: wave ${shown}`, color: '#e9dec7' });
+      this.set('best-fill', { width: (BEST_BAR * wave) / shown, backgroundColor: '#b98a3a' });
+      this.set('best-hint', { text: wave > 0 ? `This run reached wave ${wave} of ${shown}` : 'The imps got you before the first wave' });
+    }
     // Where you're looking, pitch included but kept within ±30°, so it lands
     // in the middle of your view even if you died looking at the floor.
     this.camera.getWorldPosition(_head);
@@ -142,11 +181,12 @@ export class GameHudSystem extends createSystem({}) {
     o.rotation.order = 'YXZ';
     o.rotation.y = Math.atan2(_head.x - o.position.x, _head.z - o.position.z);
     o.rotation.x = pitch;
+    if (this.kit) this.kit.pop(o, 1, true); else o.visible = true;
     if (this.overEntity && !this.overEntity.hasComponent(RayInteractable)) this.overEntity.addComponent(RayInteractable);
   }
 
   private hideOver(): void {
-    this.overHolder.position.set(0, PARKED_Y, 0);
+    if (this.kit) this.kit.pop(this.overHolder, 1, false); else this.overHolder.visible = false;
     if (this.overEntity?.hasComponent(RayInteractable)) this.overEntity.removeComponent(RayInteractable);
   }
 }

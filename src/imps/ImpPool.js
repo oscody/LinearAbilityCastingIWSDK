@@ -4,6 +4,11 @@
  * at start-up; spawning and killing allocate nothing. No three.js, no DOM, so
  * it runs in node tests.
  */
+import { KINDS } from '../enemies/enemyKinds.js';
+
+/** Shatters one frame can queue for their burst (more are still shattered, without a burst). */
+export const SHATTER_QUEUE = 16;
+
 export class ImpPool {
   /** @param {number} max slots */
   constructor(max) {
@@ -16,6 +21,16 @@ export class ImpPool {
     /** Seconds left slowed, rooted, and of the hit flash. */
     this.slow = new Float32Array(max);
     this.root = new Float32Array(max);
+    /** Seconds frozen solid by ice pillars or a crown (owner 2026-12-13): no walking, swinging or leaping. */
+    this.freeze = new Float32Array(max);
+    /** The freeze it started with (for the thaw ring and shell), and seconds before it can freeze again. */
+    this.freezeMax = new Float32Array(max);
+    this.iceImmune = new Float32Array(max);
+    /** Ice 10× item 1: shatters waiting for their burst (ShardSystem drains them). */
+    this.shatterX = new Float32Array(SHATTER_QUEUE);
+    this.shatterZ = new Float32Array(SHATTER_QUEUE);
+    this.shatterSlot = new Int16Array(SHATTER_QUEUE);
+    this.shatterN = 0;
     this.flash = new Float32Array(max);
     /** Seconds left of the death pop (> 0: dying, no longer walks or takes hits). */
     this.dying = new Float32Array(max);
@@ -34,7 +49,63 @@ export class ImpPool {
     this.hits = 0;
     /** Phase 11 G6: snare combos landed, and per imp the seconds left of its combo burst. */
     this.combos = 0;
+    /** Ice 10×: freezes started, shatters, and bruisers that broke out (for buzzes, sounds and tests). */
+    this.freezes = 0;
+    this.shatters = 0;
+    this.breakouts = 0;
     this.combo = new Float32Array(max);
+    /** Phase 12 health bars: health at spawn, and the trailing chunk (0..1 of it). */
+    this.maxHp = new Float32Array(max);
+    this.trail = new Float32Array(max);
+    /** Phase 12 E1: kind (`KIND`), and from it the body's radius and height
+     *  (metres) and what one of its hits does to you. */
+    this.kind = new Uint8Array(max);
+    this.radius = new Float32Array(max);
+    this.height = new Float32Array(max);
+    this.damage = new Float32Array(max);
+    /** Phase 12 E3: seconds left of a swing's wind-up (0 = none), and how
+     *  long it has been pushing on ice to smash it. */
+    this.windup = new Float32Array(max);
+    this.smash = new Float32Array(max);
+    /** Phase 12 E4, the stalker's leap (`stalkerLeap.js`): state (0 none,
+     *  1 mark, 2 air), its time, the start and the mark, the time to the
+     *  next one, and the height off the floor now. */
+    this.leap = new Uint8Array(max);
+    this.leapT = new Float32Array(max);
+    this.leapSX = new Float32Array(max);
+    this.leapSZ = new Float32Array(max);
+    this.leapX = new Float32Array(max);
+    this.leapZ = new Float32Array(max);
+    this.leapCd = new Float32Array(max);
+    this.lift = new Float32Array(max);
+    /** Phase 12 E5, the boss's attacks (`bossAttacks.js`): which one (0
+     *  none, 1 slam, 2 barrage, 3 charge), its time, whether the charge has
+     *  hit you, how many it has done, time to the next; the charge's start,
+     *  direction, length and how far it has run. */
+    this.atk = new Uint8Array(max);
+    this.atkT = new Float32Array(max);
+    this.atkHit = new Uint8Array(max);
+    this.atkTurn = new Uint8Array(max);
+    this.atkCd = new Float32Array(max);
+    this.atkX = new Float32Array(max);
+    this.atkZ = new Float32Array(max);
+    this.atkDX = new Float32Array(max);
+    this.atkDZ = new Float32Array(max);
+    this.atkLen = new Float32Array(max);
+    this.atkRun = new Float32Array(max);
+    /** Running counts: boss attacks started, bosses killed. */
+    this.bossAttacks = 0;
+    this.bossKills = 0;
+    /** Running counts: leaps started, cancelled (snare), hits on you from
+     *  landings and boss attacks, and the biggest of them since last read. */
+    this.leaps = 0;
+    this.leapsCancelled = 0;
+    this.landHits = 0;
+    this.landDamage = 0;
+    /** Points for every kill so far (each kind is worth its own). */
+    this.points = 0;
+    /** The biggest hit on you this frame (set by `impAttacks`). */
+    this.hitDamage = 0;
     this._next = 0;
   }
 
@@ -42,7 +113,7 @@ export class ImpPool {
    * Bring an imp to life in a free slot. `speed` 0 = the default walking speed.
    * @returns {number} its slot, or -1 when every slot is in use
    */
-  spawn(x, z, heading, hp, speed = 0) {
+  spawn(x, z, heading, hp, speed = 0, kind = 0) {
     for (let k = 0; k < this.max; k++) {
       const i = (this._next + k) % this.max;
       if (this.alive[i]) continue;
@@ -51,8 +122,29 @@ export class ImpPool {
       this.z[i] = z;
       this.heading[i] = heading;
       this.hp[i] = hp;
+      this.maxHp[i] = hp;
+      const def = KINDS[kind] ?? KINDS[0];
+      this.kind[i] = KINDS[kind] ? kind : 0;
+      this.radius[i] = def.radius;
+      this.height[i] = def.height;
+      this.damage[i] = def.damage;
+      this.windup[i] = 0;
+      this.smash[i] = 0;
+      this.leap[i] = 0;
+      this.leapT[i] = 0;
+      this.lift[i] = 0;
+      this.leapCd[i] = 0.8; // LEAP.firstAfter (kept here: no import cycle)
+      this.atk[i] = 0;
+      this.atkT[i] = 0;
+      this.atkRun[i] = 0;
+      this.atkTurn[i] = 0;
+      this.atkCd[i] = 4; // BOSS.firstAfter
+      this.trail[i] = 1;
       this.slow[i] = 0;
       this.root[i] = 0;
+      this.freeze[i] = 0;
+      this.freezeMax[i] = 0;
+      this.iceImmune[i] = 0;
       this.flash[i] = 0;
       this.combo[i] = 0;
       this.dying[i] = 0;
@@ -78,5 +170,6 @@ export class ImpPool {
     this.alive.fill(0);
     this.count = 0;
     this._next = 0;
+    this.shatterN = 0; // no burst from before a restart (review 2026-12-13)
   }
 }

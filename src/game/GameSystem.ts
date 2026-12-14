@@ -1,25 +1,33 @@
 /**
  * Phase 11 (devlog/Phase_11_Game/Plan.md): the game around the imps.
  * G2: imps standing next to you keep hitting you until you die; game over
- * freezes them and switches spells off; a trigger pull starts again.
+ * freezes them and switches spells off. Phase 13 S9: only the game-over
+ * panel's buttons start again (a trigger pull anywhere used to).
  * G3: waves from the four gates, a break with health back between them,
  * score and best score.
  */
 import { createSystem, type Entity, InputComponent, Object3D, Vector3, VisibilityState } from '@iwsdk/core';
 import { AimSystem } from '../aim/AimSystem.js';
-import { GameAudio } from './GameAudio.js';
+import { CastSystem } from '../abilities/CastSystem.js';
+import { ShardSystem } from '../shards/ShardSystem.js';
+import { GameAudio, type SoundName } from './GameAudio.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
 import { impAttacks, takeHits } from './gameRules.js';
+import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
+import { isAngry } from '../enemies/bossAttacks.js';
+import { EnemyEars } from '../enemies/enemySounds.js';
 import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
+import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
 const WAVES = WANTED === 0 && new URLSearchParams(location.search).get('waves') !== '0';
-const loadBest = (): number => { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; } };
+const BEST_WAVE_KEY = 'arena.bestWave';
+const load = (key: string): number => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 const _head = new Vector3();
 
@@ -30,32 +38,48 @@ export class GameSystem extends createSystem({}) {
   /** Health and the safe window, as `takeHits` wants them. */
   private you = { health: GAME.maxHealth as number, safe: 0 };
   private flashLeft = 0;
-  private overFor = 0;
-  private triggerLetGo = false;
   private waves = new Waves(GAME);
   private imps: ImpSystem | undefined;
   private score = 0;
   private best = 0;
+  private bestWave = 0;
   private kills0 = 0;
+  /** Phase 12: each kind is worth its own points (`ImpPool.points`). */
+  private points0 = 0;
+  /** Phase 12 E3: ice walls smashed (a sound each). */
+  /** Phase 12 E4: stalker landings on you so far. */
+  private landHits0 = 0;
+  /** Phase 12 E5: bosses killed so far (health back for each). */
+  private bossKills0 = 0;
+  /** Ice 10× item 2: freezes and shatters seen so far (a sound and a buzz for each new one). */
+  private freezes0 = 0;
+  private shatters0 = 0;
+  /** Phase 12 E6: the enemies' sounds (made once the pool exists). */
+  private ears: EnemyEars | null = null;
   private hits0 = 0;
   private combos0 = 0;
   /** G5: the game's sounds (made in code). Public for tests. */
   public audio!: GameAudio;
   /** Gates take turns (from a random one each wave), so a wave comes from all sides. */
   private gateTurn = 0;
-  private spawnOne = (_kind: string, health: number, speed: number): boolean => {
+  private spawnOne = (kindName: string, health: number, speed: number): boolean => {
     if (!this.imps || !impField.pool || impField.pool.count >= impField.pool.max) return false;
-    return this.imps.spawnAtGate(this.gateTurn++, health, speed) >= 0;
+    const kind = kindOf(kindName), k = KINDS[kind];
+    return this.imps.spawnAtGate(this.gateTurn++, health * k.health, k.speed || speed, kind) >= 0;
   };
 
   init(): void {
     const root = new Object3D();
     root.name = 'Game';
     this.state = this.world.createTransformEntity(root);
-    this.best = loadBest();
-    this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best });
+    this.best = load(BEST_KEY);
+    this.bestWave = load(BEST_WAVE_KEY);
+    this.state.addComponent(GameState, { health: GAME.maxHealth, maxHealth: GAME.maxHealth, waves: WAVES, best: this.best, bestWave: this.bestWave });
     this.flash = new HurtFlash(this.camera);
     this.cleanupFuncs.push(() => this.flash.dispose());
+    const warmFlash = () => this.flash.warm();
+    this.renderer.xr.addEventListener('sessionstart', warmFlash);
+    this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFlash));
     this.audio = new GameAudio();
     this.cleanupFuncs.push(() => this.audio.dispose());
     // The Quest starts audio suspended, and entering VR from the browser's
@@ -78,14 +102,6 @@ export class GameSystem extends createSystem({}) {
     if (s.getValue(GameState, 'restart')) { s.setValue(GameState, 'restart', false); this.restart(); }
 
     if (s.getValue(GameState, 'over')) {
-      this.overFor += dt;
-      // Restart on a fresh pull only: the trigger must be let go first. A
-      // player who dies mid-cast is still holding it (seen on the Quest: a
-      // held trigger restarted the game by itself after 1.5 s).
-      const pad = this.input.xr.gamepads.right;
-      const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : 0;
-      if (trigger < 0.25) this.triggerLetGo = true;
-      if (this.overFor > GAME.restartDelay && this.triggerLetGo && trigger > 0.5) this.restart();
       this.flash.set(0.55); // the view stays red while you're dead
       return;
     }
@@ -111,8 +127,9 @@ export class GameSystem extends createSystem({}) {
     if (p.kills !== this.kills0) {
       const n = p.kills - this.kills0;
       this.audio.play('impPop', 1 + 0.15 * Math.min(n - 1, 6), 0.9 + Math.random() * 0.25);
-      this.score += (p.kills - this.kills0) * GAME.pointsPerKill;
+      this.score += p.points - this.points0;
       this.kills0 = p.kills;
+      this.points0 = p.points;
       s.setValue(GameState, 'score', this.score);
       // The shown best follows the score the moment it passes it; it is
       // saved (localStorage) only when the wave ends or you die.
@@ -140,10 +157,47 @@ export class GameSystem extends createSystem({}) {
     }
 
     this.camera.getWorldPosition(_head);
-    const hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery);
+    let hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+    // Phase 12 E4/E5: a stalker landing on you, or a boss attack, counts as a hit too.
+    if (p.landHits !== this.landHits0) {
+      hits += p.landHits - this.landHits0;
+      this.landHits0 = p.landHits;
+      if (p.landDamage > p.hitDamage) p.hitDamage = p.landDamage;
+    }
+    p.landDamage = 0;
+    // Phase 12 E5: the boss on the wrist panel; health back when it dies.
+    let boss = -1, angry = false;
+    for (let i = 0; i < p.max; i++) {
+      if (!p.alive[i] || p.dying[i] > 0 || p.kind[i] !== KIND.boss) continue;
+      boss = Math.max(0, p.hp[i] / (p.maxHp[i] || 1));
+      angry = isAngry(p, i);
+      break;
+    }
+    s.setValue(GameState, 'boss', boss);
+    s.setValue(GameState, 'bossAngry', angry);
+    // Phase 12 E6: steps, swings, leaps, the boss's attacks, ice breaking.
+    if (!this.ears) { this.ears = new EnemyEars(p.max); this.ears.reset(p, impField.walls, impField.bolts); }
+    const heard = this.ears.listen(p, _head.x, _head.z, impField.walls, impField.bolts);
+    for (let k = 0; k < heard; k++) { const o = this.ears.out[k]; this.audio.play(o.name as SoundName, o.loud, o.pitch); }
+    // Ice 10× item 2: hear and feel your ice freeze (one sound a frame however many) and shatter.
+    if (p.shatters !== this.shatters0) {
+      this.shatters0 = p.shatters;
+      this.audio.play('iceShatter', 1, 0.9 + 0.2 * Math.random());
+      this.buzz(0.6, 70);
+    }
+    if (p.freezes !== this.freezes0) {
+      this.freezes0 = p.freezes;
+      this.audio.play('iceFreeze', 1, 0.9 + 0.2 * Math.random());
+      this.buzz(0.3, 40);
+    }
+    if (p.bossKills !== this.bossKills0) {
+      this.bossKills0 = p.bossKills;
+      this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.bossHeal);
+      this.buzz(0.8, 250); // its death sound comes from the ears above
+    }
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
-    if (takeHits(this.you, hits, dt, GAME)) {
+    if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
       if (god) this.you.health = before;
       s.setValue(GameState, 'hitsTaken', (s.getValue(GameState, 'hitsTaken') ?? 0) + 1);
       this.flashLeft = GAME.hurtFlashTime;
@@ -152,7 +206,11 @@ export class GameSystem extends createSystem({}) {
     }
     s.setValue(GameState, 'health', this.you.health);
     this.flashLeft = Math.max(0, this.flashLeft - dt);
-    this.flash.set(GAME.hurtFlashStrength * (this.flashLeft / GAME.hurtFlashTime));
+    // Phase 13 S10 (after Subspace Hunter): low health keeps a red edge on
+    // the view, stronger in the red step; a hit flashes over it.
+    const frac = this.you.health / GAME.maxHealth;
+    const low = frac < HEALTH_RED_BELOW ? GAME.lowHealthRed : frac < HEALTH_ORANGE_BELOW ? GAME.lowHealthOrange : 0;
+    this.flash.set(Math.max(low, GAME.hurtFlashStrength * (this.flashLeft / GAME.hurtFlashTime)));
 
     if (this.you.health <= 0) this.gameOver();
   }
@@ -161,17 +219,23 @@ export class GameSystem extends createSystem({}) {
     const s = this.state;
     s.setValue(GameState, 'over', true);
     s.setValue(GameState, 'deaths', (s.getValue(GameState, 'deaths') ?? 0) + 1);
-    this.overFor = 0;
-    this.triggerLetGo = false;
     this.saveBest();
+    this.saveBestWave();
     impField.frozen = true;
     this.world.getSystem(AimSystem)?.setDisabled(true);
     this.buzz(1, 400);
     this.audio.play('gameOver');
   }
 
-  private restart(): void {
+  /** A fresh game (also called by the title screen, Phase 13). */
+  restart(): void {
     const s = this.state;
+    // A run left from the pause menu still counts for your best (review
+    // 2026-12-12: it was only saved on a cleared wave or a death).
+    if (!s.getValue(GameState, 'over')) { this.saveBest(); this.saveBestWave(); }
+    // Spells from the last game stop (they kept hitting the new wave's imps).
+    this.world.getSystem(CastSystem)?.clearAll();
+    this.world.getSystem(ShardSystem)?.clear();
     this.you.health = GAME.maxHealth;
     this.you.safe = 0;
     this.flashLeft = 0;
@@ -181,6 +245,13 @@ export class GameSystem extends createSystem({}) {
     this.waves.reset();
     this.score = 0;
     this.kills0 = impField.pool?.kills ?? 0;
+    this.landHits0 = impField.pool?.landHits ?? 0;
+    this.bossKills0 = impField.pool?.bossKills ?? 0;
+    this.freezes0 = impField.pool?.freezes ?? 0;
+    this.shatters0 = impField.pool?.shatters ?? 0;
+    impField.bolts.clear();
+    if (impField.pool) this.ears?.reset(impField.pool, impField.walls, impField.bolts);
+    this.points0 = impField.pool?.points ?? 0;
     this.hits0 = impField.pool?.hits ?? 0;
     this.combos0 = impField.pool?.combos ?? 0;
     s.setValue(GameState, 'score', 0);
@@ -197,6 +268,15 @@ export class GameSystem extends createSystem({}) {
     this.best = this.score;
     this.state.setValue(GameState, 'best', this.best);
     try { localStorage.setItem(BEST_KEY, String(this.best)); } catch { /* private mode: best lasts this visit */ }
+  }
+
+  /** Phase 13 S9: the highest wave reached, for the game-over panel's bar. */
+  private saveBestWave(): void {
+    const wave = this.waves.wave;
+    if (wave <= this.bestWave) return;
+    this.bestWave = wave;
+    this.state.setValue(GameState, 'bestWave', wave);
+    try { localStorage.setItem(BEST_WAVE_KEY, String(wave)); } catch { /* private mode */ }
   }
 
   private buzz(strength: number, ms: number): void {

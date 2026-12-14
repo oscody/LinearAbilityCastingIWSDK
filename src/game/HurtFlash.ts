@@ -10,6 +10,8 @@ import { LAYER } from '../core/Layers.js';
 export class HurtFlash {
   readonly mesh: Mesh;
   private material: ShaderMaterial;
+  /** Frames left drawn at strength 0, so the shader is compiled before the first hit. */
+  private warmLeft = 0;
 
   constructor(head: Object3D) {
     this.material = new ShaderMaterial({
@@ -43,10 +45,18 @@ export class HurtFlash {
     head.add(this.mesh);
   }
 
-  /** 0 hides it. */
+  /** 0 hides it (except during a warm-up). */
   set(strength: number): void {
     this.material.uniforms.uStrength.value = strength;
-    this.mesh.visible = strength > 0.001;
+    this.mesh.visible = strength > 0.001 || this.warmLeft > 0;
+    if (this.warmLeft > 0) this.warmLeft--;
+  }
+
+  /** Draw it, invisible, for a few frames: VR compiles its own program, and
+   *  the first hit used to build it mid-game (Quest, 2026-12-12). */
+  warm(frames = 3): void {
+    this.warmLeft = frames;
+    this.mesh.visible = true;
   }
 
   dispose(): void {

@@ -16,6 +16,7 @@ import { LAYER } from '../core/Layers.js';
 import { frame } from '../core/FrameUniforms.js';
 import { settings } from '../config/settings.js';
 import { impField, hitCircle } from '../imps/impField.js';
+import { ICE_WALL } from '../config/iceWall.js';
 import { getColor } from '../utils/color.js';
 import { saturate, lerp, smoothstep, Easing, randRange } from '../utils/math.js';
 
@@ -33,6 +34,9 @@ const TAU = Math.PI * 2;
 const _emit = {};
 const _pos = new Vector3();
 const _dir = new Vector3();
+/** Phase 12 E2: the wall's two ends. */
+const _wallA = new Vector3();
+const _wallB = new Vector3();
 const _lean = new Vector3();
 const _axis = new Vector3();
 const _up = new Vector3(0, 1, 0);
@@ -68,6 +72,9 @@ const _tilt = new Quaternion();
 export class IceAbility extends Ability {
   constructor(context) {
     super('ice', context);
+    /** Phase 12 E2: this line's slot in `impField.walls` (-1 = none). */
+    this._wall = -1;
+    this._across = false;
   }
 
   /* ------------------------------------------------------------------ */
@@ -255,15 +262,85 @@ export class IceAbility extends Ability {
   get visibleDuration() {
     const c = this.config;
     const travel = this.length / Math.max(0.01, c.speed * settings.global.speed) + 0.04; // + the front's 0.08 s ease-in
-    return travel + Math.max(this.impactDuration + this.fadeDuration, c.frostLife * 1.3);
+    // Owner 2026-12-13: the cooldown counts from when the pillars have gone, not
+    // the floor frost (measured on the Quest: the frost left behind costs nothing;
+    // it used to add ~3-4 s to every wait).
+    return travel + this.impactDuration + this.fadeDuration;
   }
 
   /* ------------------------------------------------------------------ */
   /* Casting                                                             */
   /* ------------------------------------------------------------------ */
 
+  /**
+   * Phase 12 E2: a fence (the line laid across, ice level 6+ with a twisted
+   * wrist). Set by the aim right after the cast: re-lays every spike evenly
+   * along the line, full height, no cluster at the end.
+   */
+  get across() { return this._across === true; }
+  set across(v) {
+    this._across = !!v;
+    if (!this._across) return;
+    const n = this._activeCount;
+    for (let i = 0; i < n; i++) {
+      const record = this.records[i];
+      record.impact = false;
+      record.along = (i + record.stagger) / n;
+      record.lateral = randRange(-1, 1);
+    }
+    this._impactStart = n;
+  }
+
+  /**
+   * Phase 12 E2: standing ice is a wall to imps. While the pillars are up the
+   * line holds a slot in `impField.walls`: the stretch where pillars have
+   * risen, as wide as the band they stand in. Freed when they sink.
+   */
+  update(dt) {
+    super.update(dt);
+    this._syncWall();
+  }
+
+  _syncWall() {
+    const walls = impField.walls;
+    const standing = this.phase === AbilityPhase.TRAVEL || this.phase === AbilityPhase.IMPACT;
+    if (!standing) { this._freeWall(); return; }
+    if (this._wall >= 0 && walls.broken[this._wall]) {
+      // Phase 12 E3: a bruiser or the boss smashed it: the pillars shatter now.
+      this._freeWall();
+      this.phase = AbilityPhase.FADE;
+      this.fadeTime = 0;
+      return;
+    }
+    if (this._wall < 0) this._wall = walls.claim();
+    if (this._wall < 0) return;
+    // The risen stretch: from the nearest to the furthest spike that has
+    // erupted and stands taller than an imp would step over.
+    const c = this.config, g = settings.global;
+    let lo = 2, hi = -1;
+    for (let i = 0; i < this._activeCount; i++) {
+      const record = this.records[i];
+      if (record.eruptTime < 0 || record.eruptTime > this.age || record.rubble) continue;
+      if (this._spikeHeight(record, c, g) < ICE_WALL.minSolidHeight) continue;
+      const a = record.impact ? 1 : record.along;
+      if (a < lo) lo = a;
+      if (a > hi) hi = a;
+    }
+    if (hi < 0) { walls.set(this._wall, 0, 0, 0, 0, 0); return; }
+    const a = this.pointAt(lo, _wallA), b = this.pointAt(hi, _wallB);
+    // As wide as the band in the middle of that stretch (a lane flares out).
+    walls.set(this._wall, a.x, a.z, b.x, b.z, this._halfWidth((lo + hi) / 2, c) * ICE_WALL.solidShare);
+  }
+
+  _freeWall() {
+    if (this._wall >= 0) impField.walls.free(this._wall);
+    this._wall = -1;
+  }
+
   onSpawn() {
     const c = this.config;
+    this._across = false;
+    this._freeWall();
 
     this.mistEmitter.reset();
     this.glitterEmitter.reset();
@@ -314,6 +391,7 @@ export class IceAbility extends Ability {
 
   /** Half-width of the band at `s` along the line, metres. */
   _halfWidth(s, c) {
+    if (this._across) return ICE_WALL.acrossHalfWidth;
     return lerp(c.widthNear, c.width, Math.pow(saturate(s), c.widthCurve));
   }
 
@@ -340,7 +418,8 @@ export class IceAbility extends Ability {
 
   /** Full height of a spike, metres. */
   _spikeHeight(record, c, g) {
-    let h = lerp(c.heightNear, c.height, Math.pow(saturate(record.along), c.heightCurve));
+    // A fence stands full height all along; a lane grows from you.
+    let h = this._across ? c.height : lerp(c.heightNear, c.height, Math.pow(saturate(record.along), c.heightCurve));
 
     // The swell at the impact point.
     h *= 1 + (c.peak - 1) * smoothstep(1 - c.peakWidth, 1, record.along);
@@ -357,7 +436,7 @@ export class IceAbility extends Ability {
 
   /** Base radius of a spike, metres. */
   _spikeRadius(record, c, g) {
-    const grow = lerp(0.72, 1.15, Math.pow(saturate(record.along), 0.6));
+    const grow = this._across ? 1.15 : lerp(0.72, 1.15, Math.pow(saturate(record.along), 0.6));
     const jitter = 1 + record.radiusJitter * c.radiusJitter * g.randomness;
     return Math.max(0.01, c.radius * grow * jitter * (record.rubble ? 1.25 : 1));
   }
@@ -651,7 +730,7 @@ export class IceAbility extends Ability {
     const c = this.config;
     const s = upTo / Math.max(0.01, this.length);
     this.impHits.sweep(this.origin.x, this.origin.z, this.direction.x, this.direction.z, upTo,
-      this._halfWidth(s, c), { damage: c.damage, slow: c.slowTime, knock: c.knock });
+      this._halfWidth(s, c), { damage: c.damage, slow: c.slowTime, knock: c.knock, freeze: c.freezeTime, ice: true });
   }
 
   onTravel(dt) {
@@ -675,7 +754,7 @@ export class IceAbility extends Ability {
     if (impField.pool) {
       // The terminal cluster: a ring of ice round the end point.
       const end = this.pointAt(1, _pos);
-      hitCircle(impField.pool, end.x, end.z, this._halfWidth(1, c), { damage: c.damage, slow: c.slowTime, knock: c.knock }, this.impHits.mask);
+      hitCircle(impField.pool, end.x, end.z, this._halfWidth(1, c), { damage: c.damage, slow: c.slowTime, knock: c.knock, freeze: c.freezeTime, ice: true }, this.impHits.mask);
     }
 
     // One scratch vector for the whole sequence: every consumer below copies
@@ -797,6 +876,7 @@ export class IceAbility extends Ability {
   }
 
   onDestroy() {
+    this._freeWall();
     this._activeCount = 0;
     for (let v = 0; v < VARIANTS; v++) this.meshes[v].count = 0;
   }

@@ -37,17 +37,17 @@
     border-radius: 1.2;
     background-color: rgba(255, 255, 255, 0.14);
   }
-  .fill {
+  .boss-fill {
     width: 22;
     height: 2.4;
     border-radius: 1.2;
-    background-color: #e8433a;
+    background-color: #e04dff;
   }
 </style>
 <div class="hud">
-  <div class="row">
-    <div class="bar"><div id="hp-fill" class="fill"></div></div>
-    <span id="hp-text" class="value">100</span>
+  <div id="boss-row" class="row">
+    <div class="bar"><div id="boss-fill" class="boss-fill"></div></div>
+    <span id="boss-text" class="label">Boss</span>
   </div>
   <div class="row">
     <span id="wave-text" class="value">Get ready</span>

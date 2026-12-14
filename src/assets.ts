@@ -65,16 +65,34 @@ export default defineAssets({
     priority: 'lazy',
   },
 
-  'welcome-panel': {
-    url: publicAssetUrl('ui/welcome.uikitml'),
-    type: AssetType.UIKitML,
-    name: 'Welcome Panel',
-  },
   /** Phase 11 G4: the wrist display and the game-over panel (made in code, not placed). */
   'game-hud': {
     url: publicAssetUrl('ui/game-hud.uikitml'),
     type: AssetType.UIKitML,
     name: 'Game HUD (wrist)',
+  },
+  /** Phase 13 S2: the title screen in VR (made in code, not placed). */
+  'title-panel': {
+    url: publicAssetUrl('ui/title.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Title Panel',
+  },
+  /** Phase 13 S6: the Menu button below the left hand (made in code). */
+  'menu-button': {
+    url: publicAssetUrl('ui/menu-button.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Menu Button',
+  },
+  /** Phase 13 S7: the spell dial (A) and the spell label above the right hand (made in code). */
+  'spell-dial': {
+    url: publicAssetUrl('ui/spell-dial.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Spell Dial',
+  },
+  'spell-label': {
+    url: publicAssetUrl('ui/spell-label.uikitml'),
+    type: AssetType.UIKitML,
+    name: 'Spell Label',
   },
   'game-over': {
     url: publicAssetUrl('ui/game-over.uikitml'),

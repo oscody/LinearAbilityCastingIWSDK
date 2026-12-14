@@ -58,7 +58,7 @@ await p.evaluate(`globalThis.__hud = 'running'; globalThis.__hudlog = []; (async
   game.state.setValue(GameState, 'godMode', false);
   game.you.health = 0;
   for (let i = 0; i < 20; i++) await frame();
-  log.push({ step: 'over', over: G('over'), panelInView: hudSys.overHolder.position.y > -50, rayComponents: hudSys.overEntity.getComponents?.().map(c => c.id).join(' '), withPanel: await measure(180) });
+  log.push({ step: 'over', over: G('over'), panelInView: hudSys.overHolder.visible, rayComponents: hudSys.overEntity.getComponents?.().map(c => c.id).join(' '), withPanel: await measure(180) });
   globalThis.__hud = 'PAUSE over';
   for (let i = 0; i < ${PAUSE} * 10; i++) await wait(100);
   globalThis.__hud = 'running';
@@ -67,7 +67,7 @@ await p.evaluate(`globalThis.__hud = 'running'; globalThis.__hudlog = []; (async
   btn.dispatchEvent?.({ type: 'click' });
   if (G('over')) hudSys.game.setValue(GameState, 'restart', true), log.push({ note: 'button event not dispatchable from script; used the hook' });
   for (let i = 0; i < 10; i++) await frame();
-  log.push({ step: 'restarted', over: G('over'), health: G('health'), panelInView: hudSys.overHolder.position.y > -50, wave: G('wave'), errs: __errs });
+  log.push({ step: 'restarted', over: G('over'), health: G('health'), panelInView: hudSys.overHolder.visible, wave: G('wave'), errs: __errs });
   globalThis.__hud = 'done';
 })(); 'started'`, true);
 for (let i = 0; i < 200; i++) {

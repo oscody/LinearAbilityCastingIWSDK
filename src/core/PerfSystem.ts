@@ -7,9 +7,7 @@
 
 import { CanvasTexture, createSystem, Mesh, MeshBasicMaterial, PlaneGeometry } from '@iwsdk/core';
 import { CastSystem } from '../abilities/CastSystem.js';
-import { AimSystem } from '../aim/AimSystem.js';
-import { CooldownRing } from '../aim/CooldownRing.js';
-import { maxLevel } from '../config/levels.js';
+import { DEBUG_PANEL } from '../debug/DebugFlags.js';
 import { frame } from './FrameUniforms.js';
 import { V2_ENABLED, V2_MANUAL, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
 
@@ -17,13 +15,17 @@ import { V2_ENABLED, V2_MANUAL, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxV
 const REPORT_INTERVAL = 5;
 /** Rolling frame-time samples kept for percentiles. Allocated once. */
 const WINDOW = 600;
+/** The menu's "Debug panel" switch, saved on this device. */
+const PANEL_KEY = 'arena.debugPanel';
 
 /**
  * Frame-cost telemetry.
  *
  * Replaces the source HUD's live counters (FPS, particles, instances, draw
- * calls). Manual viewing (?bench=off) also gets a head-locked FPS badge using
- * the same lightweight canvas approach as CrystalBench's diagnostic badge.
+ * calls). With the menu's "Debug panel" switch (or `?debug=panel`) the game also gets a head-locked FPS badge using
+ * the same lightweight canvas approach as CrystalBench's diagnostic badge
+ * (off for players since 2026-12-12; the spell and cooldown that used to sit
+ * on it are on the head HUD's arc and the right-hand spell chip now).
  * Automated benchmarks retain their own per-condition badge.
  *
  * Every sample records whether XR was presenting, because a desktop number and
@@ -45,15 +47,10 @@ export class PerfSystem extends createSystem({}) {
   private liveElapsed = 0;
   private liveFrames = 0;
   private liveFps = 0;
+  /** The readout is wanted (menu switch). TitleSystem shows it only while you play. */
+  public showPanel = DEBUG_PANEL || PerfSystem.saved();
   private lastSummary = 'Collecting a 5-second sample...';
   private lastTail = 'App FPS  |  Higher is smoother';
-  /** Ice cooldown ring on the right of the badge (Phase 4). */
-  private ring?: CooldownRing;
-  private aim?: AimSystem;
-  private lastNotReady = 0;
-  private shownSeconds = -1;
-  private shownLevel = -1;
-  private shownElement = '';
 
   init(): void {
     this.samples = new Float32Array(WINDOW);
@@ -90,25 +87,30 @@ export class PerfSystem extends createSystem({}) {
     mesh.position.set(0, -0.22, -0.8);
     mesh.frustumCulled = false;
     mesh.renderOrder = 9999;
-    // Canvas px -> metres: 768 px is 0.36 m. Ring centred at canvas (690, 150).
-    this.ring = new CooldownRing(0.05);
-    this.ring.mesh.position.set((690 - 384) * 0.36 / 768, (160 - 150) * 0.36 / 768, 0.001);
-    this.ring.mesh.renderOrder = 10000;
-    mesh.add(this.ring.mesh);
     const entity = this.world.createTransformEntity(mesh);
     this.player.head.add(mesh);
     this.cleanupFuncs.push(() => {
       entity.dispose();
       this.badgeTex?.dispose();
-      this.ring?.dispose();
     });
     this.drawBadge();
+  }
+
+  private static saved(): boolean {
+    try { return localStorage.getItem(PANEL_KEY) === '1'; } catch { return false; }
+  }
+
+  /** The menu switch: on or off, and remembered. Off costs nothing per frame. */
+  setPanel(on: boolean): void {
+    this.showPanel = on;
+    try { localStorage.setItem(PANEL_KEY, on ? '1' : '0'); } catch { /* private mode */ }
+    if (on) this.drawBadge();
   }
 
   /** Two texture uploads per second; no canvas work on the other frames. */
   private drawBadge(): void {
     const ctx = this.badgeCtx;
-    if (!ctx || !this.badgeTex) return;
+    if (!ctx || !this.badgeTex || !this.showPanel) return;
     ctx.fillStyle = '#101b2b';
     ctx.fillRect(0, 0, 768, 320);
     ctx.textAlign = 'center';
@@ -122,22 +124,6 @@ export class PerfSystem extends createSystem({}) {
     ctx.fillText(this.lastSummary, 384, 225);
     ctx.font = '28px sans-serif';
     ctx.fillText(this.lastTail, 384, 273);
-    if (this.ring) {
-      // Seconds inside the ring (the ring's centre is see-through), label below.
-      const aim = this.aim;
-      const left = aim?.cooldownLeft ?? 0;
-      ctx.fillStyle = left > 0 ? '#ffffff' : '#bfe8ff';
-      ctx.font = left > 0 ? 'bold 30px sans-serif' : 'bold 22px sans-serif';
-      ctx.fillText(left > 0 ? String(Math.ceil(left)) : 'GO', 690, 161);
-      ctx.fillStyle = '#d5e7ff';
-      ctx.font = 'bold 22px sans-serif';
-      const spell = (aim?.element ?? 'ice').toUpperCase();
-      const lv = aim && maxLevel(aim.element) > 0 ? ` L${aim.level}` : '';
-      ctx.fillText(`${spell}${lv}${left > 0 ? '' : ' READY'}`, 690, 228);
-      this.shownLevel = aim?.level ?? 0;
-      this.shownElement = aim?.element ?? 'ice';
-      this.shownSeconds = Math.ceil(left);
-    }
     const cast = this.cast;
     if (cast?.debugCycleEnabled) {
       ctx.fillStyle = '#b8d9ff';
@@ -168,19 +154,7 @@ export class PerfSystem extends createSystem({}) {
     if (this.sampleCount < WINDOW) {
       this.samples[this.sampleCount++] = delta * 1000;
     }
-    if (this.ring) {
-      this.aim ??= this.world.getSystem(AimSystem);
-      const aim = this.aim;
-      if (aim) {
-        const refused = aim.notReady !== this.lastNotReady;
-        this.lastNotReady = aim.notReady;
-        this.ring.update(delta, aim.cooldownLeft, aim.cooldownTotal, refused);
-        // Keep the seconds text in step without waiting for the 2 Hz redraw.
-        if (Math.ceil(aim.cooldownLeft) !== this.shownSeconds || aim.level !== this.shownLevel
-          || aim.element !== this.shownElement) this.drawBadge();
-      }
-    }
-    if (this.badgeTex) {
+    if (this.badgeTex && this.showPanel) {
       this.liveElapsed += delta;
       this.liveFrames++;
       if (this.liveElapsed >= 0.5) {

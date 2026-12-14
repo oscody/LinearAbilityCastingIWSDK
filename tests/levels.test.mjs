@@ -1,26 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { settings } from '../src/config/settings.js';
-import { LEVELS, isBuilt, levelOverrides, levelValue, maxLevel, minLevel } from '../src/config/levels.js';
+import { LEVELS, borrowedSpell, isBuilt, levelOverrides, levelValue, maxLevel, minLevel } from '../src/config/levels.js';
 
-const LEVEL_ONLY = new Set(['form', 'shard', 'spray']);
+const LEVEL_ONLY = new Set(['form', 'shard', 'cast', 'castLevel']);
 const THUNDER_LEVEL_ONLY = new Set(['form', 'fork', 'chain']);
 
 const built = () => Array.from({ length: maxLevel('ice') + 1 }, (_, l) => l).filter(l => isBuilt('ice', l));
 
-test('ice follows the v2 ladder: 0-10, Shard 0-3 and Glacier 5-10 built, the top is exactly settings.ice', () => {
+test('ice follows the v2 ladder: 0-10, Shard 0-3, Glacier 5-8 (8 is exactly settings.ice), 9-10 the crown', () => {
   assert.equal(maxLevel('ice'), 10);
   assert.equal(minLevel('ice'), 0);
   assert.deepEqual(built(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  assert.equal(levelValue('ice', 4, 'form'), 'frost');
+  assert.equal(levelValue('ice', 4, 'form'), 'shard'); // owner 2026-12-13: a spray of shards
+  assert.equal(levelValue('ice', 4, 'shard').count, 5);
   for (const l of [0, 1, 2, 3]) assert.equal(levelValue('ice', l, 'form'), 'shard');
   assert.equal(levelValue('ice', 5, 'form'), undefined);
-  assert.equal(levelOverrides('ice', 10), null);
-  assert.equal(levelValue('ice', 10, 'range'), settings.ice.range);
+  assert.deepEqual(levelOverrides('ice', 8), {});
+  assert.equal(levelValue('ice', 8, 'range'), settings.ice.range);
+  assert.deepEqual(borrowedSpell('ice', 9), { element: 'glacier', level: 9 });
+  // Owner 2026-12-13: ice and glacier are one branch; ice 10 casts the full crown.
+  assert.deepEqual(borrowedSpell('ice', 10), { element: 'glacier', level: maxLevel('glacier') });
+  for (const l of [0, 4, 5, 6, 8]) assert.deepEqual(borrowedSpell('ice', l), { element: 'ice', level: l });
+  assert.deepEqual(borrowedSpell('glacier', 10), { element: 'glacier', level: 10 });
 });
 
 test('range grows within a form and cooldown never shrinks with level', () => {
-  const levels = built();
+  const levels = built().filter(l => borrowedSpell('ice', l).element === 'ice');
   for (let i = 1; i < levels.length; i++) {
     const [a, b] = [levels[i - 1], levels[i]];
     // The Frost spray is short-range on purpose (owner's sketch), so range only grows within a form.
@@ -31,10 +37,11 @@ test('range grows within a form and cooldown never shrinks with level', () => {
   }
 });
 
-test('level 5 is one pillar; the shockwave first appears at level 8', () => {
+test('level 5 is one pillar, 6 the wave; the shockwave first appears at level 7', () => {
   assert.equal(levelValue('ice', 5, 'spikeCount'), 1);
-  for (const l of [5, 6, 7]) assert.ok(levelValue('ice', l, 'shockRadius') < 0.1, `level ${l}`);
-  assert.ok(levelValue('ice', 8, 'shockRadius') > 1);
+  assert.ok(levelValue('ice', 6, 'spikeCount') >= 40);
+  for (const l of [5, 6]) assert.ok(levelValue('ice', l, 'shockRadius') < 0.1, `level ${l}`);
+  assert.ok(levelValue('ice', 7, 'shockRadius') > 1);
 });
 
 test('every override names a real ice setting, and no level is shorter than the minimum range', () => {
@@ -245,7 +252,6 @@ test('ice hurts imps at every level, more as it grows (Phase 10)', () => {
   const hit = (l) => {
     const form = levelValue('ice', l, 'form');
     if (form === 'shard') return levelValue('ice', l, 'shard').damage;
-    if (form === 'frost') return levelValue('ice', l, 'spray').dps * levelValue('ice', l, 'spray').duration;
     return levelValue('ice', l, 'damage');
   };
   for (let l = 0; l <= 10; l++) assert.ok(hit(l) > 0, `level ${l}`);

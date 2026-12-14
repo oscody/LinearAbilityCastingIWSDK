@@ -76,3 +76,33 @@ export function aimTarget(o, d, out) {
   out.z = o.z + (d.z / flat) * HORIZON_DISTANCE;
   return true;
 }
+
+/**
+ * Phase 12 E2: the fence. A line `length` long across the aim, centred on
+ * where it lands: from the left end to the right (direction × up, as
+ * `Ability.side`).
+ * @param {{x:number,z:number}} origin cast start on the floor
+ * @param {{dirX:number,dirZ:number,distance:number}} aim from `resolveAim`
+ * @param {number} length
+ * @param {{x:number,z:number,dirX:number,dirZ:number,yaw:number}} out
+ */
+export function acrossLine(origin, aim, length, out) {
+  const tx = origin.x + aim.dirX * aim.distance, tz = origin.z + aim.dirZ * aim.distance;
+  // side = (dirX, 0, dirZ) × (0, 1, 0) = (-dirZ, 0, dirX)
+  out.dirX = -aim.dirZ;
+  out.dirZ = aim.dirX;
+  out.x = tx - out.dirX * length / 2;
+  out.z = tz - out.dirZ * length / 2;
+  out.yaw = Math.atan2(out.dirX, out.dirZ);
+  return out;
+}
+
+/**
+ * Phase 12 E2: is the hand twisted on its side? `sideUp` is how far the
+ * hand's sideways axis points up or down (the y of its unit +X, -1..1).
+ * With a gap between switching on and off, so it doesn't flicker.
+ */
+export function twisted(sideUp, wasTwisted, on, off) {
+  const a = Math.abs(sideUp);
+  return wasTwisted ? a > off : a > on;
+}

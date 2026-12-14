@@ -5,6 +5,8 @@ import test from 'node:test';
 
 const { ImpPool } = await import('../src/imps/ImpPool.js');
 const { GAME } = await import('../src/game/gameSettings.js');
+/** The wave rules as Phase 11 had them: imps only (no Phase 12 kinds). */
+const NO_EXTRAS = { ...GAME, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 
 const DT = 1 / 72;
@@ -113,7 +115,7 @@ test('imps never get faster than you (5 m/s), in any wave', () => {
 });
 
 test('a wave: break, a burst of 4, the rest one at a time, then a break with health back, then the next', () => {
-  const v = new Waves(GAME);
+  const v = new Waves(NO_EXTRAS);
   let alive = 0, spawned = [], t = 0;
   const spawn = (kind, hp, speed) => { spawned.push({ t, kind, hp, speed }); alive++; return true; };
   const events = [];
@@ -140,7 +142,7 @@ test('a wave: break, a burst of 4, the rest one at a time, then a break with hea
 });
 
 test('a full pool makes the wave wait, not lose imps', () => {
-  const v = new Waves(GAME);
+  const v = new Waves(NO_EXTRAS);
   let room = 2, spawned = 0;
   const spawn = () => { if (room <= 0) return false; room--; spawned++; return true; };
   for (let s = 0; s < GAME.firstBreak + 10; s += DT) v.step(DT, 99, spawn);
@@ -149,4 +151,31 @@ test('a full pool makes the wave wait, not lose imps', () => {
   room = 100;
   for (let s = 0; s < 15; s += DT) v.step(DT, 99, spawn);
   assert.equal(spawned, waveSize(1, GAME));
+});
+
+test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss', () => {
+  const v = new Waves(GAME);
+  const kinds = [];
+  v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
+  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'boss']);
+  assert.equal(kinds.length + v.queue.length, 3 + waveSize(1, GAME));
+});
+
+test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
+  const c = { ...GAME, firstWaveExtras: [], stalkerFrom: 0 };
+  const v = new Waves(c);
+  const run = () => {
+    const kinds = [];
+    v.step(10, 0, (k) => { kinds.push(k); return true; });
+    for (let t = 0; t < 200 && v.queue.length; t += 0.1) v.step(0.1, 1, (k) => { kinds.push(k); return true; });
+    v.step(0.1, 0, () => true); // cleared
+    return kinds;
+  };
+  assert.equal(run().filter((k) => k === 'bruiser').length, 0, 'wave 1');
+  const w2 = run();
+  assert.equal(w2.filter((k) => k === 'bruiser').length, 1, 'wave 2');
+  assert.ok(w2.slice(0, GAME.waveBurst).every((k) => k === 'imp'));
+  run();
+  const w4 = run();
+  assert.equal(w4.filter((k) => k === 'bruiser').length, 2, 'wave 4');
 });
