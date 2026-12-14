@@ -86,3 +86,10 @@ map after round 8. The per-round shots are there too.
   enemies don't get stuck on them and that standing on one feels fair.
 - Puzzle 2 (broken pillar and ice core) is on hold, waiting on the owner's
   answers.
+
+## Owner review (2026-12-14)
+
+- Banners cut to one ("we dont need so much of these ... maybe like 1"): the
+  one on the wall nearest north, left of the north gate, ahead of the spawn
+  (`BANNER.facing` in `src/arena/banners.ts`; was every 4th wall segment).
+  Same one draw call, fewer triangles.

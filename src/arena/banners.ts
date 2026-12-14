@@ -2,7 +2,8 @@
  * Phase 15 round 5: banners on the inside of the courtyard wall.
  *
  * Deep blue cloth with a pale hem and a swallowtail, hung from the top of
- * every `BANNER.every`-th whole wall segment, with a faint ice rune (a
+ * one whole wall segment (owner 2026-12-14: "we dont need so much of these
+ * ... maybe like 1"; it was every 4th), the one nearest `BANNER.facing`, with a faint ice rune (a
  * diamond) that glows on the cloth. The cloth sways a little in the vertex
  * shader (more toward the hem) and takes the moon and brazier light
  * (`addArenaLight`). One extra draw call for every banner together; the runes
@@ -16,7 +17,8 @@ import { addArenaLight } from './stoneLight.js';
 import { Batch, composeMatrix } from './util.js';
 
 export const BANNER = {
-  every: 4,
+  /** Compass angle (radians) of the one banner: 0 = north, ahead of the spawn. */
+  facing: 0,
   width: 0.95,
   length: 1.85,
   /** Gap below the wall top, and how far in front of the wall face. */
@@ -74,8 +76,15 @@ const RUNE = new PlaneGeometry(0.3, 0.3);
  * Wall frame: local +Z points in toward the centre (see walls.ts `frame`).
  */
 export function addBanners(batch: Batch, layout: ArenaLayout): void {
+  let best = -1, bestGap = Infinity;
   layout.walls.forEach((w, i) => {
-    if (w.ruined || i % BANNER.every !== 0) return;
+    if (w.ruined) return;
+    const d = Math.abs(w.angle - BANNER.facing) % (2 * Math.PI);
+    const gap = Math.min(d, 2 * Math.PI - d);
+    if (gap < bestGap) { bestGap = gap; best = i; }
+  });
+  layout.walls.forEach((w, i) => {
+    if (i !== best) return;
     const [x, z] = compassToXZ(w.angle, WALL.radius);
     const f = composeMatrix([x, 0, z], [0, -w.angle, 0]);
     const zFace = WALL.thickness / 2 + BANNER.standOff;
