@@ -19,6 +19,9 @@ import { listQuestTargets } from './quest-page-cdp.mjs';
 
 const label = process.argv[process.argv.indexOf('--label') + 1];
 if (!process.argv.includes('--label') || !label) { console.error('--label "..." is required'); process.exit(1); }
+// --enemies: normal waves on, for a final check only (random, so noisy). Logged as its own kind.
+const ENEMIES = process.argv.includes('--enemies');
+const KIND = ENEMIES ? 'map/enemies' : 'map/no-enemies';
 const LOG = new URL('../devlog/measurements/log.jsonl', import.meta.url);
 const MAX_PITCH = 8;
 
@@ -106,7 +109,7 @@ await page.eval(`(async () => { const w = ${W};
   const { GameState } = await import('/src/game/GameState.ts');
   const g = w.getSystems().find(s => s.constructor.name === 'GameSystem');
   g.state.setValue(GameState, 'godMode', true);
-  g.state.setValue(GameState, 'waves', false);
+  g.state.setValue(GameState, 'waves', ${ENEMIES});
   g.restart();
   // Always from the spawn, so every run sees the same view (a run left on a
   // platform read 1.4 ms faster, 2026-12-14).
@@ -129,8 +132,8 @@ page.close();
 
 const commit = execFileSync('git', ['rev-parse', '--short', 'HEAD']).toString().trim()
   + (execFileSync('git', ['status', '--porcelain', 'src', 'public']).toString().trim() ? '+dirty' : '');
-const line = { at: new Date().toISOString(), label, kind: 'map/no-enemies', commit, pitch: +pre.pitch.toFixed(1), arena, fight };
-const prev = (await readFile(LOG, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.kind === 'map/no-enemies' && !l.label.includes('(diag)'));
+const line = { at: new Date().toISOString(), label, kind: KIND, commit, pitch: +pre.pitch.toFixed(1), arena, fight };
+const prev = (await readFile(LOG, 'utf8')).trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l.kind === KIND && !l.label.includes('(diag)'));
 await appendFile(LOG, JSON.stringify(line) + '\n');
 
 const best = (k) => prev.length ? Math.min(...prev.map((p) => p[k].mean)) : null;
