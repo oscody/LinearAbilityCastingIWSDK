@@ -74,6 +74,10 @@ be picked today, so nothing is lost; add one when a second spell opens.
     stick walked 7 m → swipe turned 0.4 rad → Cast held aimed and cast.
   - Pause, How to play (desktop list), Leave game (start screen back) and
     starting again all worked.
+- Game over (desktop, health set to 0): the mouse is let go, the
+  game-over panel shows in front of you (`shots/desk-6-game-over.png`);
+  "Play again" restarts at full health and one click locks the mouse
+  again; "Title screen" goes back to the title menu.
 - VR in the emulator: enter VR, Play, spawn view unchanged.
 - Quest, in VR after the change: fight frame 14.44 / 14.56 ms, the same as
   before (map/no-enemies).
