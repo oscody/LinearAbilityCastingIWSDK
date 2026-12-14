@@ -19,17 +19,13 @@ import {
   BackSide, Color, createSystem, CubeCamera, IcosahedronGeometry, LinearFilter, Mesh, Scene, ShaderMaterial, Vector3,
   WebGLCubeRenderTarget,
 } from '@iwsdk/core';
+import { MOON, MOON_DIR } from '../arena/moon.js';
 
-/** Where the moon hangs: a little right of north (straight ahead at spawn), 24 deg up. */
-const MOON = { azimuth: 0.42, elevation: 0.42, size: 0.036 } as const;
+
 /** The cold glow along the horizon. */
 const HORIZON = '#16202c';
 
-const moonDir = new Vector3(
-  Math.sin(MOON.azimuth) * Math.cos(MOON.elevation),
-  Math.sin(MOON.elevation),
-  -Math.cos(MOON.azimuth) * Math.cos(MOON.elevation),
-).normalize();
+const moonDir = new Vector3(...MOON_DIR);
 
 /** Size of each face of the baked sky (px). 768 keeps the moon round and stars sharp enough at 14 MB. */
 const BAKE_SIZE = 768;
