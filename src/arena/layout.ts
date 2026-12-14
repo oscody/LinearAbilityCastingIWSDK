@@ -122,7 +122,12 @@ export const PAVED_RADIUS = WALL.radius - WALL.thickness / 2;
 
 /** Soft light/dark patches on the paving (vertex colours), so the tile doesn't read as a grid. */
 export const PAVING = {
-  /** Vertex rings across the paving (about 1.5 m apart) and segments round it. */
+  /**
+   * Vertex rings across the paving (about 1.5 m apart) and segments round it.
+   * Phase 15 round 4 tried 44 x 224 for finer wear (+15k triangles); its
+   * Quest cost couldn't be told apart from the headset warming up, and the
+   * wear reads well enough at this spacing, so it stays 20 x 128.
+   */
   rings: 20,
   segments: 128,
   /** Size of the big and the small patches, metres. */
@@ -136,6 +141,19 @@ export const PAVING = {
   /** Darker band along the wall: its width (m) and how dark it gets at the wall. */
   wallBand: 2.5,
   wallDark: 0.8,
+  /**
+   * Phase 15 round 4 (vertex colour only, nothing per pixel):
+   * - lanes: paths worn lighter along the four gate lanes, where enemies come in;
+   * - moss: a green-grey tint in patches near the wall;
+   * - scorch: a dark ring round each brazier.
+   */
+  laneHalfWidth: 2.2,
+  laneLift: 0.38,
+  laneFrom: 4,
+  mossBand: 6,
+  mossTint: [0.66, 0.86, 0.58] as const,
+  scorchRadius: 3.4,
+  scorchDark: 0.3,
 } as const;
 
 /** Thickness of the invisible collider's ground slab (VR_BEST_PRACTICES 5.5). */

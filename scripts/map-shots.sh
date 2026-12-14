@@ -27,5 +27,5 @@ shot "$1" 0 1.6 0 8 -20 spawn
 shot "$1" 0 1.6 20 3 0 north
 shot "$1" 0 14 26 -32 0 above
 shot "$1" 0 1.6 0 0 135 southeast
-shot "$1" 12 1.7 -4 -2 -61 brazier
+shot "$1" 10.5 1.7 -1.5 -8 -61 brazier
 shot "$1" 6.5 2.2 -1.5 -12 -59 ruin
