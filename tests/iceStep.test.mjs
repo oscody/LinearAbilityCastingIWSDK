@@ -60,4 +60,7 @@ test('an ice line crossing the mark counts; one passing by does not', () => {
   assert.equal(s.crossedBy(w.seg, w.on), true);
   w.set(i, 0, 0, 0, 0, 0); // claimed, nothing risen yet
   assert.equal(s.crossedBy(w.seg, w.on), false);
+  w.set(i, -3, -5, 3, -5, 0.3);
+  w.smash(i); // a bruiser broke it: it holds nothing up
+  assert.equal(s.crossedBy(w.seg, w.on, w.broken), false);
 });

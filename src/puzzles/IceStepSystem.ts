@@ -36,6 +36,8 @@ const _top = new Vector3();
 const MARK_ICE = new Color(0.55, 0.85, 1.0);
 const STEP_GLOW = new Color(0x4fa8d8);
 const STEP_WARN = new Color(0xff8a4a);
+/** Where a step not used at this spot waits: far under the floor, whatever the ground there. */
+const UNUSED_DEPTH = -10;
 
 /** One step's meshes and feedback state. */
 interface Rig {
@@ -88,6 +90,9 @@ export class IceStepSystem extends createSystem({}) {
     root.name = 'Ice step (walkable)';
     root.add(mesh);
     root.visible = false;
+    // Buried from the start: hidden ground still carries you (IWSDK walks on it), and
+    // a step no spot has used yet would otherwise stand at the spawn for a frame.
+    root.position.set(m.x, groundHeightAt(m.x, m.z) - m.height - 0.1, m.z);
     const stepEntity = this.world.createTransformEntity(root);
     stepEntity.addComponent(LocomotionEnvironment, { type: 'kinematic' });
 
@@ -123,7 +128,7 @@ export class IceStepSystem extends createSystem({}) {
     // (Not at a spot the core has left: ice still lying there would hold the old step up.)
     const walls = impField.walls;
     for (const r of this.rigs) {
-      if (r.used && this.at === STAIRS.index && walls.count > 0 && r.step.crossedBy(walls.seg, walls.on)) r.step.raise();
+      if (r.used && this.at === STAIRS.index && walls.count > 0 && r.step.crossedBy(walls.seg, walls.on, walls.broken)) r.step.raise();
       r.step.step(dt);
       this.feedback(r);
       this.draw(r);
@@ -148,6 +153,7 @@ export class IceStepSystem extends createSystem({}) {
   }
 
   private draw(r: Rig): void {
+    if (!r.used) { r.root.visible = false; r.root.position.y = UNUSED_DEPTH; return; } // parked deep (review 2026-12-15)
     const step = r.step, m = step.mark, lift = step.lift;
     const eased = 1 - (1 - lift) * (1 - lift) * (1 - lift);
     const floor = groundHeightAt(m.x, m.z);

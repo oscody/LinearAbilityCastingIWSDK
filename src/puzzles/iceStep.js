@@ -93,13 +93,14 @@ export class IceStep {
 
   /**
    * Does an ice line (segment A-B on the floor, `r` wide either side) cross
-   * the mark? `seg` is `Walls.seg` (ax, az, bx, bz, r per slot), `on` its flags.
+   * the mark? `seg` is `Walls.seg` (ax, az, bx, bz, r per slot), `on` its flags,
+   * `broken` its smashed flags (a smashed wall holds nothing up; review 2026-12-15).
    * @returns {boolean}
    */
-  crossedBy(seg, on) {
+  crossedBy(seg, on, broken) {
     const m = this.mark;
     for (let i = 0; i < on.length; i++) {
-      if (!on[i]) continue;
+      if (!on[i] || (broken && broken[i])) continue;
       const o = i * 5, ax = seg[o], az = seg[o + 1], bx = seg[o + 2], bz = seg[o + 3], r = seg[o + 4];
       if (ax === bx && az === bz && r === 0) continue; // nothing risen yet
       const t = closestT(ax, az, bx, bz, m.x, m.z);

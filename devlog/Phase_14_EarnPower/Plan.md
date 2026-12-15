@@ -555,3 +555,11 @@ Owner: "the ice pillars for climbing the pillars should not last very long they 
 - The `stepUp` test hook holds a step up 15 s with no ice (`raise(hold)`, `extra`), so tests can still stand on it.
 - Browser, level 5 line across the low mark: ice up at 0.1 s, step up at 0.8 s, ice gone at 3.1 s, step sinking at 3.4 s, down at 4.4 s. About 2.6 s to use it.
 - Design note for the owner: a tall pillar needs both steps at once. With ~2.6 s per step, two separate casts (charge ~1.8 s to level 5, 1 s cooldown) can't overlap; one line laid across both marks can. Tests 235 pass; desktop 63/63.
+
+### Review of tall pillars and the short-lived step (2026-12-15)
+
+- Fixed: a wall a bruiser or the boss smashed still counted as ice over a mark until its slot was freed, holding the step up. `crossedBy` now skips broken walls.
+- Hardened: a step not used at this spot (the high one at a short pillar) is parked 10 m under the floor, and every step is buried from the moment it is built. Hidden ground is still walkable in IWSDK (the locomotor reads the matrix, not `visible`), and an unused step had kept its old spot just under the floor, at first the spawn.
+- Test: the ground round each step's foot is clear (six rays at the column's edge), as the far step now stands 1.8 m further out.
+- Left as is (design, owner to choose): one line across both marks raises both steps. The crack warning is unused now that `warn` is 0.
+- Browser console: no errors on a fresh load (two earlier ones came from a Chrome extension's messaging, not the game). Tests 235 pass; desktop 63/63.

@@ -95,6 +95,13 @@ for (const [n, SPOT] of STAIRS.spots.entries()) {
       if (!at) continue;
       const mark = new Raycaster(new Vector3(at.x, 10, at.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
       assert.ok(mark && mark.point.y < 0.05, `the mark is on the floor (${mark?.point.y.toFixed(2)})`);
+      // ...and round its foot, where the column stands (nothing else in the way).
+      const foot = ICE_STEP.topRadius * 1.15 + 0.05;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const hit = new Raycaster(new Vector3(at.x + Math.cos(a) * foot, 10, at.z + Math.sin(a) * foot), new Vector3(0, -1, 0)).intersectObject(collider)[0];
+        assert.ok(hit && hit.point.y < 0.05, `clear round the step (${hit?.point.y.toFixed(2)} at ${k})`);
+      }
     }
   });
 }
