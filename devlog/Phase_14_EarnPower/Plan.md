@@ -478,3 +478,14 @@ Owner: "doing puzzle 1 when you ... have your spell at level 5 open the center w
 - With pillar ice (`needsCore`, set each frame by `AltarSystem` from `earnedOf('ice') >= FIRE_PUZZLE.pillarLevel`), freezing all four fires raises the stone with **no crystal**. Clearing the wave does nothing while it is empty; the fires stay out.
 - The ice core opens a sealed **or** an empty altar (`firePuzzle.takesCore`), so doing puzzle 1 first never blocks puzzle 2. The core alone still opens a sealed altar.
 - Tests: 3 new in `tests/firePuzzle.test.mjs` (218 pass). Browser (`?debug=unlocked`): fires out → empty stone, wave cleared still empty → core from the pillar (F) → crystal appears, altar open → claim → spent.
+
+## Deep Frost: both puzzles in one wave (2026-12-14)
+
+Owner: "a power up that make the ice spell freeze longer and do more damage".
+
+- Earned by freezing the fires (altar rises empty, pillar ice only) **and then** setting the ice core in, in the same wave (`firePuzzle.both`). The core alone, or the fires alone, earn nothing extra.
+- That crystal is a deeper blue (its shine halved so the blue shows); filling the empty altar plays an extra high shatter.
+- Claim it and Deep Frost is on (`src/puzzles/deepFrost.js`): every ice hit (`effect.ice` in `hurtImp`: shards, glacier pillars, crowns, the claim blast) does **1.5x damage** and freezes and slows **2x as long**. Other spells unchanged.
+- Lasts until the next "wave cleared" (so the whole next wave); a restart ends it. The claiming hand glows deeper blue and bigger while it is on. `GameState.deepFrost` reads it.
+- Tests: `tests/deepFrost.test.mjs` (3); all 221 pass. Browser: fires → empty → core → deep-blue crystal → claim → `deepFrost: true`.
+- Not yet seen: the hand glow in VR (the browser has no hand), and the feel on the Quest.

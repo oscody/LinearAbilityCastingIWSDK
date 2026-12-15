@@ -52,6 +52,7 @@ import { frame } from '../core/FrameUniforms.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ALTAR_STATE, FIRE_PUZZLE, firePuzzle, freezeSeconds } from './firePuzzle.js';
+import { deepFrost } from './deepFrost.js';
 import { hitCircle, impField } from '../imps/impField.js';
 import { SpellDialSystem } from '../ui/SpellDialSystem.js';
 
@@ -74,6 +75,11 @@ const SHOCK_EFFECT = { damage: 0, freeze: CRUSH.freeze, ice: true };
 const FIRE = new Color(1.0, 0.45, 0.12);
 const ICE = new Color(0.62, 0.9, 1.0);
 const DIM = new Color(0.25, 0.3, 0.38);
+/** Deep Frost (both puzzles in one wave): the crystal and your hand glow a deeper, stronger blue. */
+const DEEP = new Color(0.25, 0.45, 1.0);
+const CRYSTAL_EMISSIVE = new Color(0x7fd0ff);
+const CRYSTAL_COLOR = new Color(0xe8fbff);
+const DEEP_CRYSTAL = new Color(0x6f9dff);
 
 const _m = new Matrix4();
 const _q = new Quaternion();
@@ -391,6 +397,7 @@ export class AltarSystem extends createSystem({}) {
     this.fireSounds();
     state?.setValue(GameState, 'fireFrozen', firePuzzle.frozenCount);
     state?.setValue(GameState, 'altar', firePuzzle.state as string);
+    state?.setValue(GameState, 'deepFrost', deepFrost.active);
   }
 
   /** Sounds and buzzes for what changed. */
@@ -408,6 +415,7 @@ export class AltarSystem extends createSystem({}) {
       // 10x item 4: the last fire dies and the arena goes quiet; the stone
       // grinds up, then a clear chime rings out.
       audio?.play('heavyStep', 1.5, 0.55);
+      if (firePuzzle.both) audio?.play('iceShatter', 0.8, 1.9); // both puzzles: a deeper crystal
       this.buzz(0.7, 400);
       this.chimeIn = FIRE_SOUND.chimeDelay;
     }
@@ -537,11 +545,15 @@ export class AltarSystem extends createSystem({}) {
     const eased = this.rise * this.rise * (3 - 2 * this.rise);
     this.riser.position.y = -(ALTAR.height + ALTAR.crystalLift + 0.3) * (1 - eased);
     this.crystal.rotation.y = t * (s === ALTAR_STATE.ready ? 1.6 : 0.5);
+    this.crystalMaterial.emissive.copy(firePuzzle.both ? DEEP : CRYSTAL_EMISSIVE);
+    this.crystalMaterial.color.copy(firePuzzle.both ? DEEP_CRYSTAL : CRYSTAL_COLOR);
+    this.glowMaterial.color.copy(firePuzzle.both ? DEEP : ICE);
     if (s === ALTAR_STATE.ready) {
       // Ready: full size, bright, bobbing, a pulsing glow that says "take me".
       this.crystal.scale.set(1, 1.6, 1);
       this.crystal.position.y = ALTAR.height + ALTAR.crystalLift + 0.05 * Math.sin(t * 2.4);
-      this.crystalMaterial.emissiveIntensity = 1.2 + 0.4 * Math.sin(t * 4);
+      // Deep Frost's blue washes out to white at full shine, so it shines less.
+      this.crystalMaterial.emissiveIntensity = (1.2 + 0.4 * Math.sin(t * 4)) * (firePuzzle.both ? 0.5 : 1);
       this.glowMaterial.opacity = 0.16 + 0.08 * Math.sin(t * 4);
       this.glow.scale.setScalar(1 + 0.15 * Math.sin(t * 4));
     } else {
@@ -623,6 +635,12 @@ export class AltarSystem extends createSystem({}) {
     this.glowHand = this.crushHand;
     this.castsAtClaim = this.aim?.casts ?? -1;
     this.flarePending = true;
+    if (firePuzzle.both) {
+      // Both puzzles this wave: Deep Frost until the end of the next wave.
+      deepFrost.start();
+      this.game?.audio.play('chargeStep', 1.2, 0.7);
+      console.log('[altar] Deep Frost: ice does more damage and freezes longer until the next wave is cleared');
+    }
     this.crush = 0;
     this.crushStep = 0;
     console.log(`[altar] claimed: ice level ${level < 0 ? 'already at the top' : level}`);
@@ -658,7 +676,9 @@ export class AltarSystem extends createSystem({}) {
 
   /** 10x item 2: the claiming hand glows for the rest of the round, and flares on the first cast after. */
   private drawHand(dt: number): void {
-    const on = firePuzzle.state === ALTAR_STATE.spent && this.castsAtClaim >= 0;
+    // Deep Frost keeps it glowing (deeper blue) until the power-up ends.
+    const on = (firePuzzle.state === ALTAR_STATE.spent || deepFrost.active) && this.castsAtClaim >= 0;
+    this.handGlowMaterial.color.copy(deepFrost.active ? DEEP : ICE);
     if (!on) { this.handGlow.visible = false; this.castsAtClaim = -1; this.flarePending = false; return; }
     if (this.flarePending && (this.aim?.casts ?? 0) > this.castsAtClaim) {
       // The first cast at the new level (only that one): a flare, a bright sound, a strong buzz.
@@ -672,7 +692,7 @@ export class AltarSystem extends createSystem({}) {
     this.player.gripSpaces[this.glowHand].getWorldPosition(_hand);
     this.handGlow.position.copy(_hand);
     this.handGlow.visible = true;
-    this.handGlow.scale.setScalar(1 + 0.15 * Math.sin(this.clock * 5) + 2 * this.flare); // small: a hand is often near your face
+    this.handGlow.scale.setScalar((deepFrost.active ? 1.4 : 1) + 0.15 * Math.sin(this.clock * 5) + 2 * this.flare); // small: a hand is often near your face
     this.handGlowMaterial.opacity = 0.35 + 0.5 * this.flare;
   }
 

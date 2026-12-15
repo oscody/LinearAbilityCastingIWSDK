@@ -76,6 +76,8 @@ export class FirePuzzle {
   reset() {
     this.left.fill(0);
     this.state = ALTAR_STATE.sealed;
+    /** Both puzzles this wave: the fires left it empty and the core filled it (Deep Frost). */
+    this.both = false;
     /** Counters for sounds and tests (only ever go up). */
     this.freezes = this.freezes ?? 0;
     this.opens = this.opens ?? 0;
@@ -171,6 +173,7 @@ export class FirePuzzle {
    */
   openWithCore() {
     if (!this.takesCore) return false;
+    this.both = this.state === ALTAR_STATE.empty;
     this.state = ALTAR_STATE.open;
     this.opens++;
     return true;
@@ -181,6 +184,7 @@ export class FirePuzzle {
     if (this.state === ALTAR_STATE.spent) {
       this.left.fill(0);
       this.state = ALTAR_STATE.sealed;
+      this.both = false;
     }
   }
 

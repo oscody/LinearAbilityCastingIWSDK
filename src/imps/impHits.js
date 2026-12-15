@@ -19,6 +19,7 @@
 import { IMPS } from './impSettings.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { cancelLeap } from '../enemies/stalkerLeap.js';
+import { deepFrost } from '../puzzles/deepFrost.js';
 
 /** Seconds of the white hit flash. */
 export const FLASH_TIME = 0.12;
@@ -46,6 +47,9 @@ export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
   let damage = effect.damage;
   const def = KINDS[p.kind[i]];
+  // Phase 14 Deep Frost (both puzzles in one wave): ice hits harder and freezes longer.
+  const cold = effect.ice ? deepFrost.freezeScale() : 1;
+  if (effect.ice) damage *= deepFrost.damageScale();
   // Ice 10× item 1: a shard on a frozen enemy shatters it. Item 4: a hit that
   // isn't ice frees a `breakout` kind (the bruiser) at once.
   if (p.freeze && p.freeze[i] > 0 && !effect.freeze) {
@@ -69,12 +73,12 @@ export function hurtImp(p, i, effect, kx, kz) {
   p.hp[i] -= damage;
   p.flash[i] = FLASH_TIME;
   if (!effect.tick) p.hits++;
-  if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
+  if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow * cold);
   if (effect.freeze && p.freeze) {
     // Owner 2026-12-13: ice pillars and crowns freeze, each kind by its weakness.
     // Item 4: not while it is still shaking off the last one (`refreezeGap`):
     // then the ice only slows it.
-    const t = effect.freeze * (def?.iceWeak ?? 1);
+    const t = effect.freeze * (def?.iceWeak ?? 1) * cold;
     if (p.iceImmune && p.iceImmune[i] > 0) {
       p.slow[i] = Math.max(p.slow[i], t);
     } else if (t > p.freeze[i]) {

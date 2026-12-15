@@ -25,6 +25,7 @@ import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 import { firePuzzle } from '../puzzles/firePuzzle.js';
 import { iceStep } from '../puzzles/iceStep.js';
+import { deepFrost } from '../puzzles/deepFrost.js';
 import { iceCore } from '../puzzles/iceCore.js';
 
 const BEST_KEY = 'arena.bestScore';
@@ -175,6 +176,7 @@ export class GameSystem extends createSystem({}) {
         this.saveBest();
         this.buzz(0.4, 60);
         this.audio.play('waveCleared');
+        deepFrost.waveCleared(); // Phase 14: Deep Frost lasts until the end of the wave after its claim
         firePuzzle.waveCleared(); // Phase 14: an open altar is now yours to claim
       }
       s.setValue(GameState, 'wave', this.waves.wave);
@@ -293,6 +295,7 @@ export class GameSystem extends createSystem({}) {
     firePuzzle.reset();
     iceStep.reset(); // Phase 14 puzzle 2: the step goes back under the floor
     iceCore.reset(); // ...and the ice core back on the broken pillar
+    deepFrost.reset(); // ...and no Deep Frost
     this.world.getSystem(AimSystem)?.resetEarned();
     this.waves.reset();
     this.score = 0;
