@@ -24,7 +24,7 @@ import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 import { ALTAR_STATE, firePuzzle } from '../puzzles/firePuzzle.js';
-import { iceStep } from '../puzzles/iceStep.js';
+import { iceSteps } from '../puzzles/iceStep.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
 import { STAIRS } from '../puzzles/stairsSpot.js';
 import { iceCore } from '../puzzles/iceCore.js';
@@ -298,7 +298,7 @@ export class GameSystem extends createSystem({}) {
     // Phase 14: a new game lights the braziers, seals the altar (an open one
     // is lost) and starts ice back at level 1.
     firePuzzle.reset();
-    iceStep.reset(); // Phase 14 puzzle 2: the step goes back under the floor
+    for (const s of iceSteps) s.reset(); // Phase 14 puzzle 2: the steps go back under the floor
     iceCore.reset(); // ...and the ice core back on the broken pillar
     deepFrost.reset(); // ...and no Deep Frost
     STAIRS.move(Math.random()); // ...and puzzle 2 on another pillar

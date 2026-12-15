@@ -16,6 +16,8 @@ import { ICE_STEP } from './iceStep.js';
 
 /** Gap (m) between the step's foot and the plinth's edge. */
 const FOOT_GAP = 0.1;
+/** Centre to centre (m) of a tall pillar's low and high steps: their marks don't overlap. */
+const STEP_SPACING = 1.8;
 
 /** The pillars puzzle 2 can use: the climb ring's (all broken, same height). */
 export function climbPillars(seed?: number): PillarSpec[] {
@@ -57,10 +59,20 @@ function spotFor(p: PillarSpec) {
   const reach = plinthReach(p, ux, uz);
   const along = reach + ICE_STEP.topRadius * 1.15 + FOOT_GAP;
   const shaftRadius = PILLAR.radius * COVER.scale * PILLAR_PARTS.shaftTop;
+  const top = brokenTopY(p);
+  // Owner 2026-12-15: a tall pillar is out of reach from the low step, so a
+  // high step stands where the low one would, and the low one a pace further out.
+  const tall = top - ICE_STEP.height > 1.2;
+  const near = { x: p.x + ux * along, z: p.z + uz * along };
+  const far = { x: p.x + ux * (along + STEP_SPACING), z: p.z + uz * (along + STEP_SPACING) };
   return {
-    pillar: { x: p.x, z: p.z, top: brokenTopY(p), shaftRadius },
-    step: { x: p.x + ux * along, z: p.z + uz * along },
-    /** Across the gap, from the step's top edge to the shaft's edge (m). */
+    pillar: { x: p.x, z: p.z, top, shaftRadius },
+    tall,
+    /** Where the low step rises (`iceSteps[0]`). */
+    step: tall ? far : near,
+    /** Where the high step rises (`iceSteps[1]`), on a tall pillar only. */
+    high: tall ? near : null,
+    /** Across the gap, from the nearest step's top edge to the shaft's edge (m). */
     gap: along - ICE_STEP.topRadius - shaftRadius,
   };
 }
@@ -79,6 +91,7 @@ export const STAIRS = {
   get pillar() { return SPOTS[this.index].pillar; },
   get step() { return SPOTS[this.index].step; },
   get gap() { return SPOTS[this.index].gap; },
+  get high() { return SPOTS[this.index].high; },
   /** Go to another spot than now (`r` in 0..1, e.g. Math.random()). */
   move(r: number): void {
     if (SPOTS.length < 2) return;

@@ -534,3 +534,15 @@ Owner: "if you get the crystal without doing the fire it automatically did the p
 - Fixed: a carried core sent back to the pillar vanished silently; now a shatter sound and a buzz.
 - Checked fine: IWSDK's locomotor passes a kinematic ground's full matrix each frame (x/z moves included); imp obstacles and the collider read the cover list generically; the rest of the layout is unchanged.
 Tests: 235 pass; desktop browser test 63/63.
+
+## Tall climb pillars (two ice steps), two ruins (2026-12-15)
+
+Owner: "i feel we have to much maybe 1 or 2 platforms ... some pillars should be higher and take more than 1 ice shard to get to the top so maybe 2 ice shards each at different level". Asked which platforms: the ruins (3 → 2).
+
+- **Ruins:** `RUIN.angles` 67.5 and 247.5 (east and west, facing each other); the north-west one went. Its own random stream, so the others are unchanged.
+- **Tall pillars:** `COVER.climbTall` makes the north-west and south-east climb pillars a metre taller (shaft top 2.94 m; the others stay 1.94 m). Out of reach from the low step (1.74 m up).
+- **Two steps** (`iceSteps` in `iceStep.js`): the low step (1.2 m) and a high step (`highHeight` 2.2 m), each with its own frost mark, raised by its own ice line. At a tall pillar the high step stands where the low one would, by the pillar, and the low one 1.8 m further out (marks don't overlap). Climb: floor → 1.2 → 2.2 → 2.94, each under 1.25 m. At a short pillar the high step and mark are hidden. `IceStepSystem` runs one rig per step; when the core moves, standing steps sink and both marks follow once both are down. `stepStand` puts you on the highest step in use.
+- One ice line that happens to cross both marks raises both: allowed, a reward for a good line.
+- Tests: reach per pillar checks every climb (floor, steps, top), that a tall top is out of reach from the low step, and that the marks are apart; collider ground under both marks. 235 pass; desktop browser test 63/63.
+- Browser: at a tall pillar both steps rose as a staircase; jumping at walking speed went low step (1.2) → high step (2.21) → pillar top (2.95) beside the core. At a short pillar only one step and mark.
+- Not yet on the Quest.

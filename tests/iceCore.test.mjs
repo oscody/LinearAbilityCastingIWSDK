@@ -54,13 +54,27 @@ test('dying (a restart) sends a carried core back to the pillar', () => {
 });
 
 for (const [n, SPOT] of STAIRS.spots.entries()) {
-  test(`climb pillar ${n}: the top is out of reach from the floor, but in reach from the ice step`, () => {
+  test(`climb pillar ${n}: the top is out of reach from the floor, but in reach up the ice steps`, () => {
     const top = SPOT.pillar.top;
     assert.ok(top > JUMP + 0.3, `top ${top.toFixed(2)} m must be too high to jump to from the floor`);
-    const fromStep = top - ICE_STEP.height;
-    assert.ok(fromStep < JUMP - 0.4, `the climb from the step (${fromStep.toFixed(2)} m) must be easy`);
+    // The heights you stand on, floor first, then each step, then the top.
+    const heights = [0, ICE_STEP.height, ...(SPOT.high ? [ICE_STEP.highHeight] : []), top];
+    for (let i = 1; i < heights.length; i++) {
+      const up = heights[i] - heights[i - 1];
+      assert.ok(up < JUMP - 0.25, `climb ${i} (${up.toFixed(2)} m) must be easy`);
+    }
+    if (SPOT.tall) {
+      assert.ok(SPOT.high, 'a tall pillar has a high step');
+      assert.ok(top - ICE_STEP.height > JUMP, 'a tall top is out of reach from the low step alone');
+      // The marks don't overlap, and the low one is further out.
+      const d = Math.hypot(SPOT.step.x - SPOT.high.x, SPOT.step.z - SPOT.high.z);
+      assert.ok(d > 2 * ICE_STEP.markRadius, `marks ${d.toFixed(2)} m apart`);
+      assert.ok(Math.hypot(SPOT.step.x - SPOT.pillar.x, SPOT.step.z - SPOT.pillar.z) > Math.hypot(SPOT.high.x - SPOT.pillar.x, SPOT.high.z - SPOT.pillar.z));
+    } else {
+      assert.equal(SPOT.high, null);
+    }
     assert.ok(SPOT.gap > 0.1 && SPOT.gap < 1.2, `gap across ${SPOT.gap.toFixed(2)} m`);
-    // The step stands toward the centre, clear of the pillar.
+    // The steps stand toward the centre, clear of the pillar.
     const d = Math.hypot(SPOT.step.x, SPOT.step.z), dp = Math.hypot(SPOT.pillar.x, SPOT.pillar.z);
     assert.ok(d < dp, 'the step is on the centre side');
   });
@@ -76,14 +90,18 @@ for (const [n, SPOT] of STAIRS.spots.entries()) {
     const r = SPOT.pillar.shaftRadius + 0.25;
     const side = new Raycaster(new Vector3(SPOT.pillar.x + r, 10, SPOT.pillar.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
     assert.ok(side && side.point.y < 1, `beside the shaft the ground is low (${side?.point.y.toFixed(2)})`);
-    // Nothing solid over the step's mark (it rises there).
-    const mark = new Raycaster(new Vector3(SPOT.step.x, 10, SPOT.step.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
-    assert.ok(mark && mark.point.y < 0.05, `the mark is on the floor (${mark?.point.y.toFixed(2)})`);
+    // Nothing solid over the steps' marks (they rise there).
+    for (const at of [SPOT.step, SPOT.high]) {
+      if (!at) continue;
+      const mark = new Raycaster(new Vector3(at.x, 10, at.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
+      assert.ok(mark && mark.point.y < 0.05, `the mark is on the floor (${mark?.point.y.toFixed(2)})`);
+    }
   });
 }
 
 test('puzzle 2 moves to a different climb pillar each time', () => {
   assert.equal(STAIRS.spots.length, 4);
+  assert.equal(STAIRS.spots.filter((s) => s.tall).length, 2, 'two of the four are tall (two steps)');
   const seen = new Set([STAIRS.index]);
   for (const r of [0, 0.3, 0.6, 0.99, 0.5]) {
     const was = STAIRS.index;

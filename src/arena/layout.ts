@@ -241,9 +241,16 @@ export const COVER = {
    * every pillar of this ring is broken at `climbHeight`, so the ice core can
    * move between them each wave and every climb is the same two jumps. The
    * height is the one the first broken pillar had (shaft top 1.94 m).
+   *
+   * Owner 2026-12-15 ("some pillars should be higher and take ... 2 ice
+   * shards"): every other one is a metre taller (shaft top 2.94 m), out of
+   * reach from one ice step; it needs a high step and a low one (stairsSpot).
    */
   climbRing: 0,
   climbHeight: 1.743,
+  /** Per pillar of the climb ring, in `rings[climbRing].angles` order: true = tall. */
+  climbTall: [false, true, false, true],
+  tallExtra: 1.0,
 } as const;
 
 /** Phase 8: fire braziers on the floor between the gates (no real light). */
@@ -336,9 +343,11 @@ export const PILLAR_PARTS = {
  * They sit just inward of three braziers, 15 m out, where a search of the
  * layout found the most room (3.1 m clear of every pillar, rubble and gate
  * lane). High ground, not a safe spot: imps still come to the edge.
+ * Owner 2026-12-15 ("we have to much maybe 1 or 2"): two, east and west,
+ * facing each other across the arena (the north-west one went).
  */
 export const RUIN = {
-  angles: [67.5, 247.5, 337.5],
+  angles: [67.5, 247.5],
   radius: 15,
   /** Top slab: width, and the height of its top (the walkable surface). */
   size: 3.2,
@@ -586,7 +595,7 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
   const coverFoot = PILLAR.radius * PILLAR.plinthScale * COVER.scale * Math.SQRT1_2;
   COVER.rings.forEach((ring, ringIndex) => {
     const climb = ringIndex === COVER.climbRing;
-    for (const deg of ring.angles) {
+    ring.angles.forEach((deg, k) => {
       const [x, z] = compassToXZ((deg * Math.PI) / 180, ring.radius);
       // (The same draws as before, so the rest of the arena is unchanged.)
       const rolledBroken = rand8() < COVER.brokenChance;
@@ -597,14 +606,14 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
       cover.push({
         x,
         z,
-        height: climb ? COVER.climbHeight : rolledHeight,
+        height: climb ? COVER.climbHeight + (COVER.climbTall[k] ? COVER.tallExtra : 0) : rolledHeight,
         broken,
         tiltX: 0,
         tiltZ: 0,
         yaw: rand8() * Math.PI * 2,
         footprint: coverFoot,
       });
-    }
+    });
   });
 
   const braziers = BRAZIER.angles.map((deg) => {
