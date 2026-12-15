@@ -187,7 +187,14 @@ check('imps walk in and hit you', hit);
 await page.screenshot({ path: OUT + 'full-07-imps.png' });
 
 // 12. The altar: freeze all braziers, clear the wave, stand at the crystal, hold F.
+// Unlocked (pillar ice), the fires leave the stone empty: the ice core fills it
+// (both puzzles, Deep Frost).
 await setGame('freezeAll', true); await wait(500);
+const emptied = await getGame('altar');
+check('pillar ice: the fires leave the altar empty', emptied === 'empty', emptied);
+await setGame('coreTake', true); await wait(300);
+await spawn(0.5, 0.5); await wait(800);
+check('the ice core fills the empty altar', (await getGame('altar')) === 'open', await getGame('altar'));
 await setGame('altarReady', true); await wait(800);
 const altar0 = await getGame('altar');
 await spawn(0, 0); await wait(600);
@@ -197,6 +204,7 @@ const ceil0 = await ev(`${S('AimSystem')}.ceiling`);
 await page.keyboard.down('KeyF'); await wait(1500); await page.keyboard.up('KeyF'); await wait(1500);
 const altar1 = await getGame('altar');
 check('holding F claims the altar', altar1 !== 'ready', `${altar0} -> ${altar1}, level ${ceil0} -> ${await ev(`${S('AimSystem')}.ceiling`)}`);
+check('both puzzles: Deep Frost is on', await getGame('deepFrost'));
 await spawn(10, 0); await wait(600);
 check('away from the crystal: not near', !(await ev(`(async () => ${BP}.nearAltar)()`)));
 

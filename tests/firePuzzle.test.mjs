@@ -143,3 +143,28 @@ test('the core alone still opens a sealed altar; a restart loses an empty one', 
   q.reset();
   assert.equal(q.state, ALTAR_STATE.sealed);
 });
+
+test('the core alone opens the altar but the fires keep burning (puzzle 1 not done)', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.landedAt(10, 0); // one fire out
+  assert.equal(p.openWithCore(), true);
+  assert.equal(p.byCore, true);
+  assert.equal(p.firesBurn, true);
+  assert.equal(p.frozenAmount(1), 0, 'an unfrozen fire still burns');
+  assert.equal(p.frozenAmount(0), 1, 'the frozen one is still out...');
+  p.step(FIRE_PUZZLE.thaw + 1);
+  assert.equal(p.frozenAmount(0), 0, '...and thaws as usual');
+  assert.equal(p.freeze(2), false, 'no point freezing now');
+  p.waveCleared();
+  assert.equal(p.claim(), true);
+  assert.equal(p.firesBurn, true, 'still burning after the claim');
+  p.waveStarted();
+  assert.equal(p.byCore, false);
+});
+
+test('fires first: they stay out after the altar opens', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  assert.equal(p.firesBurn, false);
+  assert.equal(p.frozenAmount(0), 1);
+});

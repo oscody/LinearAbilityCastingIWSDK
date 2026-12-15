@@ -487,7 +487,7 @@ export class AltarSystem extends createSystem({}) {
     const v = brazierFrozen.value;
     const n = BRAZIER_SPOTS.length;
     for (let i = 0; i < n; i++) {
-      const f = firePuzzle.state === ALTAR_STATE.sealed ? firePuzzle.frozenAmount(i) : 1;
+      const f = firePuzzle.firesBurn ? firePuzzle.frozenAmount(i) : 1;
       if (i === 0) v.x = f; else if (i === 1) v.y = f; else if (i === 2) v.z = f; else v.w = f;
       const b = BRAZIER_SPOTS[i];
       // The crust grows in fast and shrinks over the last seconds of the thaw.
@@ -549,13 +549,14 @@ export class AltarSystem extends createSystem({}) {
       this.leftWas[i] = left;
       this.race[i] = Math.min(1, this.race[i] + dt / LINES.raceTime);
       let reach = 0;
-      if (st === ALTAR_STATE.sealed) reach = left > 0 ? Math.min(this.race[i], firePuzzle.timeLeft(i)) : 0;
+      // (Opened by the core alone, the fires still burn: their lines behave as if sealed.)
+      if (firePuzzle.firesBurn) reach = left > 0 ? Math.min(this.race[i], firePuzzle.timeLeft(i)) : 0;
       else if (st === ALTAR_STATE.empty || st === ALTAR_STATE.open || st === ALTAR_STATE.ready) reach = Math.max(this.race[i], 1);
       if (i === 0) r.x = reach; else if (i === 1) r.y = reach; else if (i === 2) r.z = reach; else r.w = reach;
       // Steam is the timer (owner 2026-12-14: "instead of the ring use the
       // steam"): a burst when the fire goes out, then it holds as a plume
       // that gets shorter as the ice melts, orange and flickering at the end.
-      const frozen = st === ALTAR_STATE.sealed && left > 0;
+      const frozen = firePuzzle.firesBurn && left > 0;
       // (ages is a Float32Array: 0.45 is stored as 0.4499999, so allow a little.)
       if (ages[i] >= 0) {
         const next = ages[i] + dt / STEAM.life;
@@ -813,7 +814,7 @@ export class AltarSystem extends createSystem({}) {
   private chillImps(): void {
     const p = impField.pool;
     const shown = chillShown.value;
-    const sealed = firePuzzle.state === ALTAR_STATE.sealed;
+    const sealed = firePuzzle.firesBurn;
     const r2 = CHILL.radius * CHILL.radius;
     for (let k = 0; k < BRAZIER_SPOTS.length; k++) {
       const cold = sealed ? firePuzzle.frozenAmount(k) : 1;
@@ -833,7 +834,7 @@ export class AltarSystem extends createSystem({}) {
     const audio = this.game?.audio;
     if (!audio) return;
     this.camera.getWorldPosition(_cam);
-    const sealed = firePuzzle.state === ALTAR_STATE.sealed;
+    const sealed = firePuzzle.firesBurn;
     for (let i = 0; i < BRAZIER_SPOTS.length; i++) {
       const burning = sealed ? 1 - firePuzzle.frozenAmount(i) : 0;
       const b = BRAZIER_SPOTS[i];

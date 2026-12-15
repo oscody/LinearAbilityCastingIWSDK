@@ -42,10 +42,14 @@ export class IceStepSystem extends createSystem({}) {
   private raises0 = 0;
   private wasState: string = STEP_STATE.down;
   private warned = false;
+  private mark!: Mesh;
+  /** The climb spot the mark and step are at (`STAIRS.index`); they follow it once the step is down. */
+  private at = -1;
 
   init(): void {
     this.game = this.world.getSystem(GameSystem);
-    // Puzzle 2: the mark sits at the broken pillar's foot (it was a test spot 5 m ahead).
+    // Puzzle 2: the mark sits at the climb pillar's foot (it was a test spot 5 m ahead).
+    this.at = STAIRS.index;
     iceStep.mark = Object.freeze({ ...ICE_STEP, x: STAIRS.step.x, z: STAIRS.step.z });
     const m = iceStep.mark, floor = groundHeightAt(m.x, m.z);
 
@@ -53,7 +57,7 @@ export class IceStepSystem extends createSystem({}) {
     this.markMaterial = new MeshBasicMaterial({
       color: MARK_ICE, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, toneMapped: false,
     });
-    const mark = new Mesh(new RingGeometry(m.markRadius * 0.82, m.markRadius, 6, 1), this.markMaterial);
+    const mark = this.mark = new Mesh(new RingGeometry(m.markRadius * 0.82, m.markRadius, 6, 1), this.markMaterial);
     mark.name = 'Ice step mark';
     mark.rotation.x = -Math.PI / 2;
     mark.position.set(m.x, floor + 0.03, m.z);
@@ -93,6 +97,9 @@ export class IceStepSystem extends createSystem({}) {
       _top.set(m.x, groundHeightAt(m.x, m.z) + m.height + 0.02, m.z);
       this.world.getSystem(LocomotionSystem)?.setPlayerPosition(_top);
     }
+    // The core moved to another pillar: the mark (and the buried step) follow
+    // once the step is down, so a standing step never jumps away under you.
+    if (this.at !== STAIRS.index && iceStep.state === STEP_STATE.down) this.follow();
     // An ice line standing across the mark raises the step (and keeps it up).
     const walls = impField.walls;
     if (walls.count > 0 && iceStep.crossedBy(walls.seg, walls.on)) iceStep.raise();
@@ -100,6 +107,15 @@ export class IceStepSystem extends createSystem({}) {
     this.feedback();
     this.draw();
     state?.setValue(GameState, 'step', iceStep.state as string);
+  }
+
+  private follow(): void {
+    this.at = STAIRS.index;
+    iceStep.mark = Object.freeze({ ...ICE_STEP, x: STAIRS.step.x, z: STAIRS.step.z });
+    const m = iceStep.mark;
+    this.mark.position.set(m.x, groundHeightAt(m.x, m.z) + 0.03, m.z);
+    this.root.position.x = m.x;
+    this.root.position.z = m.z;
   }
 
   private draw(): void {

@@ -20,7 +20,9 @@
  *   sealed --all frozen--> empty --core set in--> open
  *
  * The ice core (puzzle 2) opens a sealed or an empty altar, so freezing the
- * fires first never blocks the core.
+ * fires first never blocks the core. On a sealed altar it breaks only the
+ * altar's own seal (`byCore`): the four fires keep burning, since puzzle 1
+ * was not done (owner 2026-12-14), until the next wave lights them afresh.
  */
 
 export const FIRE_PUZZLE = Object.freeze({
@@ -78,6 +80,8 @@ export class FirePuzzle {
     this.state = ALTAR_STATE.sealed;
     /** Both puzzles this wave: the fires left it empty and the core filled it (Deep Frost). */
     this.both = false;
+    /** The core alone opened it: the fires were never put out, so they keep burning. */
+    this.byCore = false;
     /** Counters for sounds and tests (only ever go up). */
     this.freezes = this.freezes ?? 0;
     this.opens = this.opens ?? 0;
@@ -91,9 +95,14 @@ export class FirePuzzle {
     return n;
   }
 
+  /** The braziers still burn (or thaw): sealed, or opened by the core alone. */
+  get firesBurn() {
+    return this.state === ALTAR_STATE.sealed || this.byCore;
+  }
+
   /** 0 = burning .. 1 = frozen, easing back to 0 over the last `warn` seconds. */
   frozenAmount(i) {
-    if (this.state !== ALTAR_STATE.sealed) return 1;
+    if (!this.firesBurn) return 1;
     return Math.min(1, this.left[i] / FIRE_PUZZLE.warn);
   }
 
@@ -152,7 +161,7 @@ export class FirePuzzle {
 
   /** Time passes: frozen braziers thaw while the altar is still sealed. */
   step(dt) {
-    if (this.state !== ALTAR_STATE.sealed) return;
+    if (!this.firesBurn) return;
     for (let i = 0; i < this.left.length; i++) this.left[i] = Math.max(0, this.left[i] - dt);
   }
 
@@ -174,6 +183,7 @@ export class FirePuzzle {
   openWithCore() {
     if (!this.takesCore) return false;
     this.both = this.state === ALTAR_STATE.empty;
+    this.byCore = this.state === ALTAR_STATE.sealed;
     this.state = ALTAR_STATE.open;
     this.opens++;
     return true;
@@ -185,6 +195,7 @@ export class FirePuzzle {
       this.left.fill(0);
       this.state = ALTAR_STATE.sealed;
       this.both = false;
+      this.byCore = false;
     }
   }
 

@@ -515,3 +515,13 @@ Code review (separate agent) findings and what was done:
 - By design: the core first, then the fires, can't earn Deep Frost (fires must come first, as the owner described).
 - Left as is: the spell chip on the right wrist can overlap the core held in the right hand (look on the headset).
 Tests: 224 pass.
+
+## The core alone leaves the fires burning; puzzle 2 moves each wave (2026-12-14)
+
+Owner: "if you get the crystal without doing the fire it automatically did the puzzle 1 animation ... also the puzzle 2 was at the same location make that 10x better".
+
+- **Core alone** (`firePuzzle.byCore`, `firesBurn`): setting the core in a sealed altar breaks only the altar's seal (ring turns icy, stone rises, the core becomes the crystal). The four braziers keep burning: flames, crackle, gems, no frost lines, no steam. A brazier you had frozen thaws as usual. They stay lit through the claim; the next wave starts afresh. Fires first still puts them out as before.
+- **Puzzle 2 moves**: the inner cover ring (`COVER.climbRing`, radius 10) is now four broken pillars at the old one's height (`climbHeight` 1.743 m, top 1.94 m); the random draws are unchanged, so the rest of the arena is the same. `STAIRS` is now the spot in use (`STAIRS.spots`, `index`, `move`). Each new game and each new wave (the core coming back after a claim) it moves to a different pillar. The core and beam move at once; the beam flares wide and bright for 4 s with a chime ("over here"). The frost mark and ice step follow once the step is down (never under your feet). The guide line has a strip per pillar and shows only the current one.
+- Tests: every climb pillar is checked for reach and collider ground (4 x 2), moving never repeats a pillar, the fires-stay-lit rules; 233 pass. Desktop browser test updated (with pillar ice the fires leave the altar empty, the core fills it, Deep Frost on): 63/63.
+- Browser (`?debug=unlocked`): first game on the north-east pillar with the beam flaring; core alone → altar open, brazier still burning; claim + new wave → the core moved to the south-west pillar.
+- Not yet seen: the moved spots on the Quest (the four pillars now look alike: broken, same height).

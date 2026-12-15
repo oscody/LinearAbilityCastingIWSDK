@@ -236,6 +236,14 @@ export const COVER = {
   /** Cover pillars are a little stouter than the ring's. */
   scale: 1.25,
   brokenChance: 0.35,
+  /**
+   * Phase 14 puzzle 2 (owner 2026-12-14: "puzzle 2 was at the same location"):
+   * every pillar of this ring is broken at `climbHeight`, so the ice core can
+   * move between them each wave and every climb is the same two jumps. The
+   * height is the one the first broken pillar had (shaft top 1.94 m).
+   */
+  climbRing: 0,
+  climbHeight: 1.743,
 } as const;
 
 /** Phase 8: fire braziers on the floor between the gates (no real light). */
@@ -576,16 +584,20 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
   // Cover pillars on the floor.
   const cover: PillarSpec[] = [];
   const coverFoot = PILLAR.radius * PILLAR.plinthScale * COVER.scale * Math.SQRT1_2;
-  for (const ring of COVER.rings) {
+  COVER.rings.forEach((ring, ringIndex) => {
+    const climb = ringIndex === COVER.climbRing;
     for (const deg of ring.angles) {
       const [x, z] = compassToXZ((deg * Math.PI) / 180, ring.radius);
-      const broken = rand8() < COVER.brokenChance;
+      // (The same draws as before, so the rest of the arena is unchanged.)
+      const rolledBroken = rand8() < COVER.brokenChance;
+      const rolledHeight = rolledBroken
+        ? range(rand8, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
+        : range(rand8, PILLAR.minHeight, PILLAR.maxHeight);
+      const broken = climb || rolledBroken;
       cover.push({
         x,
         z,
-        height: broken
-          ? range(rand8, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
-          : range(rand8, PILLAR.minHeight, PILLAR.maxHeight),
+        height: climb ? COVER.climbHeight : rolledHeight,
         broken,
         tiltX: 0,
         tiltZ: 0,
@@ -593,7 +605,7 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
         footprint: coverFoot,
       });
     }
-  }
+  });
 
   const braziers = BRAZIER.angles.map((deg) => {
     const [x, z] = compassToXZ((deg * Math.PI) / 180, BRAZIER.radius);

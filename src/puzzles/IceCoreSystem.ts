@@ -21,6 +21,9 @@
  *   (`CORE_HURRY`), and you cast with your free hand: the core in your right
  *   hand moves casting to the left (`AimSystem.setCastHand`).
  * - Set in, it becomes the altar's crystal (10x item 1, drawn by AltarSystem).
+ * - **It moves** (owner 2026-12-14): each new wave (and each new game) the
+ *   core waits on another climb pillar (`STAIRS.move`); its beam flares for a
+ *   few seconds with a chime, so you can find the new one.
  *
  * Four draw calls (crystal, glow, beam, guide line). Built in code. No per-frame allocation.
  */
@@ -44,21 +47,28 @@ const CORE_ICE = new Color(0.62, 0.9, 1.0);
 const LOOK = { size: CORE_LOOK.size, stretch: CORE_LOOK.stretch, spin: 1.4, bob: 0.06, bobRate: 2.2, glow: 0.32, beamHeight: 14, beamRadius: 0.05 } as const;
 /** The guide line from the empty altar to the pillar: width (m), segments, lift off the floor, fade in/out (s). */
 const GUIDE = { width: 0.16, segments: 48, lift: 0.035, fade: 0.8 } as const;
+/** The core moved to a new pillar: its beam flares this long (s), this bright. */
+const FLARE = { time: 4, beam: 0.45, width: 2.2 } as const;
 const guideTime = { value: 0 };
 const guideOn = { value: 0 };
+const guideIndex = { value: 0 };
 const guideMaterial = new ShaderMaterial({
   name: 'core-guide',
   transparent: true,
   depthWrite: false,
   blending: AdditiveBlending,
-  uniforms: { uTime: guideTime, uOn: guideOn },
+  uniforms: { uTime: guideTime, uOn: guideOn, uIndex: guideIndex },
   vertexShader: /* glsl */ `
     attribute float aT;
     attribute float aSide;
+    attribute float aStrip;
+    uniform float uIndex;
     varying float vT;
     varying float vSide;
+    varying float vShow;
     void main() {
       vT = aT; vSide = aSide;
+      vShow = abs(aStrip - uIndex) < 0.5 ? 1.0 : 0.0; // only the line to the core's pillar
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }`,
   fragmentShader: /* glsl */ `
@@ -66,7 +76,9 @@ const guideMaterial = new ShaderMaterial({
     uniform float uOn;
     varying float vT;
     varying float vSide;
+    varying float vShow;
     void main() {
+      if (vShow < 0.5) discard;
       float core = 1.0 - vSide * vSide;
       // Pulses flow from the altar (t = 0) out to the pillar (t = 1): "go there".
       float pulse = pow(0.5 + 0.5 * sin((vT * 9.0 - uTime * 1.6) * 6.2832), 6.0);
@@ -102,6 +114,10 @@ export class IceCoreSystem extends createSystem({}) {
   private held = new Vector3();
   private guide!: Mesh;
   private aim?: AimSystem;
+  /** `STAIRS.moves` last seen, the pillar the core was on, and the flare left (s). */
+  private moves0 = 0;
+  private wasCore: string = CORE_STATE.pillar;
+  private flare = 0;
 
   init(): void {
     this.game = this.world.getSystem(GameSystem);
@@ -136,6 +152,7 @@ export class IceCoreSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => entity.dispose());
     this.takes0 = iceCore.takes;
     this.places0 = iceCore.places;
+    this.moves0 = STAIRS.moves;
     this.cleanupFuncs.push(() => {
       impField.hurry = 1;
       this.aim?.setCastHand('right');
@@ -158,8 +175,11 @@ export class IceCoreSystem extends createSystem({}) {
       _feet.set(STAIRS.pillar.x + 0.25, STAIRS.pillar.top + 0.02, STAIRS.pillar.z + 0.25);
       this.world.getSystem(LocomotionSystem)?.setPlayerPosition(_feet);
     }
-    // A new wave after a claim seals the altar again: a new core waits on the pillar.
+    // A new wave after a claim seals the altar again: a new core waits, on another pillar.
     if (firePuzzle.state === ALTAR_STATE.sealed) iceCore.altarSealed();
+    if (this.wasCore === CORE_STATE.placed && iceCore.state === CORE_STATE.pillar) STAIRS.move(Math.random());
+    this.wasCore = iceCore.state;
+    if (STAIRS.moves !== this.moves0) this.moved();
 
     // Review 2026-12-14: only an altar that still needs it lets you take it, and a
     // carried core goes back if the altar opens another way, so you are never
@@ -240,22 +260,39 @@ export class IceCoreSystem extends createSystem({}) {
     }
   }
 
-  /** The guide strip, from the altar's edge across the floor to the broken pillar's foot. */
-  private buildGuide(): Mesh {
+  /** The core is on another pillar now: move it and its beam there, and flare the beam. */
+  private moved(): void {
+    this.moves0 = STAIRS.moves;
     const p = STAIRS.pillar;
-    const len = Math.hypot(p.x, p.z), ux = p.x / len, uz = p.z / len, px = -uz, pz = ux;
-    const start = ALTAR.gemRadius + 0.2, end = len - p.shaftRadius - 0.35, half = GUIDE.width / 2;
-    const pos: number[] = [], t: number[] = [], side: number[] = [], index: number[] = [];
-    for (let k = 0; k <= GUIDE.segments; k++) {
-      const f = k / GUIDE.segments, r = start + (end - start) * f;
-      const cx = ux * r, cz = uz * r, y = groundHeightAt(cx, cz) + GUIDE.lift;
-      for (const sd of [-1, 1]) { pos.push(cx + px * half * sd, y, cz + pz * half * sd); t.push(f); side.push(sd); }
-      if (k > 0) { const a = (k - 1) * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-    }
+    this.top.set(p.x, p.top + ICE_CORE.lift, p.z);
+    this.beam.position.copy(this.top);
+    this.flare = FLARE.time;
+    this.game?.audio.play('chargeStep', 0.9, 1.8); // "over here"
+    this.game?.audio.play('iceFreeze', 0.6, 1.5);
+  }
+
+  /**
+   * The guide strips, one per climb pillar, from the altar's edge across the
+   * floor to that pillar's foot; the shader shows only the core's (`uIndex`).
+   */
+  private buildGuide(): Mesh {
+    const pos: number[] = [], t: number[] = [], side: number[] = [], strip: number[] = [], index: number[] = [];
+    STAIRS.spots.forEach(({ pillar: p }, s) => {
+      const len = Math.hypot(p.x, p.z), ux = p.x / len, uz = p.z / len, px = -uz, pz = ux;
+      const start = ALTAR.gemRadius + 0.2, end = len - p.shaftRadius - 0.35, half = GUIDE.width / 2;
+      const base = pos.length / 3;
+      for (let k = 0; k <= GUIDE.segments; k++) {
+        const f = k / GUIDE.segments, r = start + (end - start) * f;
+        const cx = ux * r, cz = uz * r, y = groundHeightAt(cx, cz) + GUIDE.lift;
+        for (const sd of [-1, 1]) { pos.push(cx + px * half * sd, y, cz + pz * half * sd); t.push(f); side.push(sd); strip.push(s); }
+        if (k > 0) { const a = base + (k - 1) * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      }
+    });
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('aT', new Float32BufferAttribute(t, 1));
     g.setAttribute('aSide', new Float32BufferAttribute(side, 1));
+    g.setAttribute('aStrip', new Float32BufferAttribute(strip, 1));
     g.setIndex(index);
     const mesh = new Mesh(g, guideMaterial);
     mesh.name = 'Ice core guide';
@@ -273,7 +310,10 @@ export class IceCoreSystem extends createSystem({}) {
     const dt = Math.min(frame.uDelta.value, 0.05);
     guideOn.value = Math.min(1, Math.max(0, guideOn.value + (calling ? dt : -dt) / GUIDE.fade));
     guideTime.value = t;
+    guideIndex.value = STAIRS.index;
     this.guide.visible = guideOn.value > 0;
+    this.flare = Math.max(0, this.flare - dt);
+    const flare = this.flare / FLARE.time; // 1 = just moved .. 0
     this.crystal.visible = this.glow.visible = s !== CORE_STATE.placed;
     this.beam.visible = s === CORE_STATE.pillar;
     if (s === CORE_STATE.placed) return;
@@ -282,7 +322,11 @@ export class IceCoreSystem extends createSystem({}) {
       this.crystal.position.y += LOOK.bob * Math.sin(t * LOOK.bobRate);
       this.crystal.scale.set(1, LOOK.stretch, 1);
       this.glow.scale.setScalar(1);
-      this.beamMaterial.opacity = calling ? 0.13 + 0.07 * Math.sin(t * 3) : 0.05 + 0.03 * Math.sin(t * 1.3);
+      this.beamMaterial.opacity = Math.max(
+        calling ? 0.13 + 0.07 * Math.sin(t * 3) : 0.05 + 0.03 * Math.sin(t * 1.3),
+        FLARE.beam * flare * (0.8 + 0.2 * Math.sin(t * 9)),
+      );
+      this.beam.scale.set(1 + (FLARE.width - 1) * flare, 1, 1 + (FLARE.width - 1) * flare);
     } else {
       this.heldAt(this.crystal.position);
       const c = HELD_SCALE.crystal;
