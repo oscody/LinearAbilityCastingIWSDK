@@ -145,10 +145,10 @@ export class IceCoreSystem extends createSystem({}) {
     return near;
   }
 
-  /** Carried: touching the sealed altar sets it in, and the altar opens. */
+  /** Carried: touching a sealed or empty altar sets it in, and the altar opens. */
   private tryPlace(): void {
     this.heldAt(this.held);
-    if (iceCore.tryPlace(this.held.x, this.held.z, 0, 0, firePuzzle.state === ALTAR_STATE.sealed)) firePuzzle.openWithCore();
+    if (iceCore.tryPlace(this.held.x, this.held.z, 0, 0, firePuzzle.takesCore)) firePuzzle.openWithCore();
   }
 
   /** Where the carried core is now (world). */

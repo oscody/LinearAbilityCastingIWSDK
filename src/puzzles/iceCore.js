@@ -58,7 +58,8 @@ export class IceCore {
 
   /**
    * The carried core is at (x, z); the altar is at (ax, az).
-   * Only a sealed altar takes it (an open one has nothing to open).
+   * Only a sealed or empty altar takes it (`altarSealed` = `firePuzzle.takesCore`;
+   * an open one already has its crystal).
    * @returns {boolean} placed now
    */
   tryPlace(x, z, ax, az, altarSealed) {

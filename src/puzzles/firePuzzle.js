@@ -12,6 +12,15 @@
  *   sealed --all frozen--> open --wave cleared--> ready --claim--> spent
  *     ^                                                              |
  *     +------------------- next wave starts -------------------------+
+ *
+ * Once you have pillar ice (level 5+, `needsCore`), the fires are no longer
+ * enough on their own (owner 2026-12-14: "doing puzzle 1 ... open the center
+ * with no crystal and doing puzzle 2 adding the crystal completes it"):
+ *
+ *   sealed --all frozen--> empty --core set in--> open
+ *
+ * The ice core (puzzle 2) opens a sealed or an empty altar, so freezing the
+ * fires first never blocks the core.
  */
 
 export const FIRE_PUZZLE = Object.freeze({
@@ -30,6 +39,8 @@ export const FIRE_PUZZLE = Object.freeze({
   flameTop: 3.3,
   /** The last seconds of a thaw, when the fire starts to come back. */
   warn: 3,
+  /** The first pillar level: from here on the fires leave the altar empty. */
+  pillarLevel: 5,
 });
 
 /**
@@ -41,11 +52,13 @@ export function freezeSeconds(level = 1, overcharged = false) {
   return FIRE_PUZZLE.thaw + FIRE_PUZZLE.perLevel * (l - 1 + (overcharged ? 1 : 0));
 }
 
-export const ALTAR_STATE = Object.freeze({ sealed: 'sealed', open: 'open', ready: 'ready', spent: 'spent' });
+export const ALTAR_STATE = Object.freeze({ sealed: 'sealed', empty: 'empty', open: 'open', ready: 'ready', spent: 'spent' });
 
 export class FirePuzzle {
   /** @param {ReadonlyArray<{x: number, z: number}>} spots the braziers */
   constructor(spots = []) {
+    /** You have pillar ice: freezing the fires opens an empty altar (it needs the ice core). */
+    this.needsCore = false;
     this.setSpots(spots);
   }
 
@@ -98,7 +111,7 @@ export class FirePuzzle {
     if (seconds >= this.left[i]) { this.left[i] = seconds; this.full[i] = seconds; }
     if (!was) this.freezes++;
     if (this.frozenCount === this.left.length) {
-      this.state = ALTAR_STATE.open;
+      this.state = this.needsCore ? ALTAR_STATE.empty : ALTAR_STATE.open;
       this.opens++;
     }
     return !was;
@@ -146,12 +159,18 @@ export class FirePuzzle {
     if (this.state === ALTAR_STATE.open) this.state = ALTAR_STATE.ready;
   }
 
+  /** The altar takes the ice core: still sealed, or opened by the fires with no crystal. */
+  get takesCore() {
+    return this.state === ALTAR_STATE.sealed || this.state === ALTAR_STATE.empty;
+  }
+
   /**
-   * Phase 14 puzzle 2: the ice core was set on the altar. It puts the seal
-   * out like four frozen braziers do. @returns {boolean} opened now
+   * Phase 14 puzzle 2: the ice core was set on the altar. On a sealed altar it
+   * puts the seal out like four frozen braziers do; on an empty one it is the
+   * missing crystal. @returns {boolean} opened now
    */
   openWithCore() {
-    if (this.state !== ALTAR_STATE.sealed) return false;
+    if (!this.takesCore) return false;
     this.state = ALTAR_STATE.open;
     this.opens++;
     return true;

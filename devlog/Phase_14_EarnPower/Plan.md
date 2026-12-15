@@ -469,3 +469,12 @@ Not done: the puzzle isn't tied to a tier, it's gated by itself (you need
 pillar ice to raise the step). The braziers still open the altar too if you
 drop back to shards. Owner to try the climb on the headset: the jump from the
 step to the pillar top, by feel.
+
+## Puzzles 1 and 2 together (2026-12-14)
+
+Owner: "doing puzzle 1 when you ... have your spell at level 5 open the center with no crystal and doing puzzle 2 adding the crystal completes it ... because if you complete puzzle 1 it blocks you when completing puzzle 2".
+
+- New altar state `empty` (`firePuzzle.js`). Below pillar ice (ice earned < 5) nothing changes: the fires open the altar with its crystal.
+- With pillar ice (`needsCore`, set each frame by `AltarSystem` from `earnedOf('ice') >= FIRE_PUZZLE.pillarLevel`), freezing all four fires raises the stone with **no crystal**. Clearing the wave does nothing while it is empty; the fires stay out.
+- The ice core opens a sealed **or** an empty altar (`firePuzzle.takesCore`), so doing puzzle 1 first never blocks puzzle 2. The core alone still opens a sealed altar.
+- Tests: 3 new in `tests/firePuzzle.test.mjs` (218 pass). Browser (`?debug=unlocked`): fires out → empty stone, wave cleared still empty → core from the pillar (F) → crystal appears, altar open → claim → spent.

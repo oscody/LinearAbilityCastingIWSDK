@@ -106,3 +106,40 @@ test('a weak hit never shortens a strong freeze; the ring shows the time left', 
   p.landedAt(10, 0, 40);
   assert.equal(p.timeLeft(0), 1);
 });
+
+test('with pillar ice the fires open an empty altar; the ice core completes it', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.needsCore = true;
+  freezeAll(p);
+  assert.equal(p.state, ALTAR_STATE.empty);
+  assert.equal(p.takesCore, true);
+  p.waveCleared();
+  assert.equal(p.state, ALTAR_STATE.empty, 'no crystal yet, so nothing to claim');
+  assert.equal(p.claim(), false);
+  p.step(120);
+  assert.equal(p.state, ALTAR_STATE.empty, 'the fires stay out');
+  assert.equal(p.openWithCore(), true);
+  assert.equal(p.state, ALTAR_STATE.open);
+  assert.equal(p.takesCore, false);
+  p.waveCleared();
+  assert.equal(p.claim(), true);
+});
+
+test('below pillar ice the fires alone still open it with a crystal', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  assert.equal(p.state, ALTAR_STATE.open);
+  assert.equal(p.openWithCore(), false, 'already has its crystal');
+});
+
+test('the core alone still opens a sealed altar; a restart loses an empty one', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.needsCore = true;
+  assert.equal(p.openWithCore(), true);
+  assert.equal(p.state, ALTAR_STATE.open);
+  const q = new FirePuzzle(SPOTS);
+  q.needsCore = true;
+  freezeAll(q);
+  q.reset();
+  assert.equal(q.state, ALTAR_STATE.sealed);
+});

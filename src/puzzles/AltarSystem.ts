@@ -370,6 +370,8 @@ export class AltarSystem extends createSystem({}) {
     this.clock += dt;
     const state = this.game?.state;
     const over = !!state?.getValue(GameState, 'over');
+    // With pillar ice the fires only open an empty altar: the ice core completes it.
+    firePuzzle.needsCore = (this.aim?.earnedOf('ice') ?? 1) >= FIRE_PUZZLE.pillarLevel;
     if (state?.getValue(GameState, 'freezeAll')) {
       state.setValue(GameState, 'freezeAll', false);
       for (let i = 0; i < BRAZIER_SPOTS.length; i++) firePuzzle.freeze(i, freezeSeconds(1));
@@ -492,7 +494,7 @@ export class AltarSystem extends createSystem({}) {
       this.race[i] = Math.min(1, this.race[i] + dt / LINES.raceTime);
       let reach = 0;
       if (st === ALTAR_STATE.sealed) reach = left > 0 ? Math.min(this.race[i], firePuzzle.timeLeft(i)) : 0;
-      else if (st === ALTAR_STATE.open || st === ALTAR_STATE.ready) reach = Math.max(this.race[i], 1);
+      else if (st === ALTAR_STATE.empty || st === ALTAR_STATE.open || st === ALTAR_STATE.ready) reach = Math.max(this.race[i], 1);
       if (i === 0) r.x = reach; else if (i === 1) r.y = reach; else if (i === 2) r.z = reach; else r.w = reach;
       // Steam is the timer (owner 2026-12-14: "instead of the ring use the
       // steam"): a burst when the fire goes out, then it holds as a plume
@@ -528,7 +530,7 @@ export class AltarSystem extends createSystem({}) {
     else if (s === ALTAR_STATE.spent) this.ringMaterial.color.copy(DIM);
     else this.ringMaterial.color.copy(ICE);
     // The stone rises out of the platform when open, and sinks back after a claim.
-    const up = s === ALTAR_STATE.open || s === ALTAR_STATE.ready;
+    const up = s === ALTAR_STATE.empty || s === ALTAR_STATE.open || s === ALTAR_STATE.ready;
     this.rise = Math.min(1, Math.max(0, this.rise + (up ? dt : -dt) / ALTAR.riseTime));
     this.riser.visible = this.rise > 0;
     if (!this.riser.visible) return;
@@ -552,7 +554,7 @@ export class AltarSystem extends createSystem({}) {
     }
     // Squeezing: the crystal shrinks, shakes and blazes; your hand near it lifts the glow.
     const c = this.crush;
-    this.crystal.visible = s !== ALTAR_STATE.spent; // crushed
+    this.crystal.visible = s !== ALTAR_STATE.spent && s !== ALTAR_STATE.empty; // crushed, or waiting for the ice core
     this.glow.visible = this.crystal.visible;
     if (c > 0) {
       this.crystal.scale.multiplyScalar(1 - 0.45 * c);
