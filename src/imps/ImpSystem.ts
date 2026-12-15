@@ -196,7 +196,7 @@ export class ImpSystem extends createSystem({}) {
     stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
     stepBoss(this.pool, impField.bolts, dt, _head.x, _head.z, impField.walls, IMPS.wallRadius);
     this.time += dt;
-    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
+    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls, impField.hurry);
     stepBars(this.pool, dt);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);

@@ -489,3 +489,14 @@ Owner: "a power up that make the ice spell freeze longer and do more damage".
 - Lasts until the next "wave cleared" (so the whole next wave); a restart ends it. The claiming hand glows deeper blue and bigger while it is on. `GameState.deepFrost` reads it.
 - Tests: `tests/deepFrost.test.mjs` (3); all 221 pass. Browser: fires → empty → core → deep-blue crystal → claim → `deepFrost: true`.
 - Not yet seen: the hand glow in VR (the browser has no hand), and the feel on the Quest.
+
+## Puzzle 2 10x: the core becomes the crystal, the guide line, carrying tension (2026-12-14)
+
+Owner picked items 1, 2 and 4 from the 10x list.
+
+1. **The core becomes the crystal** (`AltarSystem.drawSeat`): the stone has a slot on top (glowing and pulsing while it stands empty). Set the core in and the altar's crystal takes over at the core's exact spot and size (`iceCore.at`, `CORE_LOOK`): it drops into the slot (0.35 s, a heavy clunk + buzz), frost climbs the stone from foot to top (0.8 s), then the core grows up into the crystal (1.0 s). The glow waits for the grow.
+2. **Guide** (`IceCoreSystem.buildGuide`): while the altar stands empty and the core is still on the pillar, a faint ice line runs across the floor from the altar to the broken pillar's foot, pulses flowing toward the pillar; the core's beam pulses brighter. Fades in/out over 0.8 s. One more draw call.
+3. **Tension**: while you carry the core, imps walk 1.35x faster (`CORE_HURRY`, `impField.hurry` → `stepImps`), with a hiss when you take it. In VR you cast with your free hand: the core in the right hand moves casting to the left trigger and ray (`AimSystem.setCastHand`; an aim in progress is dropped). Take it with the left hand and the right keeps casting. The browser always casts as before.
+
+Checked in the browser (`?debug=unlocked`): empty stone with the glowing slot; the guide line from the side; the seat sequence in 4 shots (drop, frost climbing, growing, final crystal). Tests: 2 new (set-in spot, hurry speed); 223 pass.
+Not yet checked: left-hand casting and the hurry in VR on the Quest.

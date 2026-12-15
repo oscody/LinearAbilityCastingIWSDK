@@ -14,23 +14,67 @@
  *   altar sets it in and opens the altar (`firePuzzle.openWithCore`), with
  *   the altar's own opening sounds and look. Dying sends it back to the pillar.
  *
- * Three draw calls (crystal, glow, beam). Built in code. No per-frame allocation.
+ * - **Guide** (10x item 2): when the fires leave the altar empty, a faint ice
+ *   line runs across the floor from the altar to the broken pillar, pulses
+ *   flowing toward the core, and the core's beam pulses brighter.
+ * - **Tension** (10x item 4): while you carry it the imps hurry toward you
+ *   (`CORE_HURRY`), and you cast with your free hand: the core in your right
+ *   hand moves casting to the left (`AimSystem.setCastHand`).
+ * - Set in, it becomes the altar's crystal (10x item 1, drawn by AltarSystem).
+ *
+ * Four draw calls (crystal, glow, beam, guide line). Built in code. No per-frame allocation.
  */
 import {
-  AdditiveBlending, Color, createSystem, LocomotionSystem, CylinderGeometry, Group, InputComponent, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, OctahedronGeometry, SphereGeometry, Vector3,
+  AdditiveBlending, BufferGeometry, Color, createSystem, LocomotionSystem, CylinderGeometry, Float32BufferAttribute, Group, InputComponent, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, OctahedronGeometry, ShaderMaterial, SphereGeometry, Vector3,
 } from '@iwsdk/core';
+import { AimSystem } from '../aim/AimSystem.js';
+import { ALTAR, groundHeightAt } from '../arena/layout.js';
+import { impField } from '../imps/impField.js';
 import { browserPlay, inBrowserGame } from '../browser/browserPlay.js';
 import { frame } from '../core/FrameUniforms.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ALTAR_STATE, firePuzzle } from './firePuzzle.js';
-import { CORE_STATE, ICE_CORE, iceCore } from './iceCore.js';
+import { CORE_HURRY, CORE_LOOK, CORE_STATE, ICE_CORE, iceCore } from './iceCore.js';
 import { STAIRS } from './stairsSpot.js';
 
 const CORE_ICE = new Color(0.62, 0.9, 1.0);
 /** The crystal's size (m), spin (rad/s) and bob (m, rad/s). */
-const LOOK = { size: 0.13, stretch: 1.6, spin: 1.4, bob: 0.06, bobRate: 2.2, glow: 0.32, beamHeight: 14, beamRadius: 0.05 } as const;
+const LOOK = { size: CORE_LOOK.size, stretch: CORE_LOOK.stretch, spin: 1.4, bob: 0.06, bobRate: 2.2, glow: 0.32, beamHeight: 14, beamRadius: 0.05 } as const;
+/** The guide line from the empty altar to the pillar: width (m), segments, lift off the floor, fade in/out (s). */
+const GUIDE = { width: 0.16, segments: 48, lift: 0.035, fade: 0.8 } as const;
+const guideTime = { value: 0 };
+const guideOn = { value: 0 };
+const guideMaterial = new ShaderMaterial({
+  name: 'core-guide',
+  transparent: true,
+  depthWrite: false,
+  blending: AdditiveBlending,
+  uniforms: { uTime: guideTime, uOn: guideOn },
+  vertexShader: /* glsl */ `
+    attribute float aT;
+    attribute float aSide;
+    varying float vT;
+    varying float vSide;
+    void main() {
+      vT = aT; vSide = aSide;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform float uOn;
+    varying float vT;
+    varying float vSide;
+    void main() {
+      float core = 1.0 - vSide * vSide;
+      // Pulses flow from the altar (t = 0) out to the pillar (t = 1): "go there".
+      float pulse = pow(0.5 + 0.5 * sin((vT * 9.0 - uTime * 1.6) * 6.2832), 6.0);
+      float ends = smoothstep(0.0, 0.06, vT) * smoothstep(1.0, 0.9, vT);
+      vec3 c = vec3(0.55, 0.85, 1.0) * core * ends * uOn * (0.16 + 0.7 * pulse);
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
 /** Carried: offset from the grip (VR, m), and in view in the browser (camera space, m). */
 const IN_HAND = { up: 0.09, forward: -0.04 } as const;
 const BROWSER_HELD = { x: -0.3, y: -0.26, z: -0.85 } as const;
@@ -55,6 +99,8 @@ export class IceCoreSystem extends createSystem({}) {
   private near = false;
   private top = new Vector3();
   private held = new Vector3();
+  private guide!: Mesh;
+  private aim?: AimSystem;
 
   init(): void {
     this.game = this.world.getSystem(GameSystem);
@@ -83,7 +129,8 @@ export class IceCoreSystem extends createSystem({}) {
 
     this.root = new Group();
     this.root.name = 'Ice core (puzzle 2)';
-    this.root.add(this.crystal, this.glow, this.beam);
+    this.guide = this.buildGuide();
+    this.root.add(this.crystal, this.glow, this.beam, this.guide);
     const entity = this.world.createTransformEntity(this.root);
     this.cleanupFuncs.push(() => entity.dispose());
     this.takes0 = iceCore.takes;
@@ -112,6 +159,11 @@ export class IceCoreSystem extends createSystem({}) {
     let near = false;
     if (!over && iceCore.state === CORE_STATE.pillar) near = this.tryTake();
     if (!over && iceCore.state === CORE_STATE.carried) this.tryPlace();
+    const carried = !over && iceCore.state === CORE_STATE.carried;
+    impField.hurry = carried ? CORE_HURRY : 1;
+    // Looked up here: AimSystem may be registered after this one.
+    this.aim ??= this.world.getSystem(AimSystem);
+    this.aim?.setCastHand(carried && iceCore.hand === 'right' && !inBrowserGame(this.world) ? 'left' : 'right');
     this.near = near;
     browserPlay.nearCore = near;
     browserPlay.claimTapped = false; // a tap lasts one frame
@@ -148,7 +200,7 @@ export class IceCoreSystem extends createSystem({}) {
   /** Carried: touching a sealed or empty altar sets it in, and the altar opens. */
   private tryPlace(): void {
     this.heldAt(this.held);
-    if (iceCore.tryPlace(this.held.x, this.held.z, 0, 0, firePuzzle.takesCore)) firePuzzle.openWithCore();
+    if (iceCore.tryPlace(this.held.x, this.held.z, 0, 0, firePuzzle.takesCore, this.held.y)) firePuzzle.openWithCore();
   }
 
   /** Where the carried core is now (world). */
@@ -167,18 +219,50 @@ export class IceCoreSystem extends createSystem({}) {
       this.takes0 = iceCore.takes;
       audio?.play('iceFreeze', 1.4, 1.3);
       audio?.play('chargeStep', 1, 1.6);
+      audio?.play('stalkerHiss', 0.9, 0.7); // the imps have noticed
       this.buzz(iceCore.hand, 0.7, 120);
     }
     if (iceCore.places !== this.places0) {
       this.places0 = iceCore.places;
-      audio?.play('iceSmash', 1.2, 1.1); // then the altar's own opening sounds
-      this.buzz(iceCore.hand, 1, 160);
+      // The click of it seating is the altar's (AltarSystem); this is letting go.
+      this.buzz(iceCore.hand, 0.6, 80);
     }
+  }
+
+  /** The guide strip, from the altar's edge across the floor to the broken pillar's foot. */
+  private buildGuide(): Mesh {
+    const p = STAIRS.pillar;
+    const len = Math.hypot(p.x, p.z), ux = p.x / len, uz = p.z / len, px = -uz, pz = ux;
+    const start = ALTAR.gemRadius + 0.2, end = len - p.shaftRadius - 0.35, half = GUIDE.width / 2;
+    const pos: number[] = [], t: number[] = [], side: number[] = [], index: number[] = [];
+    for (let k = 0; k <= GUIDE.segments; k++) {
+      const f = k / GUIDE.segments, r = start + (end - start) * f;
+      const cx = ux * r, cz = uz * r, y = groundHeightAt(cx, cz) + GUIDE.lift;
+      for (const sd of [-1, 1]) { pos.push(cx + px * half * sd, y, cz + pz * half * sd); t.push(f); side.push(sd); }
+      if (k > 0) { const a = (k - 1) * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('aT', new Float32BufferAttribute(t, 1));
+    g.setAttribute('aSide', new Float32BufferAttribute(side, 1));
+    g.setIndex(index);
+    const mesh = new Mesh(g, guideMaterial);
+    mesh.name = 'Ice core guide';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    return mesh;
   }
 
   private draw(): void {
     const s = iceCore.state;
     const t = this.clock;
+    // The altar is empty and waiting for this: show the way, and call brighter.
+    const calling = firePuzzle.state === ALTAR_STATE.empty && s === CORE_STATE.pillar;
+    const dt = Math.min(frame.uDelta.value, 0.05);
+    guideOn.value = Math.min(1, Math.max(0, guideOn.value + (calling ? dt : -dt) / GUIDE.fade));
+    guideTime.value = t;
+    this.guide.visible = guideOn.value > 0;
     this.crystal.visible = this.glow.visible = s !== CORE_STATE.placed;
     this.beam.visible = s === CORE_STATE.pillar;
     if (s === CORE_STATE.placed) return;
@@ -187,7 +271,7 @@ export class IceCoreSystem extends createSystem({}) {
       this.crystal.position.y += LOOK.bob * Math.sin(t * LOOK.bobRate);
       this.crystal.scale.set(1, LOOK.stretch, 1);
       this.glow.scale.setScalar(1);
-      this.beamMaterial.opacity = 0.05 + 0.03 * Math.sin(t * 1.3);
+      this.beamMaterial.opacity = calling ? 0.13 + 0.07 * Math.sin(t * 3) : 0.05 + 0.03 * Math.sin(t * 1.3);
     } else {
       this.heldAt(this.crystal.position);
       const c = HELD_SCALE.crystal;
@@ -196,7 +280,7 @@ export class IceCoreSystem extends createSystem({}) {
     }
     this.crystal.rotation.y = t * LOOK.spin;
     this.glow.position.copy(this.crystal.position);
-    this.glowMaterial.opacity = (this.near ? 0.3 : 0.18) + 0.05 * Math.sin(t * 3);
+    this.glowMaterial.opacity = (this.near || calling ? 0.3 : 0.18) + 0.05 * Math.sin(t * 3);
   }
 
   private buzz(side: string, strength: number, ms: number): void {

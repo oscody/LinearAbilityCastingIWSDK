@@ -79,3 +79,26 @@ test('the walking collider has ground on the pillar top, and the core floats ove
   const mark = new Raycaster(new Vector3(STAIRS.step.x, 10, STAIRS.step.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
   assert.ok(mark && mark.point.y < 0.05, `the mark is on the floor (${mark?.point.y.toFixed(2)})`);
 });
+
+test('the core remembers where it was set in (the altar crystal grows from there)', () => {
+  const c = new IceCore();
+  c.take('right');
+  assert.equal(c.tryPlace(0.4, 0.3, 0, 0, true, 1.2), true);
+  assert.deepEqual(c.at, { x: 0.4, y: 1.2, z: 0.3 });
+});
+
+test('imps hurry toward you while you carry the core', async () => {
+  const { ImpPool } = await import('../src/imps/ImpPool.js');
+  const { stepImps } = await import('../src/imps/impWalk.js');
+  const { IMPS } = await import('../src/imps/impSettings.js');
+  const { CORE_HURRY } = await import('../src/puzzles/iceCore.js');
+  const walk = (hurry) => {
+    const p = new ImpPool(2);
+    const i = p.spawn(0, 20, Math.PI, 100);
+    for (let k = 0; k < 30; k++) stepImps(p, 1 / 60, 0, 0, new Float32Array(0), IMPS, null, hurry);
+    return 20 - p.z[i];
+  };
+  const calm = walk(1), rushed = walk(CORE_HURRY);
+  assert.ok(calm > 0);
+  assert.ok(Math.abs(rushed / calm - CORE_HURRY) < 0.05, `${rushed} vs ${calm}`);
+});

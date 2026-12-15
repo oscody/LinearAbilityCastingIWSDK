@@ -27,6 +27,12 @@ export const ICE_CORE = Object.freeze({
   placeReach: 1.0,
 });
 
+/** The core's look (m): crystal radius, stretch, and its share when carried. AltarSystem grows it from here. */
+export const CORE_LOOK = Object.freeze({ size: 0.13, stretch: 1.6, held: 0.6 });
+
+/** While you carry the core the imps hurry toward you (speed x). */
+export const CORE_HURRY = 1.35;
+
 export const CORE_STATE = Object.freeze({ pillar: 'pillar', carried: 'carried', placed: 'placed' });
 
 export class IceCore {
@@ -38,6 +44,8 @@ export class IceCore {
     this.hand = 'right';
     /** @type {string} pillar, carried or placed (`CORE_STATE`). */
     this.state = CORE_STATE.pillar;
+    /** Where it was when it was set in (world, m): the altar's crystal starts there. */
+    this.at = { x: 0, y: 0, z: 0 };
     this.reset();
   }
 
@@ -62,9 +70,10 @@ export class IceCore {
    * an open one already has its crystal).
    * @returns {boolean} placed now
    */
-  tryPlace(x, z, ax, az, altarSealed) {
+  tryPlace(x, z, ax, az, altarSealed, y = 0) {
     if (this.state !== CORE_STATE.carried || !altarSealed) return false;
     if (Math.hypot(x - ax, z - az) > ICE_CORE.placeReach) return false;
+    this.at.x = x; this.at.y = y; this.at.z = z;
     this.state = CORE_STATE.placed;
     this.places++;
     return true;

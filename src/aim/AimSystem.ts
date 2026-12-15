@@ -135,6 +135,12 @@ export class AimSystem extends createSystem({}) {
   /** Phase 11: game over. No aiming or casting; after it, the trigger must
    *  come off before a new aim can start (the restart pull must not cast). */
   private disabled = false;
+  /**
+   * Phase 14 puzzle 2: the hand that casts in VR. The ice core in your right
+   * hand moves casting to the left one ("cast only with your free hand").
+   * Set through `setCastHand`.
+   */
+  public castHand: 'left' | 'right' = 'right';
   /** The pause menu is open: cooldowns stop too (review 2026-12-12: they ran on
    *  through the pause, so Resume gave a free recast). Set by TitleSystem. */
   public paused = false;
@@ -462,7 +468,7 @@ export class AimSystem extends createSystem({}) {
     // Trigger with hysteresis: start aiming past halfway, let go below a
     // quarter, so a finger resting near the click point can't flicker
     // "release" and fire. A lost controller cancels instead of firing.
-    const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads.right : undefined;
+    const pad = inXR && !this.debugIgnorePad && !this.disabled ? this.input.xr.gamepads[this.castHand] : undefined;
     // Phase 16, browser: the left mouse button or the Cast button is the trigger.
     const browserHand = browser && !this.debugIgnorePad && !this.disabled;
     const trigger = pad ? pad.getButtonValue(InputComponent.Trigger) : browserHand ? browserPlay.trigger : 0;
@@ -497,7 +503,7 @@ export class AimSystem extends createSystem({}) {
       if (trigger <= RELEASE_BELOW) this.notReadyBuzzed = false;
       // Phase 13 S6: a press that starts with the right ray on a panel (the
       // Menu button, a menu) is a click, not an aim: no spell on letting go.
-      if (!this.armed && !this.needRelease && trigger >= PRESS_ABOVE && this.input.xr.multiPointers?.right?.getRayBusy?.()) this.needRelease = true;
+      if (!this.armed && !this.needRelease && trigger >= PRESS_ABOVE && this.input.xr.multiPointers?.[this.castHand]?.getRayBusy?.()) this.needRelease = true;
       const pressing = hand && !this.needRelease
         && (this.armed ? trigger > RELEASE_BELOW : trigger >= PRESS_ABOVE);
       // Cooling down: a new aim can't start. One "not ready" per press; keep
@@ -529,7 +535,7 @@ export class AimSystem extends createSystem({}) {
       }
       this.handDir.set(this.debugHold.x, this.debugHold.y ?? 1.1, this.debugHold.z).sub(this.handOrigin).normalize();
     } else if (inXR) {
-      const space = this.player.raySpaces.right;
+      const space = this.player.raySpaces[this.castHand];
       space.getWorldPosition(this.rayOrigin);
       // An XR ray space points down its local -Z; getWorldDirection gives +Z.
       space.getWorldDirection(this.rayDir).negate();
@@ -868,6 +874,14 @@ export class AimSystem extends createSystem({}) {
   }
 
   /** Drop the aim without firing (controller lost). The arrow sweeps away. */
+  /** Phase 14: cast with `hand` from now on. An aim in progress is dropped; the new hand starts fresh. */
+  setCastHand(hand: 'left' | 'right'): void {
+    if (hand === this.castHand) return;
+    this.castHand = hand;
+    if (this.armed) this.cancel();
+    this.needRelease = true;
+  }
+
   /** Phase 11: switch aiming and casting off (game over) or back on. */
   setDisabled(off: boolean): void {
     if (off === this.disabled) return;
@@ -975,7 +989,7 @@ export class AimSystem extends createSystem({}) {
   }
 
   private buzz(strength: number, ms: number): void {
-    const actuator = this.input.xr.gamepads.right?.gamepad?.hapticActuators?.[0] as
+    const actuator = this.input.xr.gamepads[this.castHand]?.gamepad?.hapticActuators?.[0] as
       { pulse?: (value: number, duration: number) => Promise<boolean> } | undefined;
     actuator?.pulse?.(strength, ms).catch(() => {});
   }

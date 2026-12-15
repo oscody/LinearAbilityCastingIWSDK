@@ -13,8 +13,8 @@ import { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nea
  * `waves` = the game's waves decide who walks in (ImpSystem's `wanted` test
  * hook is off). Phase 12: `walls` = standing ice imps can't walk through.
  * Phase 12 E5: `bolts` = the boss's bolts in flight.
- * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean, walls: Walls, bolts: Bolts }} */
-export const impField = { pool: null, frozen: false, waves: false, walls: new Walls(), bolts: new Bolts() };
+ * @type {{ pool: import('./ImpPool.js').ImpPool | null, frozen: boolean, waves: boolean, walls: Walls, bolts: Bolts, hurry: number }} */
+export const impField = { pool: null, frozen: false, waves: false, walls: new Walls(), bolts: new Bolts(), hurry: 1 };
 
 export { hitCircle, hitCone, hitLine, hitRing, hurtImp, impAt, impOnSegment, nearestImps };
 

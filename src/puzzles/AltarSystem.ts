@@ -27,6 +27,11 @@
  *   enemy within 7 m. The wrist chip shows "L1 > L2" (item 2); the hand
  *   glows for the rest of the round and flares on the first cast. The
  *   stone sinks back. Not solid: you spawn standing where it rises.
+ * - **The core becomes the crystal** (puzzle 2, 10x item 1): set the ice
+ *   core in and it drops into the slot on top of the stone with a heavy
+ *   click, frost climbs the stone, then the core itself grows up into the
+ *   altar's crystal. With pillar ice the fires raise the stone empty, its
+ *   slot glowing, waiting for the core.
  * - **Chill** (item 3): enemies within 5 m of a frozen brazier walk slowed;
  *   a faint frost disc shows the zone. **Fire sounds** (item 4): each
  *   burning brazier crackles, louder near it; the last one out leaves the
@@ -53,6 +58,7 @@ import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ALTAR_STATE, FIRE_PUZZLE, firePuzzle, freezeSeconds } from './firePuzzle.js';
 import { deepFrost } from './deepFrost.js';
+import { CORE_LOOK, iceCore } from './iceCore.js';
 import { hitCircle, impField } from '../imps/impField.js';
 import { SpellDialSystem } from '../ui/SpellDialSystem.js';
 
@@ -88,6 +94,15 @@ const _s = new Vector3();
 const _hand = new Vector3();
 const _cam = new Vector3();
 const _upAxis = new Vector3(0, 1, 0);
+/**
+ * The core going in (s): it drops into the slot, frost climbs the stone, then
+ * it grows into the crystal. `slot` is the slot's height above the stone top (m).
+ */
+const SEAT = { drop: 0.35, climb: 0.8, grow: 1.0, slot: 0.06 } as const;
+/** The carried core's size as a share of the crystal's geometry (radius 0.16). */
+const CORE_SCALE = (CORE_LOOK.size * CORE_LOOK.held) / 0.16;
+const _from = new Vector3();
+const _toScale = new Vector3();
 
 /** Frost lines: width (m), segments along each, seconds to race to the altar. */
 const LINES = { width: 0.32, segments: 64, raceTime: 1.1, lift: 0.03 } as const;
@@ -236,6 +251,15 @@ export class AltarSystem extends createSystem({}) {
   /** The rising stone and crystal (0 = under the platform .. 1 = up). */
   private riser!: Group;
   private rise = 0;
+  /** The core going in: seconds since it was set in (-1 = not now), from where (riser space). */
+  private seatAge = -1;
+  private seatFrom = new Vector3();
+  private seatClicked = false;
+  private places0 = 0;
+  private slot!: Mesh;
+  private slotMaterial!: MeshBasicMaterial;
+  private frostClimb!: Mesh;
+  private frostClimbMaterial!: MeshBasicMaterial;
   private clock = 0;
   /** Counters already heard (firePuzzle's only go up). */
   private freezes0 = 0;
@@ -353,6 +377,19 @@ export class AltarSystem extends createSystem({}) {
       color: 0xe8fbff, emissive: 0x7fd0ff, emissiveIntensity: 0.4, roughness: 0.1, metalness: 0, flatShading: true,
       transparent: true, opacity: 0.9,
     });
+    // The slot the ice core drops into, and the frost that climbs the stone when it does.
+    this.slotMaterial = new MeshBasicMaterial({ color: DIM, toneMapped: false });
+    this.slot = new Mesh(new TorusGeometry(0.1, 0.022, 6, 20), this.slotMaterial);
+    this.slot.rotation.x = Math.PI / 2;
+    this.slot.position.y = ALTAR.height + 0.01;
+    this.riser.add(this.slot);
+    this.frostClimbMaterial = new MeshBasicMaterial({ color: ICE, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+    const climb = new CylinderGeometry(ALTAR.topHalf * Math.SQRT2 * 1.04, ALTAR.footHalf * Math.SQRT2 * 1.04, ALTAR.height, 4, 1, true);
+    climb.translate(0, ALTAR.height / 2, 0);
+    this.frostClimb = new Mesh(climb, this.frostClimbMaterial);
+    this.frostClimb.rotation.y = Math.PI / 4;
+    this.frostClimb.visible = false;
+    this.riser.add(this.frostClimb);
     this.crystal = new Mesh(new OctahedronGeometry(0.16), this.crystalMaterial);
     this.crystal.scale.set(1, 1.6, 1);
     this.crystal.position.y = ALTAR.height + ALTAR.crystalLift;
@@ -369,6 +406,7 @@ export class AltarSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => entity.dispose());
     this.freezes0 = firePuzzle.freezes;
     this.opens0 = firePuzzle.opens;
+    this.places0 = iceCore.places;
   }
 
   update(): void {
@@ -533,6 +571,22 @@ export class AltarSystem extends createSystem({}) {
   private drawAltar(dt: number): void {
     const s = firePuzzle.state;
     const t = this.clock;
+    if (iceCore.places !== this.places0) {
+      // The ice core was set in: it starts from where it was let go.
+      this.places0 = iceCore.places;
+      this.seatAge = 0;
+      this.seatClicked = false;
+      this.riser.updateWorldMatrix(true, false);
+      this.seatFrom.set(iceCore.at.x, iceCore.at.y, iceCore.at.z);
+      this.riser.worldToLocal(this.seatFrom);
+    }
+    if (this.seatAge >= 0) {
+      this.seatAge += dt;
+      if (this.seatAge > SEAT.drop + SEAT.climb + SEAT.grow) this.seatAge = -1;
+    }
+    // The slot: glows and pulses while the stone stands empty, waiting for the core.
+    if (s === ALTAR_STATE.empty) this.slotMaterial.color.copy(ICE).multiplyScalar(0.55 + 0.45 * Math.sin(t * 3));
+    else this.slotMaterial.color.copy(DIM);
     // The fire ring: flickers while sealed; icy once open; dim once spent.
     if (s === ALTAR_STATE.sealed) this.ringMaterial.color.copy(FIRE).multiplyScalar(0.8 + 0.2 * Math.sin(t * 13) * Math.sin(t * 7.3));
     else if (s === ALTAR_STATE.spent) this.ringMaterial.color.copy(DIM);
@@ -564,10 +618,13 @@ export class AltarSystem extends createSystem({}) {
       this.glowMaterial.opacity = s === ALTAR_STATE.open ? 0.06 : 0;
       this.glow.scale.setScalar(0.8);
     }
+    if (this.seatAge >= 0) this.drawSeat(t);
+    else this.frostClimb.visible = false;
     // Squeezing: the crystal shrinks, shakes and blazes; your hand near it lifts the glow.
     const c = this.crush;
     this.crystal.visible = s !== ALTAR_STATE.spent && s !== ALTAR_STATE.empty; // crushed, or waiting for the ice core
-    this.glow.visible = this.crystal.visible;
+    // (While the core seats, its glow waits for the grow.)
+    this.glow.visible = this.crystal.visible && !(this.seatAge >= 0 && this.seatAge < SEAT.drop + SEAT.climb);
     if (c > 0) {
       this.crystal.scale.multiplyScalar(1 - 0.45 * c);
       this.crystal.position.x = 0.02 * c * Math.sin(t * 61);
@@ -694,6 +751,49 @@ export class AltarSystem extends createSystem({}) {
     this.handGlow.visible = true;
     this.handGlow.scale.setScalar((deepFrost.active ? 1.4 : 1) + 0.15 * Math.sin(this.clock * 5) + 2 * this.flare); // small: a hand is often near your face
     this.handGlowMaterial.opacity = 0.35 + 0.5 * this.flare;
+  }
+
+  /**
+   * The ice core going in, over the crystal's normal look: it drops into the
+   * slot (a heavy click), frost climbs the stone, then it grows up into the crystal.
+   */
+  private drawSeat(t: number): void {
+    const a = this.seatAge;
+    const slotY = ALTAR.height + SEAT.slot;
+    // Where the normal look wants the crystal: the grow ends there.
+    const toY = this.crystal.position.y;
+    _toScale.copy(this.crystal.scale);
+    this.crystal.visible = true;
+    if (a < SEAT.drop) {
+      const f = a / SEAT.drop;
+      this.crystal.position.lerpVectors(this.seatFrom, _from.set(0, slotY, 0), f * f); // falls, faster and faster
+      this.crystal.scale.set(CORE_SCALE, CORE_SCALE * CORE_LOOK.stretch, CORE_SCALE);
+      this.glow.visible = false;
+      this.frostClimb.visible = false;
+      return;
+    }
+    if (!this.seatClicked) {
+      this.seatClicked = true;
+      const audio = this.game?.audio;
+      audio?.play('heavyStep', 1.6, 0.7); // the clunk of it seating
+      audio?.play('iceSmash', 1.1, 0.75);
+      this.buzz(0.9, 140);
+    }
+    const climb = Math.min(1, (a - SEAT.drop) / SEAT.climb);
+    const grow = Math.max(0, (a - SEAT.drop - SEAT.climb) / SEAT.grow);
+    const g = grow * grow * (3 - 2 * grow);
+    this.crystal.position.set(0, slotY + (toY - slotY) * g, 0);
+    this.crystal.scale.set(
+      CORE_SCALE + (_toScale.x - CORE_SCALE) * g,
+      CORE_SCALE * CORE_LOOK.stretch + (_toScale.y - CORE_SCALE * CORE_LOOK.stretch) * g,
+      CORE_SCALE + (_toScale.z - CORE_SCALE) * g,
+    );
+    this.glow.visible = grow > 0;
+    this.glowMaterial.opacity *= g;
+    // Frost climbs the stone from the foot to the top, then fades as the crystal grows.
+    this.frostClimb.visible = true;
+    this.frostClimb.scale.set(1, Math.max(0.001, climb * climb * (3 - 2 * climb)), 1);
+    this.frostClimbMaterial.opacity = 0.35 * (1 - g) * (0.85 + 0.15 * Math.sin(t * 9));
   }
 
   /** 10x item 3: enemies near a frozen brazier walk slowed (the cold reaches them). */
