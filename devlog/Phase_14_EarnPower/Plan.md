@@ -546,3 +546,12 @@ Owner: "i feel we have to much maybe 1 or 2 platforms ... some pillars should be
 - Tests: reach per pillar checks every climb (floor, steps, top), that a tall top is out of reach from the low step, and that the marks are apart; collider ground under both marks. 235 pass; desktop browser test 63/63.
 - Browser: at a tall pillar both steps rose as a staircase; jumping at walking speed went low step (1.2) → high step (2.21) → pillar top (2.95) beside the core. At a short pillar only one step and mark.
 - Not yet on the Quest.
+
+## The ice step lasts as long as the ice (2026-12-15)
+
+Owner: "the ice pillars for climbing the pillars should not last very long they should last as long as the ice spell is active".
+
+- `ICE_STEP.stay` 15 s → 0.3 s grace, `warn` 3 → 0. The system already re-raised the step every frame an ice line's standing pillars cross its mark (the wall segment only covers pillars still solid), so the step now stands exactly while the ice does, and sinks 0.3 s after it goes.
+- The `stepUp` test hook holds a step up 15 s with no ice (`raise(hold)`, `extra`), so tests can still stand on it.
+- Browser, level 5 line across the low mark: ice up at 0.1 s, step up at 0.8 s, ice gone at 3.1 s, step sinking at 3.4 s, down at 4.4 s. About 2.6 s to use it.
+- Design note for the owner: a tall pillar needs both steps at once. With ~2.6 s per step, two separate casts (charge ~1.8 s to level 5, 1 s cooldown) can't overlap; one line laid across both marks can. Tests 235 pass; desktop 63/63.

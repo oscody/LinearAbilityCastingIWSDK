@@ -12,7 +12,7 @@ test('starts buried', () => {
   assert.equal(s.lift, 0);
 });
 
-test('rises, stands for its stay, then sinks back down', () => {
+test('rises, stands only while ice keeps it up, then sinks soon after the ice goes', () => {
   const s = new IceStep(MARK);
   assert.equal(s.raise(), true);
   s.step(MARK.riseTime / 2);
@@ -20,25 +20,32 @@ test('rises, stands for its stay, then sinks back down', () => {
   s.step(MARK.riseTime);
   assert.equal(s.state, STEP_STATE.up);
   assert.equal(s.lift, 1);
-  s.step(MARK.stay - 1);
-  assert.equal(s.state, STEP_STATE.up);
-  assert.ok(Math.abs(s.left - 1) < 1e-6);
-  s.step(1.01);
+  // The ice stands 3 s: the system raises it every frame.
+  for (let t = 0; t < 3; t += 1 / 60) { s.raise(); s.step(1 / 60); }
+  assert.equal(s.state, STEP_STATE.up, 'up while the ice stands');
+  // The ice is gone: a short grace, then it sinks.
+  assert.ok(MARK.stay < 1, 'it does not outlast the ice by much');
+  s.step(MARK.stay + 0.01);
   assert.equal(s.state, STEP_STATE.sinking);
   s.step(MARK.sinkTime + 0.01);
   assert.equal(s.state, STEP_STATE.down);
   assert.equal(s.raises, 1);
 });
 
-test('ice again while it stands starts its stay over; while sinking it turns round', () => {
+test('while sinking, ice again turns it round; the test hook holds it up with no ice', () => {
   const s = new IceStep(MARK);
-  s.raise(); s.step(MARK.riseTime + 0.01); s.step(10);
-  assert.equal(s.raise(), false);
-  assert.equal(s.left, MARK.stay);
+  s.raise(); s.step(MARK.riseTime + 0.01);
   s.step(MARK.stay + 0.01); s.step(MARK.sinkTime / 2);
+  assert.equal(s.state, STEP_STATE.sinking);
   const lift = s.lift;
   assert.equal(s.raise(), true);
   assert.ok(Math.abs(s.lift - lift) < 1e-6, 'rises from where it was, no jump');
+  const h = new IceStep(MARK);
+  h.raise(15); h.step(MARK.riseTime + 0.01); h.step(10);
+  assert.equal(h.state, STEP_STATE.up, 'held by the hook');
+  h.step(6);
+  assert.equal(h.state, STEP_STATE.sinking);
+  assert.equal(h.extra, 0);
 });
 
 test('an ice line crossing the mark counts; one passing by does not', () => {

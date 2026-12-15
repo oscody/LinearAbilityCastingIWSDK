@@ -3,8 +3,8 @@
  * a frost mark on the floor at the foot of the broken pillar (`stairsSpot.ts`). Lay an ice line
  * (pillars, ice 5+; `?debug=unlocked` to test early) across it and a
  * flat-topped ice step rises out of the mark: ground you can walk onto by
- * jumping, stand on, ride up, and jump from. It stands 15 s, cracks and
- * flickers for its last 3 s, then sinks. The rules are `iceStep.js`.
+ * jumping, stand on, ride up, and jump from. It stands while the ice does
+ * (owner 2026-12-15), then sinks with it. The rules are `iceStep.js`.
  *
  * How it is ground: the step's own mesh is a `LocomotionEnvironment` of type
  * `kinematic` (IWSDK reads its shape once, then follows its transform every
@@ -101,7 +101,7 @@ export class IceStepSystem extends createSystem({}) {
     const state = this.game?.state;
     if (state?.getValue(GameState, 'stepUp')) {
       state.setValue(GameState, 'stepUp', false);
-      for (const r of this.rigs) if (r.used) r.step.raise();
+      for (const r of this.rigs) if (r.used) r.step.raise(15); // test: stands 15 s with no ice
     }
     if (state?.getValue(GameState, 'stepStand')) {
       // Test only (the emulator's jump is unreliable): stand the player on the highest step in use.
