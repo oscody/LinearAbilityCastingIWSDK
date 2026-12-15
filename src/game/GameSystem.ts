@@ -23,7 +23,7 @@ import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
-import { firePuzzle } from '../puzzles/firePuzzle.js';
+import { ALTAR_STATE, firePuzzle } from '../puzzles/firePuzzle.js';
 import { iceStep } from '../puzzles/iceStep.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
 import { STAIRS } from '../puzzles/stairsSpot.js';
@@ -171,7 +171,11 @@ export class GameSystem extends createSystem({}) {
         this.gateTurn = (Math.random() * 4) | 0;
         this.buzz(0.5, 120);
         this.audio.play('waveStart');
-        firePuzzle.waveStarted(); // Phase 14: after a claim, the braziers light again
+        // Phase 14: after a claim, the braziers light again, and puzzle 2's core
+        // comes back on another pillar.
+        const claimed = firePuzzle.state === ALTAR_STATE.spent;
+        firePuzzle.waveStarted();
+        if (claimed) STAIRS.move(Math.random());
       } else if (event === 'cleared') {
         this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.breakHeal);
         this.saveBest();

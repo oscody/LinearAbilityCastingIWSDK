@@ -116,7 +116,6 @@ export class IceCoreSystem extends createSystem({}) {
   private aim?: AimSystem;
   /** `STAIRS.moves` last seen, the pillar the core was on, and the flare left (s). */
   private moves0 = 0;
-  private wasCore: string = CORE_STATE.pillar;
   private flare = 0;
 
   init(): void {
@@ -175,16 +174,19 @@ export class IceCoreSystem extends createSystem({}) {
       _feet.set(STAIRS.pillar.x + 0.25, STAIRS.pillar.top + 0.02, STAIRS.pillar.z + 0.25);
       this.world.getSystem(LocomotionSystem)?.setPlayerPosition(_feet);
     }
-    // A new wave after a claim seals the altar again: a new core waits, on another pillar.
+    // A new wave after a claim seals the altar again: a new core waits, on the
+    // pillar GameSystem picked (it moves it on that wave start and on a restart).
     if (firePuzzle.state === ALTAR_STATE.sealed) iceCore.altarSealed();
-    if (this.wasCore === CORE_STATE.placed && iceCore.state === CORE_STATE.pillar) STAIRS.move(Math.random());
-    this.wasCore = iceCore.state;
     if (STAIRS.moves !== this.moves0) this.moved();
 
     // Review 2026-12-14: only an altar that still needs it lets you take it, and a
     // carried core goes back if the altar opens another way, so you are never
     // stuck holding it (imps rushing you, casting left-handed) for the rest of a wave.
-    if (!firePuzzle.takesCore) iceCore.backToPillar();
+    if (!firePuzzle.takesCore && iceCore.backToPillar()) {
+      // It leaves your hand: say so (review 2026-12-14).
+      this.game?.audio.play('iceShatter', 0.7, 1.4);
+      this.buzz(iceCore.hand, 0.5, 120);
+    }
     let near = false;
     if (!over && iceCore.state === CORE_STATE.pillar && firePuzzle.takesCore) near = this.tryTake();
     if (!over && iceCore.state === CORE_STATE.carried) this.tryPlace();

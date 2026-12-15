@@ -127,3 +127,16 @@ test('a carried core goes back to the pillar if the altar opens another way', ()
   assert.equal(c.state, CORE_STATE.pillar);
   assert.equal(c.take('left'), true, 'it can be taken again');
 });
+
+test('a standing ice step can be sunk at once (the core moved away)', async () => {
+  const { IceStep, STEP_STATE } = await import('../src/puzzles/iceStep.js');
+  const s = new IceStep();
+  s.raise();
+  s.step(0.25); // half way up
+  const lift = s.lift;
+  s.sinkNow();
+  assert.equal(s.state, STEP_STATE.sinking);
+  assert.ok(Math.abs(s.lift - lift) < 1e-6, 'it sinks from where it was');
+  s.step(5);
+  assert.equal(s.state, STEP_STATE.down);
+});

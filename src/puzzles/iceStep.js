@@ -57,6 +57,15 @@ export class IceStep {
     return this.state === STEP_STATE.up ? Math.max(0, this.mark.stay - this.t) : 0;
   }
 
+  /** Sink it now, from wherever it is (puzzle 2 moved to another pillar). */
+  sinkNow() {
+    if (this.state === STEP_STATE.up || this.state === STEP_STATE.rising) {
+      const from = this.lift;
+      this.state = STEP_STATE.sinking;
+      this.t = (1 - from) * this.mark.sinkTime;
+    }
+  }
+
   /** Raise it (or, while it is up, start its stay over). @returns {boolean} it started rising now */
   raise() {
     if (this.state === STEP_STATE.up) { this.t = 0; return false; }

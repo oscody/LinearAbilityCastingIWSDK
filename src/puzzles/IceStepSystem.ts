@@ -99,10 +99,15 @@ export class IceStepSystem extends createSystem({}) {
     }
     // The core moved to another pillar: the mark (and the buried step) follow
     // once the step is down, so a standing step never jumps away under you.
-    if (this.at !== STAIRS.index && iceStep.state === STEP_STATE.down) this.follow();
+    // (Review 2026-12-14: a standing one sinks at once, so ice at the new mark works soon.)
+    if (this.at !== STAIRS.index) {
+      if (iceStep.state === STEP_STATE.down) this.follow();
+      else iceStep.sinkNow();
+    }
     // An ice line standing across the mark raises the step (and keeps it up).
     const walls = impField.walls;
-    if (walls.count > 0 && iceStep.crossedBy(walls.seg, walls.on)) iceStep.raise();
+    // (Not at a mark the core has left: ice still lying there would hold the old step up.)
+    if (this.at === STAIRS.index && walls.count > 0 && iceStep.crossedBy(walls.seg, walls.on)) iceStep.raise();
     iceStep.step(dt);
     this.feedback();
     this.draw();

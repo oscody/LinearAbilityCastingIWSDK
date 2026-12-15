@@ -525,3 +525,12 @@ Owner: "if you get the crystal without doing the fire it automatically did the p
 - Tests: every climb pillar is checked for reach and collider ground (4 x 2), moving never repeats a pillar, the fires-stay-lit rules; 233 pass. Desktop browser test updated (with pillar ice the fires leave the altar empty, the core fills it, Deep Frost on): 63/63.
 - Browser (`?debug=unlocked`): first game on the north-east pillar with the beam flaring; core alone → altar open, brazier still burning; claim + new wave → the core moved to the south-west pillar.
 - Not yet seen: the moved spots on the Quest (the four pillars now look alike: broken, same height).
+
+### Review of the moving puzzle 2 (2026-12-14)
+
+- Fixed: a restart after a claim moved the core twice (GameSystem, then IceCoreSystem seeing placed → pillar), which could land it back on the same pillar. Now only GameSystem moves it: on a restart, and on a wave start that re-seals a claimed altar.
+- Fixed: after the core moved, a step still standing at the old pillar kept the mark there for up to 15 s (no step at the new pillar). It now sinks at once (`iceStep.sinkNow`) and follows; ice lying across the old mark no longer holds it up.
+- Fixed: after the core alone, ice hitting a still-burning fire burst with no effect. Ice now puts it out for a while as usual; it just opens nothing more (only a sealed altar opens on four).
+- Fixed: a carried core sent back to the pillar vanished silently; now a shatter sound and a buzz.
+- Checked fine: IWSDK's locomotor passes a kinematic ground's full matrix each frame (x/z moves included); imp obstacles and the collider read the cover list generically; the rest of the layout is unchanged.
+Tests: 235 pass; desktop browser test 63/63.

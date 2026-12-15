@@ -80,8 +80,11 @@ export class IceCore {
   }
 
   /** Carried, but the altar no longer takes it (opened another way): it goes back to the pillar. */
+  /** @returns {boolean} it went back now */
   backToPillar() {
-    if (this.state === CORE_STATE.carried) this.state = CORE_STATE.pillar;
+    if (this.state !== CORE_STATE.carried) return false;
+    this.state = CORE_STATE.pillar;
+    return true;
   }
 
   /** The altar sealed again (a new wave after a claim): a new core on the pillar. */

@@ -116,12 +116,14 @@ export class FirePuzzle {
    * @param {number} i @param {number} [seconds] @returns {boolean} it froze now
    */
   freeze(i, seconds = FIRE_PUZZLE.thaw) {
-    if (this.state !== ALTAR_STATE.sealed || i < 0) return false;
+    // Review 2026-12-14: after the core alone the fires still burn, so ice still
+    // puts one out for a while; it just no longer opens anything.
+    if (!this.firesBurn || i < 0) return false;
     const was = this.left[i] > 0;
     // Hit again: its timer starts over, but a weak hit never shortens a strong one.
     if (seconds >= this.left[i]) { this.left[i] = seconds; this.full[i] = seconds; }
     if (!was) this.freezes++;
-    if (this.frozenCount === this.left.length) {
+    if (this.state === ALTAR_STATE.sealed && this.frozenCount === this.left.length) {
       this.state = this.needsCore ? ALTAR_STATE.empty : ALTAR_STATE.open;
       this.opens++;
     }
