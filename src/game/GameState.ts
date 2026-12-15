@@ -30,6 +30,7 @@ export const GameState = createComponent('GameState', {
   stepStand: { type: Types.Boolean, default: false, help: 'Test hook: set true to put the player on top of the ice step (raise it first)' },
   step: { type: Types.String, default: 'down', help: 'Read only: the ice step (down, rising, up, sinking)' },
   coreStand: { type: Types.Boolean, default: false, help: 'Test hook: set true to stand the player on the broken pillar top, by the ice core' },
+  iceEarned: { type: Types.Int8, default: 0, help: 'Test hook: set 1-10 to make that ice level earned (and selected) now; reads back 0' },
   coreTake: { type: Types.Boolean, default: false, help: 'Test hook: set true to put the ice core (puzzle 2) in your right hand' },
   core: { type: Types.String, default: 'pillar', help: 'Read only: puzzle 2\'s ice core (pillar, carried, placed)' },
   deepFrost: { type: Types.Boolean, default: false, help: 'Read only: Deep Frost is on (both puzzles in one wave): ice does 1.5x damage and freezes 2x as long until the next wave is cleared' },

@@ -102,3 +102,13 @@ test('imps hurry toward you while you carry the core', async () => {
   assert.ok(calm > 0);
   assert.ok(Math.abs(rushed / calm - CORE_HURRY) < 0.05, `${rushed} vs ${calm}`);
 });
+
+test('a carried core goes back to the pillar if the altar opens another way', () => {
+  const c = new IceCore();
+  c.backToPillar();
+  assert.equal(c.state, CORE_STATE.pillar, 'nothing to do on the pillar');
+  c.take('right');
+  c.backToPillar();
+  assert.equal(c.state, CORE_STATE.pillar);
+  assert.equal(c.take('left'), true, 'it can be taken again');
+});

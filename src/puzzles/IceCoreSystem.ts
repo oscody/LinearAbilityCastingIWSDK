@@ -82,6 +82,7 @@ const BROWSER_HELD = { x: -0.3, y: -0.26, z: -0.85 } as const;
 const HELD_SCALE = { crystal: 0.6, glow: 0.35 } as const;
 
 const _hand = new Vector3();
+const HANDS = ['right', 'left'] as const;
 const _cam = new Vector3();
 const _feet = new Vector3();
 
@@ -135,6 +136,10 @@ export class IceCoreSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => entity.dispose());
     this.takes0 = iceCore.takes;
     this.places0 = iceCore.places;
+    this.cleanupFuncs.push(() => {
+      impField.hurry = 1;
+      this.aim?.setCastHand('right');
+    });
   }
 
   update(): void {
@@ -156,14 +161,20 @@ export class IceCoreSystem extends createSystem({}) {
     // A new wave after a claim seals the altar again: a new core waits on the pillar.
     if (firePuzzle.state === ALTAR_STATE.sealed) iceCore.altarSealed();
 
+    // Review 2026-12-14: only an altar that still needs it lets you take it, and a
+    // carried core goes back if the altar opens another way, so you are never
+    // stuck holding it (imps rushing you, casting left-handed) for the rest of a wave.
+    if (!firePuzzle.takesCore) iceCore.backToPillar();
     let near = false;
-    if (!over && iceCore.state === CORE_STATE.pillar) near = this.tryTake();
+    if (!over && iceCore.state === CORE_STATE.pillar && firePuzzle.takesCore) near = this.tryTake();
     if (!over && iceCore.state === CORE_STATE.carried) this.tryPlace();
     const carried = !over && iceCore.state === CORE_STATE.carried;
     impField.hurry = carried ? CORE_HURRY : 1;
     // Looked up here: AimSystem may be registered after this one.
     this.aim ??= this.world.getSystem(AimSystem);
-    this.aim?.setCastHand(carried && iceCore.hand === 'right' && !inBrowserGame(this.world) ? 'left' : 'right');
+    // (No left controller, e.g. hand tracking: keep casting with the right.)
+    const leftFree = carried && iceCore.hand === 'right' && !inBrowserGame(this.world) && !!this.input.xr.gamepads.left;
+    this.aim?.setCastHand(leftFree ? 'left' : 'right');
     this.near = near;
     browserPlay.nearCore = near;
     browserPlay.claimTapped = false; // a tap lasts one frame
@@ -184,7 +195,7 @@ export class IceCoreSystem extends createSystem({}) {
       return near;
     }
     let near = false;
-    for (const side of ['right', 'left'] as const) {
+    for (const side of HANDS) {
       this.player.gripSpaces[side].getWorldPosition(_hand);
       if (_hand.distanceTo(crystalAt) > ICE_CORE.takeReach) continue;
       if (!near) near = true;

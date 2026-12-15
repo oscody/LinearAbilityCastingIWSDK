@@ -500,3 +500,18 @@ Owner picked items 1, 2 and 4 from the 10x list.
 
 Checked in the browser (`?debug=unlocked`): empty stone with the glowing slot; the guide line from the side; the seat sequence in 4 shots (drop, frost climbing, growing, final crystal). Tests: 2 new (set-in spot, hurry speed); 223 pass.
 Not yet checked: left-hand casting and the hurry in VR on the Quest.
+
+### Emulator play + review (2026-12-14)
+
+Emulator, real controller input: Play on the title (right trigger) → ice level 5 (new `GameState.iceEarned` test hook) → fires frozen → altar `empty`, slot glowing, guide line to the pillar → `coreStand` hook → **right grip took the core** → right trigger: no aim; **left trigger: charge ring at the left hand** (free-hand casting works) → left stick walk to the altar → core set in, altar `open`. Console: no errors.
+
+Code review (separate agent) findings and what was done:
+- Fixed: the seat animation started in the stone's space while the stone was still underground (core alone on a sealed altar), so the core rose with the stone instead of falling; the start is now kept in world space.
+- Fixed: a restart during the seat kept it playing on the sinking stone; it now stops when the altar isn't open/ready.
+- Fixed: a core taken while the altar no longer needed it stayed in your hand for the rest of the wave (imps rushing, left-hand casting; forever with waves off). Now it can only be taken while the altar takes it, and goes back to the pillar if the altar opens another way (`iceCore.backToPillar`).
+- Fixed: filling an empty stone played the "stone grinds up" sound and long buzz a second time; now only the core's clunk and a high ring.
+- Fixed: with no left controller (hand tracking), casting stays on the right; the system's cleanup puts the imp speed and the casting hand back; two per-frame hand arrays hoisted.
+- Not a bug: "the crush runs in every altar state": it only runs when `ready` (`AltarSystem` update).
+- By design: the core first, then the fires, can't earn Deep Frost (fires must come first, as the owner described).
+- Left as is: the spell chip on the right wrist can overlap the core held in the right hand (look on the headset).
+Tests: 224 pass.

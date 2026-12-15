@@ -102,6 +102,8 @@ const SEAT = { drop: 0.35, climb: 0.8, grow: 1.0, slot: 0.06 } as const;
 /** The carried core's size as a share of the crystal's geometry (radius 0.16). */
 const CORE_SCALE = (CORE_LOOK.size * CORE_LOOK.held) / 0.16;
 const _from = new Vector3();
+const _seatAt = new Vector3();
+const HANDS = ['right', 'left'] as const;
 const _toScale = new Vector3();
 
 /** Frost lines: width (m), segments along each, seconds to race to the altar. */
@@ -253,6 +255,7 @@ export class AltarSystem extends createSystem({}) {
   private rise = 0;
   /** The core going in: seconds since it was set in (-1 = not now), from where (riser space). */
   private seatAge = -1;
+  /** Where the core was let go (world): the stone may still be rising, so it is converted each frame. */
   private seatFrom = new Vector3();
   private seatClicked = false;
   private places0 = 0;
@@ -414,6 +417,12 @@ export class AltarSystem extends createSystem({}) {
     this.clock += dt;
     const state = this.game?.state;
     const over = !!state?.getValue(GameState, 'over');
+    const earnTo = state?.getValue(GameState, 'iceEarned') ?? 0;
+    if (earnTo > 0) {
+      // Test hook (the emulator can't play four waves to get there): earn ice up to that level.
+      state!.setValue(GameState, 'iceEarned', 0);
+      while (this.aim && this.aim.earnedOf('ice') < earnTo && this.aim.earn('ice') > 0) { /* next level */ }
+    }
     // With pillar ice the fires only open an empty altar: the ice core completes it.
     firePuzzle.needsCore = (this.aim?.earnedOf('ice') ?? 1) >= FIRE_PUZZLE.pillarLevel;
     if (state?.getValue(GameState, 'freezeAll')) {
@@ -452,9 +461,10 @@ export class AltarSystem extends createSystem({}) {
       this.opens0 = firePuzzle.opens;
       // 10x item 4: the last fire dies and the arena goes quiet; the stone
       // grinds up, then a clear chime rings out.
-      audio?.play('heavyStep', 1.5, 0.55);
-      if (firePuzzle.both) audio?.play('iceShatter', 0.8, 1.9); // both puzzles: a deeper crystal
-      this.buzz(0.7, 400);
+      // The core filling an empty stone: the stone is already up (no second grind);
+      // the core's own clunk is in drawSeat, plus a high ring for the deeper crystal.
+      if (firePuzzle.both) audio?.play('iceShatter', 0.8, 1.9);
+      else { audio?.play('heavyStep', 1.5, 0.55); this.buzz(0.7, 400); }
       this.chimeIn = FIRE_SOUND.chimeDelay;
     }
     if (this.chimeIn >= 0) {
@@ -576,10 +586,10 @@ export class AltarSystem extends createSystem({}) {
       this.places0 = iceCore.places;
       this.seatAge = 0;
       this.seatClicked = false;
-      this.riser.updateWorldMatrix(true, false);
       this.seatFrom.set(iceCore.at.x, iceCore.at.y, iceCore.at.z);
-      this.riser.worldToLocal(this.seatFrom);
     }
+    // A restart (or anything that seals the altar) ends the core going in.
+    if (s !== ALTAR_STATE.open && s !== ALTAR_STATE.ready) this.seatAge = -1;
     if (this.seatAge >= 0) {
       this.seatAge += dt;
       if (this.seatAge > SEAT.drop + SEAT.climb + SEAT.grow) this.seatAge = -1;
@@ -653,7 +663,7 @@ export class AltarSystem extends createSystem({}) {
       near = Math.hypot(_hand.x - this.crystalAt.x, _hand.z - this.crystalAt.z) < BROWSER_CLAIM_REACH;
       squeezing = near && browserPlay.claim;
       this.crushHand = 'right';
-    } else for (const side of ['right', 'left'] as const) {
+    } else for (const side of HANDS) {
       this.player.gripSpaces[side].getWorldPosition(_hand);
       if (_hand.distanceTo(this.crystalAt) > CLAIM_REACH) continue;
       near = true;
@@ -766,7 +776,10 @@ export class AltarSystem extends createSystem({}) {
     this.crystal.visible = true;
     if (a < SEAT.drop) {
       const f = a / SEAT.drop;
-      this.crystal.position.lerpVectors(this.seatFrom, _from.set(0, slotY, 0), f * f); // falls, faster and faster
+      // From where it was let go (in the stone's space now: it may still be rising) into the slot.
+      this.riser.updateWorldMatrix(true, false);
+      this.riser.worldToLocal(_seatAt.copy(this.seatFrom));
+      this.crystal.position.lerpVectors(_seatAt, _from.set(0, slotY, 0), f * f); // falls, faster and faster
       this.crystal.scale.set(CORE_SCALE, CORE_SCALE * CORE_LOOK.stretch, CORE_SCALE);
       this.glow.visible = false;
       this.frostClimb.visible = false;
