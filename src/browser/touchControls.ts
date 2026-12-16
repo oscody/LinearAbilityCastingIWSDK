@@ -12,7 +12,7 @@
  * phone's notch (safe-area insets). Shown only while you play; in menus the
  * layer is hidden so taps reach the 3D panels.
  */
-import { browserPlay } from './browserPlay.js';
+import { browserPlay, clearBrowserInput } from './browserPlay.js';
 
 /** Stick: radius it moves (px), dead zone and the part of the screen it starts in. */
 const STICK = { radius: 56, dead: 0.08, leftPart: 0.42 } as const;
@@ -136,8 +136,7 @@ export class TouchControls {
     this.base.style.display = 'none';
     pad.axes[0] = pad.axes[1] = 0;
     pad.buttons[0].pressed = false; pad.buttons[0].value = 0;
-    browserPlay.trigger = 0;
-    browserPlay.claim = false;
+    clearBrowserInput();
     this.looks.clear();
     for (const b of this.root.querySelectorAll('.btn.down')) b.classList.remove('down');
   }

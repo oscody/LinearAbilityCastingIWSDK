@@ -21,8 +21,8 @@ export const ICE_CORE = Object.freeze({
   takeReach: 0.45,
   /** Browser: stand on the pillar top within this distance (m, across the floor). */
   browserReach: 1.0,
-  /** ...with your feet within this much (m) of the top. */
-  browserTopSlack: 0.4,
+  /** Allow for locomotion contact error, but require the climb even with a long VR reach. */
+  topSlack: 0.06,
   /** The carried core this close (m, across the floor) to the altar places it. */
   placeReach: 1.0,
 });

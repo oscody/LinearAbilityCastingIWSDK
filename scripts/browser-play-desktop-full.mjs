@@ -20,8 +20,9 @@ const S = (n) => `${W}.getSystems().find(s => s.constructor.name === '${n}')`;
 const ev = (js) => page.evaluate(js);
 // The copy the game uses: after an edit, Vite serves the module as
 // browserPlay.ts?t=..., and a plain import would get a separate, unused copy.
-const BP = `(await import(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/src/browser/browserPlay.ts')).pop() ?? '/src/browser/browserPlay.ts')).browserPlay`;
-const GS = `(await import('/src/game/GameState.ts')).GameState`;
+const moduleAt = (path) => `(await import(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('${path}')).pop() ?? '${path}'))`;
+const BP = `${moduleAt('/src/browser/browserPlay.ts')}.browserPlay`;
+const GS = `${moduleAt('/src/game/GameState.ts')}.GameState`;
 const setGame = (field, value) => ev(`(async () => { ${S('GameSystem')}.state.setValue(${GS}, '${field}', ${JSON.stringify(value)}); })()`);
 const getGame = (field) => ev(`(async () => ${S('GameSystem')}.state.getValue(${GS}, '${field}'))()`);
 const cam = () => ev(`(() => { const w = ${W}; const p = new w.camera.position.constructor(); w.camera.getWorldPosition(p);
@@ -69,6 +70,9 @@ await press('TitleSystem', 'play-button');
 check('play: playing', (await mode()) === 'playing');
 check('play: the Play click did not aim', !(await ev(`${S('AimSystem')}.armed`)));
 check('play: hint "Click to look around" shows', await visible('browser-hint'));
+await page.keyboard.press('Escape'); await wait(500);
+check('Escape pauses before the first mouse capture', (await mode()) === 'paused');
+if ((await mode()) === 'paused') await press('TitleSystem', 'play-button');
 
 // 5. Lock the mouse; look; pitch stops at the limit.
 await lock();
@@ -84,18 +88,34 @@ check('looking up stops at the limit', Math.abs(b.pitch - 1.35) < 0.01, `pitch $
 // The view stays where it is when the menu opens (Esc below); a menu opened
 // looking at the sky must still come into view (the view levels in menus).
 
-// 6. Esc: the browser lets the mouse go, the game pauses; keys don't walk; Resume.
+// 6. Escape during a charge. The menu freezes both game and puzzle clocks.
+const fire = `${moduleAt('/src/puzzles/firePuzzle.js')}.firePuzzle`;
+await ev(`(async () => ${fire}.freeze(0))()`);
+await page.mouse.down(); await wait(450);
+const humming = await ev(`!!${S('GameSystem')}.audio.hum`);
 await page.keyboard.press('Escape'); await wait(400);
 if (await locked()) { await ev('document.exitPointerLock()'); await wait(400); } // headless may not route Esc to the lock
+await page.mouse.up();
 check('Esc pauses', (await mode()) === 'paused');
+check('pause silences a charge', humming && !(await ev(`!!${S('GameSystem')}.audio.hum`)));
+const fireLeft = () => ev(`(async () => ${fire}.left[0])()`);
+const pausedFire = await fireLeft();
 await wait(800);
 b = await cam();
 check('paused while looking up: the view levels so the menu shows', Math.abs(b.pitch) < 0.2, `pitch ${b.pitch}`);
 a = await cam(); await hold('KeyW', 1000); b = await cam();
 check('paused: W does not walk', dist(a, b) < 0.05, `moved ${dist(a, b).toFixed(2)} m`);
+await page.keyboard.down('Space'); await wait(300);
+check('paused: Space does not jump', Math.abs((await cam()).y - b.y) < 0.05);
+await page.keyboard.up('Space');
+check('paused: the fire does not thaw', pausedFire > 0 && (await fireLeft()) === pausedFire);
 await page.screenshot({ path: OUT + 'full-02-paused.png' });
 await press('TitleSystem', 'play-button');
 check('Resume: playing again', (await mode()) === 'playing');
+check('Resume: the fire timer runs again', (await fireLeft()) < pausedFire);
+await page.keyboard.press('Escape'); await wait(500);
+check('Escape pauses again before recapturing the mouse', (await mode()) === 'paused');
+if ((await mode()) === 'paused') await press('TitleSystem', 'play-button');
 await lock();
 let relocked = await locked();
 if (!relocked) { await wait(1200); await lock(); }
@@ -192,6 +212,17 @@ await page.screenshot({ path: OUT + 'full-07-imps.png' });
 await setGame('freezeAll', true); await wait(500);
 const emptied = await getGame('altar');
 check('pillar ice: the fires leave the altar empty', emptied === 'empty', emptied);
+const guideUp = await ev(`(() => {
+  const guide = ${S('IceCoreSystem')}.guide, g = guide.geometry;
+  const p = g.attributes.position, idx = g.index.array;
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+    if ((p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) <=
+        (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a))) return false;
+  }
+  return guide.visible && idx.length > 0;
+})()`);
+check('empty altar: the guide faces up on every strip', guideUp);
 await setGame('coreTake', true); await wait(300);
 await spawn(0.5, 0.5); await wait(800);
 check('the ice core fills the empty altar', (await getGame('altar')) === 'open', await getGame('altar'));
@@ -201,6 +232,13 @@ await spawn(0, 0); await wait(600);
 check('altar ready', altar0 === 'ready', altar0);
 check('near the crystal', await ev(`(async () => ${BP}.nearAltar)()`));
 const ceil0 = await ev(`${S('AimSystem')}.ceiling`);
+await ev(`${S('TitleSystem')}.pause()`); await wait(450);
+await page.keyboard.down('KeyF'); await wait(1300);
+check('paused: F cannot claim the ready altar', (await getGame('altar')) === 'ready');
+await ev(`${S('TitleSystem')}.resume()`); await wait(300);
+check('Resume: the menu did not queue a claim', !(await ev(`(async () => ${BP}.claim || ${BP}.claimTapped)()`)));
+await page.keyboard.up('KeyF');
+await lock();
 await page.keyboard.down('KeyF'); await wait(1500); await page.keyboard.up('KeyF'); await wait(1500);
 const altar1 = await getGame('altar');
 check('holding F claims the altar', altar1 !== 'ready', `${altar0} -> ${altar1}, level ${ceil0} -> ${await ev(`${S('AimSystem')}.ceiling`)}`);
@@ -222,11 +260,39 @@ await spawn(0.5, 0.5); await wait(800);
 check('puzzle 2: bringing it to the altar opens it', (await getGame('core')) === 'placed' && (await getGame('altar')) === 'open',
   `${await getGame('core')}, altar ${await getGame('altar')}`);
 await setGame('restart', true); await wait(800);
-await spawn(8, 0); await wait(300);
-await setGame('coreTake', true); await wait(300);
+// Start high enough to reach either new pillar's height. A stale hand pose
+// would let a held F take the core again here as soon as the game restarts.
+await ev(`(async () => {
+  const stairs = ${moduleAt('/src/puzzles/stairsSpot.ts')}.STAIRS;
+  if (!stairs.high) stairs.move(0);
+})()`);
+await setGame('coreStand', true); await wait(500);
+await page.keyboard.down('KeyF'); await wait(300);
 const carried = await getGame('core');
 await setGame('restart', true); await wait(800);
-check('puzzle 2: dying sends a carried core back', carried === 'carried' && (await getGame('core')) === 'pillar', `${carried} -> ${await getGame('core')}`);
+check('puzzle 2: restarting sends the core back even with F held', carried === 'carried' && (await getGame('core')) === 'pillar', `${carried} -> ${await getGame('core')}`);
+await page.keyboard.up('KeyF');
+
+// 12c. A red level 4 shot must not give the level 2 twins its fan angle.
+// Shoot skyward so the shards can be inspected before they hit anything.
+await ev(`${S('BrowserPlaySystem')}.pitch = 1`);
+const overcharge = async (level) => {
+  await ev(`${S('AimSystem')}.setLevel(${level})`);
+  await page.mouse.down();
+  await page.waitForFunction(`${S('AimSystem')}.overcharge === 1`, null, { timeout: 6000 });
+  await page.mouse.up();
+  await page.waitForFunction(`!${S('AimSystem')}.armed`, null, { timeout: 2000 });
+  return ev(`${S('ShardSystem')}.shards.filter(p => p.alive).map(p => ({ x: p.dir.x, z: p.dir.z, damage: p.damage }))`);
+};
+const beforeFan = await overcharge(2);
+const fan = await overcharge(4);
+const twins = await overcharge(2);
+check('overcharge: level 4 fans out', fan.length === 5 && dist(fan[0], fan[4]) > 0.1);
+check('overcharge: level 2 stays parallel after level 4', beforeFan.length === 2 && twins.length === 2 &&
+  twins.every((p, i) => dist(p, beforeFan[i]) < 1e-5) && dist(twins[0], twins[1]) < 1e-5);
+const twinDamage = await ev(`(async () => ${moduleAt('/src/config/levels.js')}.levelValue('ice', 2, 'shard').damage * ${moduleAt('/src/aim/chargeTiers.js')}.CHARGE.overPower)()`);
+check('overcharge: the twins still deal boosted damage', twins.length === 2 && twins.every(p => p.damage === twinDamage));
+await ev(`${S('BrowserPlaySystem')}.pitch = 0`);
 
 // 13. Game over: mouse let go, panel, Play again, Title screen.
 await spawn(0, 0); await wait(300);

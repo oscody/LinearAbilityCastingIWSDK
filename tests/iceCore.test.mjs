@@ -3,16 +3,19 @@
 import './ts-loader.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Raycaster, Vector3 } from 'three';
+import { Raycaster, Vector3 } from '@iwsdk/core';
 
 const { IceCore, CORE_STATE, ICE_CORE } = await import('../src/puzzles/iceCore.js');
 const { FirePuzzle, ALTAR_STATE } = await import('../src/puzzles/firePuzzle.js');
 const { ICE_STEP } = await import('../src/puzzles/iceStep.js');
 const { STAIRS } = await import('../src/puzzles/stairsSpot.ts');
+const { arenaLayout, COVER, PILLAR } = await import('../src/arena/layout.ts');
 const { buildArenaCollider } = await import('../src/scene-assets/arena-collider.scene-asset.ts');
 
 /** IWSDK's default jump height (m), as measured in Phase 16. */
 const JUMP = 1.5;
+// The rounded foot can ride up a ledge higher than the ideal jump apex.
+const CAPSULE_RADIUS = 0.5;
 
 test('take, carry, place at a sealed altar', () => {
   const c = new IceCore();
@@ -65,7 +68,7 @@ for (const [n, SPOT] of STAIRS.spots.entries()) {
     }
     if (SPOT.tall) {
       assert.ok(SPOT.high, 'a tall pillar has a high step');
-      assert.ok(top - ICE_STEP.height > JUMP, 'a tall top is out of reach from the low step alone');
+      assert.ok(top - ICE_STEP.height > JUMP + CAPSULE_RADIUS, 'a tall top is out of reach from the low step alone');
       // The marks don't overlap, and the low one is further out.
       const d = Math.hypot(SPOT.step.x - SPOT.high.x, SPOT.step.z - SPOT.high.z);
       assert.ok(d > 2 * ICE_STEP.markRadius, `marks ${d.toFixed(2)} m apart`);
@@ -86,7 +89,19 @@ for (const [n, SPOT] of STAIRS.spots.entries()) {
     const hit = ray.intersectObject(collider)[0];
     assert.ok(hit, 'something under the core');
     assert.ok(Math.abs(hit.point.y - SPOT.pillar.top) < 0.02, `ground at ${hit.point.y.toFixed(2)}, expected ${SPOT.pillar.top.toFixed(2)}`);
-    // Off the shaft (over the plinth's corner) the ground is low: no standing on air.
+    // A player can land on the corners, then jump again. None may be a shortcut.
+    const p = arenaLayout().cover.find((p) => p.x === SPOT.pillar.x && p.z === SPOT.pillar.z);
+    const corner = PILLAR.radius * PILLAR.plinthScale * COVER.scale * Math.SQRT1_2 - 0.12;
+    for (let k = 0; k < 4; k++) {
+      const angle = Math.PI / 4 + k * Math.PI / 2 - p.yaw;
+      ray.ray.origin.set(p.x + Math.cos(angle) * corner, 10, p.z + Math.sin(angle) * corner);
+      const y = ray.intersectObject(collider)[0].point.y;
+      assert.ok(Math.abs(y - PILLAR.plinthHeight) < 0.01, `corner ${k} must match the visible plinth`);
+      const stoneReach = y + JUMP + CAPSULE_RADIUS;
+      assert.ok(stoneReach < SPOT.pillar.top - ICE_CORE.topSlack, 'jumping from stone cannot take the core');
+      if (SPOT.high) assert.ok(stoneReach < ICE_STEP.highHeight, 'the high step needs the low one');
+    }
+    // Off the shaft the ground is low: no standing on air.
     const r = SPOT.pillar.shaftRadius + 0.25;
     const side = new Raycaster(new Vector3(SPOT.pillar.x + r, 10, SPOT.pillar.z), new Vector3(0, -1, 0)).intersectObject(collider)[0];
     assert.ok(side && side.point.y < 1, `beside the shaft the ground is low (${side?.point.y.toFixed(2)})`);

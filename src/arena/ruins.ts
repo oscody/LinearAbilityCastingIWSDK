@@ -8,7 +8,7 @@
  */
 
 import { BoxGeometry, CylinderGeometry, Matrix4 } from '@iwsdk/core';
-import { RUIN, STONE_AO, type ArenaLayout, type RuinSpec } from './layout.js';
+import { RUIN, ruinStubSpot, STONE_AO, type ArenaLayout, type RuinSpec } from './layout.js';
 import { glowMaterial, stoneMaterial } from './palette.js';
 import { STONE_TILE_METRES } from './textures.js';
 import { Batch, type BatchStyle, composeMatrix } from './util.js';
@@ -17,7 +17,6 @@ const UNIT_BOX = new BoxGeometry(1, 1, 1);
 const STONE: BatchStyle = { uv: 'box', uvMetres: STONE_TILE_METRES, ao: STONE_AO };
 /** A dim version of the pillars' rune blue. */
 const RUNE: readonly [number, number, number] = [0.1, 0.32, 0.45];
-const CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 /** Fallen chunks at the foot, in the platform's frame: [x, z, size, height, turn]. */
 const CHUNKS = [[1.95, 0.7, 0.55, 0.3, 0.4], [-1.3, 1.95, 0.4, 0.22, 1.1]] as const;
 
@@ -25,12 +24,6 @@ const CHUNKS = [[1.95, 0.7, 0.55, 0.3, 0.4], [-1.3, 1.95, 0.4, 0.22, 1.1]] as co
 function at(r: RuinSpec, lx: number, y: number, lz: number): [number, number, number] {
   const c = Math.cos(r.yaw), s = Math.sin(r.yaw);
   return [r.x + lx * c + lz * s, y, r.z - lx * s + lz * c];
-}
-
-function stubSpot(r: RuinSpec): [number, number] {
-  const [sx, sz] = CORNERS[r.stubCorner];
-  const inset = RUIN.size / 2 - 0.5;
-  return [sx * inset, sz * inset];
 }
 
 export function addRuins(batch: Batch, layout: ArenaLayout): void {
@@ -42,7 +35,7 @@ export function addRuins(batch: Batch, layout: ArenaLayout): void {
     batch.put(UNIT_BOX, stoneMaterial, at(r, 0, body + RUIN.capThickness / 2, 0), rot, [RUIN.size, RUIN.capThickness, RUIN.size], STONE);
     const [sw, sh, sd] = RUIN.step;
     batch.put(UNIT_BOX, stoneMaterial, at(r, 0, sh / 2, -(half + sd / 2)), rot, [sw, sh, sd], STONE);
-    const [cx, cz] = stubSpot(r);
+    const [cx, cz] = ruinStubSpot(r);
     const stub = new CylinderGeometry(RUIN.stubRadius * 0.9, RUIN.stubRadius, r.stubHeight, 8);
     batch.put(stub, stoneMaterial, at(r, cx, RUIN.height + r.stubHeight / 2, cz), [0.06, r.yaw, -0.05], 1, STONE);
     for (const [lx, lz, size, h, turn] of CHUNKS) {
@@ -64,7 +57,7 @@ export function ruinBlockers(layout: ArenaLayout): Matrix4[] {
     out.push(composeMatrix(at(r, 0, RUIN.height / 2, 0), rot, [RUIN.size, RUIN.height, RUIN.size]));
     const [sw, sh, sd] = RUIN.step;
     out.push(composeMatrix(at(r, 0, sh / 2, -(RUIN.size / 2 + sd / 2)), rot, [sw, sh, sd]));
-    const [cx, cz] = stubSpot(r);
+    const [cx, cz] = ruinStubSpot(r);
     const d = RUIN.stubRadius * 2;
     out.push(composeMatrix(at(r, cx, RUIN.height + r.stubHeight / 2, cz), rot, [d, r.stubHeight, d]));
   }

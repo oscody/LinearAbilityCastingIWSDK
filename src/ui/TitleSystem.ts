@@ -20,9 +20,10 @@
  * buttons tick, chime and buzz (PanelKitSystem).
  */
 import {
-  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, LocomotionSystem, Object3D, RayInteractable, SlideSystem,
+  TeleportSystem, TurnSystem, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
-import { browserPlay, inBrowserGame, playingHere } from '../browser/browserPlay.js';
+import { browserPlay, clearBrowserInput, inBrowserGame, playingHere } from '../browser/browserPlay.js';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
@@ -31,6 +32,9 @@ import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
+import { AltarSystem } from '../puzzles/AltarSystem.js';
+import { IceCoreSystem } from '../puzzles/IceCoreSystem.js';
+import { IceStepSystem } from '../puzzles/IceStepSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
@@ -143,10 +147,6 @@ export class TitleSystem extends createSystem({}) {
     if (this.kit) this.cleanupFuncs.push(this.kit.button(root, () => this.pause()));
     else root?.addEventListener('click', () => this.pause());
     this.cleanupFuncs.push(() => this.menuEntity?.dispose());
-    const w = this.world;
-    for (const s of [w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem), w.getSystem(ImpSystem), w.getSystem(GameSystem)]) {
-      if (s) this.frozen.push(s as unknown as Pausable);
-    }
     this.setMode(this.mode);
     this.built = true;
     if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) { this.settle = 45; this.place(); }
@@ -173,10 +173,24 @@ export class TitleSystem extends createSystem({}) {
   /** ☰ during play: freeze the game and open the menu in front of you. */
   pause(): void {
     if (this.mode !== 'playing') return;
-    this.aimSys()?.setDisabled(true);
+    clearBrowserInput();
     const aim = this.aimSys();
+    aim?.setDisabled(true);
     if (aim) aim.paused = true;
-    for (const s of this.frozen) if (!s.isPaused) s.stop();
+    this.gameSys()?.audio.pauseLoops();
+    // Locomotion registers its input systems asynchronously. Look them up on
+    // pause, and only resume systems that were running when we stopped them.
+    const w = this.world;
+    for (const s of [
+      w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem),
+      w.getSystem(ImpSystem), w.getSystem(GameSystem), w.getSystem(AltarSystem),
+      w.getSystem(IceStepSystem), w.getSystem(IceCoreSystem), w.getSystem(LocomotionSystem),
+      w.getSystem(SlideSystem), w.getSystem(TurnSystem), w.getSystem(TeleportSystem),
+    ]) {
+      if (!s || s.isPaused) continue;
+      s.stop();
+      this.frozen.push(s);
+    }
     this.setMode('paused');
     this.place();
   }
@@ -228,6 +242,7 @@ export class TitleSystem extends createSystem({}) {
     const aim = this.aimSys();
     if (aim) aim.paused = false;
     for (const s of this.frozen) if (s.isPaused) s.play();
+    this.frozen.length = 0;
   }
 
   private over(): boolean {

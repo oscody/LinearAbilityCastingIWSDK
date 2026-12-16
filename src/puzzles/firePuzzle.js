@@ -78,6 +78,8 @@ export class FirePuzzle {
   reset() {
     this.left.fill(0);
     this.state = ALTAR_STATE.sealed;
+    /** The empty stone persists across waves. Its bonus window lasts one wave. */
+    this.emptiedThisWave = false;
     /** Both puzzles this wave: the fires left it empty and the core filled it (Deep Frost). */
     this.both = false;
     /** The core alone opened it: the fires were never put out, so they keep burning. */
@@ -125,6 +127,7 @@ export class FirePuzzle {
     if (!was) this.freezes++;
     if (this.state === ALTAR_STATE.sealed && this.frozenCount === this.left.length) {
       this.state = this.needsCore ? ALTAR_STATE.empty : ALTAR_STATE.open;
+      this.emptiedThisWave = this.needsCore;
       this.opens++;
     }
     return !was;
@@ -184,7 +187,7 @@ export class FirePuzzle {
    */
   openWithCore() {
     if (!this.takesCore) return false;
-    this.both = this.state === ALTAR_STATE.empty;
+    this.both = this.state === ALTAR_STATE.empty && this.emptiedThisWave;
     this.byCore = this.state === ALTAR_STATE.sealed;
     this.state = ALTAR_STATE.open;
     this.opens++;
@@ -193,6 +196,8 @@ export class FirePuzzle {
 
   /** A new wave starts: after a claim the fire is lit again. */
   waveStarted() {
+    // A completed pair keeps its bonus until claimed, even if the player waits.
+    this.emptiedThisWave = false;
     if (this.state === ALTAR_STATE.spent) {
       this.left.fill(0);
       this.state = ALTAR_STATE.sealed;

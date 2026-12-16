@@ -208,7 +208,7 @@ export class ShardSystem extends createSystem({}) {
    * Fire the shards of one cast.
    * @returns how long the cast stays on screen (seconds), for the cooldown
    */
-  fire(origin: Vector3, direction: Vector3, range: number, o: ShardOptions, freeze = freezeSeconds()): { visibleDuration: number } {
+  fire(origin: Vector3, direction: Vector3, range: number, o: ShardOptions, freeze = freezeSeconds(), power = 1): { visibleDuration: number } {
     _side.crossVectors(direction, _up);
     if (_side.lengthSq() < 1e-6) _side.set(1, 0, 0);
     _side.normalize();
@@ -226,7 +226,7 @@ export class ShardSystem extends createSystem({}) {
       shard.frostTrail = o.frostTrail;
       shard.nextFrost = 1.0; // start the trail a little away from the feet
       shard.size = o.size;
-      shard.damage = o.damage ?? 0;
+      shard.damage = (o.damage ?? 0) * power;
       shard.splash = o.splash ?? 0;
       shard.slow = o.slow ?? 0;
       shard.freeze = freeze;

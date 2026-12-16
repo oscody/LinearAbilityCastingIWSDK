@@ -11,6 +11,8 @@
 import { BoxGeometry, CylinderGeometry, Matrix4 } from '@iwsdk/core';
 import {
   BLOCKER_HEIGHT,
+  BROKEN_SHAFT_RADIUS,
+  brokenTopY,
   COVER,
   GATES,
   LINTEL,
@@ -119,6 +121,14 @@ export function addPillars(batch: Batch, layout: ArenaLayout): void {
   }
 }
 
+/** Only the square plinth reaches the corners. Extending the narrower base to
+ *  the corners gives a foothold high enough to skip the ice step. */
+export function brokenPlinthBlocker(p: PillarSpec): Matrix4 {
+  const plinth = PILLAR.radius * PILLAR.plinthScale * COVER.scale;
+  const h = PILLAR.plinthHeight;
+  return composeMatrix([p.x, h / 2, p.z], [0, p.yaw, 0], [plinth, h, plinth]);
+}
+
 /**
  * Invisible blockers for the collider: one upright box per pillar (ring and
  * cover) and post, so the locomotor's capsule can't walk through them. Rubble
@@ -134,22 +144,14 @@ export function pillarBlockers(layout: ArenaLayout): Matrix4[] {
   };
   for (const p of layout.pillars) blocker(p, 1);
   for (const p of layout.cover) {
-    if (!p.broken) { blocker(p, COVER.scale); continue; }
-    // Phase 14 puzzle 2: a broken cover pillar is climbed, so its top must be
-    // the shaft, not the wide plinth square: a low box for the plinth and base
-    // here, and the shaft itself in `brokenShaftBlockers`.
-    const plinth = PILLAR.radius * PILLAR.plinthScale * COVER.scale;
-    const h = PILLAR.plinthHeight + PILLAR_PARTS.baseHeight;
-    out.push(composeMatrix([p.x, h / 2, p.z], [0, p.yaw, 0], [plinth, h, plinth]));
+    if (p.broken) out.push(brokenPlinthBlocker(p));
+    else blocker(p, COVER.scale);
   }
   for (const g of layout.gateposts) {
     out.push(composeMatrix([g.x, BLOCKER_HEIGHT / 2, g.z], [0, g.yaw, 0], [g.size[0], BLOCKER_HEIGHT, g.size[2]]));
   }
   return out;
 }
-
-/** The shaft's walkable top sits this far under its highest jagged point (m). */
-export const BROKEN_TOP_SINK = 0.1;
 
 /**
  * Phase 14 puzzle 2: the shaft of each broken cover pillar, for a unit
@@ -160,15 +162,10 @@ export function brokenShaftBlockers(layout: ArenaLayout): Matrix4[] {
   const out: Matrix4[] = [];
   for (const p of layout.cover) {
     if (!p.broken) continue;
-    const r = PILLAR.radius * COVER.scale * PILLAR_PARTS.shaftTop;
+    const r = BROKEN_SHAFT_RADIUS;
     const bottom = PILLAR.plinthHeight;
     const h = brokenTopY(p) - bottom;
     out.push(composeMatrix([p.x, bottom + h / 2, p.z], [0, p.yaw, 0], [r, h, r]));
   }
   return out;
-}
-
-/** Height of the ground on top of a broken cover pillar (m). */
-export function brokenTopY(p: PillarSpec): number {
-  return PILLAR.plinthHeight + p.height - BROKEN_TOP_SINK;
 }

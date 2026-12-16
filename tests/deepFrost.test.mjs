@@ -41,6 +41,37 @@ test('fires then core in one wave marks both; the core alone or the fires alone 
   assert.equal(both.both, false);
 });
 
+test('an empty altar survives a new wave, but filling it then gives only the normal upgrade', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.needsCore = true;
+  freezeAll(p);
+  p.waveCleared();
+  p.waveStarted();
+  assert.equal(p.state, ALTAR_STATE.empty);
+  assert.ok(p.openWithCore());
+  p.waveCleared();
+  assert.ok(p.claim());
+  assert.equal(p.both, false);
+  p.waveStarted();
+  freezeAll(p);
+  assert.ok(p.openWithCore());
+  assert.equal(p.both, true, 'the next pair still works');
+});
+
+test('finishing both puzzles together preserves Deep Frost through a delayed claim', () => {
+  const p = new FirePuzzle(SPOTS);
+  p.needsCore = true;
+  freezeAll(p);
+  p.openWithCore();
+  p.waveCleared();
+  p.waveStarted();
+  assert.ok(p.claim());
+  assert.equal(p.both, true);
+  p.reset();
+  assert.ok(p.openWithCore());
+  assert.equal(p.both, false);
+});
+
 test('Deep Frost: ice hits do more damage and freeze and slow longer; other hits do not change', () => {
   deepFrost.reset();
   const ice = { damage: 40, slow: 1, freeze: 1, ice: true };

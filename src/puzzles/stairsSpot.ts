@@ -1,7 +1,7 @@
 /**
  * Phase 14 puzzle 2, "climb the broken pillar" (devlog/Phase_14_EarnPower/
  * concept/ice-puzzles/02-2-stairs.png): where it happens. The inner ring of
- * cover pillars is all broken at the same height (`COVER.climbRing`); a shaft
+ * cover pillars alternates short and tall (`COVER.climbRing`); a shaft
  * top is too high to jump to from the floor. The frost mark, and so the ice
  * step, sits at a pillar's foot on the side toward the centre, just clear of
  * the plinth; the ice core floats over the shaft top.
@@ -10,8 +10,7 @@
  * another of those pillars each wave (`STAIRS.move`), so `STAIRS` is the
  * spot in use now and changes in place.
  */
-import { arenaLayout, COVER, PILLAR, PILLAR_PARTS, type PillarSpec } from '../arena/layout.js';
-import { brokenTopY } from '../arena/pillars.js';
+import { arenaLayout, BROKEN_SHAFT_RADIUS, brokenTopY, COVER, PILLAR, type PillarSpec } from '../arena/layout.js';
 import { ICE_STEP } from './iceStep.js';
 
 /** Gap (m) between the step's foot and the plinth's edge. */
@@ -19,7 +18,7 @@ const FOOT_GAP = 0.1;
 /** Centre to centre (m) of a tall pillar's low and high steps: their marks don't overlap. */
 const STEP_SPACING = 1.8;
 
-/** The pillars puzzle 2 can use: the climb ring's (all broken, same height). */
+/** The pillars puzzle 2 can use: every broken pillar in the climb ring. */
 export function climbPillars(seed?: number): PillarSpec[] {
   // The layout lists cover ring by ring: skip the rings before the climb ring.
   let start = 0;
@@ -58,11 +57,11 @@ function spotFor(p: PillarSpec) {
   const ux = -p.x / len, uz = -p.z / len; // toward the centre
   const reach = plinthReach(p, ux, uz);
   const along = reach + ICE_STEP.topRadius * 1.15 + FOOT_GAP;
-  const shaftRadius = PILLAR.radius * COVER.scale * PILLAR_PARTS.shaftTop;
+  const shaftRadius = BROKEN_SHAFT_RADIUS;
   const top = brokenTopY(p);
   // Owner 2026-12-15: a tall pillar is out of reach from the low step, so a
   // high step stands where the low one would, and the low one a pace further out.
-  const tall = top - ICE_STEP.height > 1.2;
+  const tall = p.height > COVER.climbHeight;
   const near = { x: p.x + ux * along, z: p.z + uz * along };
   const far = { x: p.x + ux * (along + STEP_SPACING), z: p.z + uz * (along + STEP_SPACING) };
   return {

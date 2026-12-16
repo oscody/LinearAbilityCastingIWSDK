@@ -15,7 +15,7 @@
  * headset owns the camera there.
  */
 import { createSystem, LocomotionSystem, Vector3, VisibilityState } from '@iwsdk/core';
-import { browserPlay, inBrowserGame } from './browserPlay.js';
+import { browserPlay, clearBrowserInput, inBrowserGame } from './browserPlay.js';
 import { TouchControls } from './touchControls.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
 import { GameSystem } from '../game/GameSystem.js';
@@ -51,6 +51,7 @@ export class BrowserPlaySystem extends createSystem({}) {
   private game: GameSystem | undefined;
   private loco: LocomotionSystem | undefined;
   private walkSpeed = -1;
+  private jumping = false;
   private dot!: HTMLDivElement;
   private hint!: HTMLDivElement;
   private canvas!: HTMLCanvasElement;
@@ -82,7 +83,7 @@ export class BrowserPlaySystem extends createSystem({}) {
     on(document, 'pointerlockchange', this.onLockChange);
     on(window, 'keydown', this.onKey(true));
     on(window, 'keyup', this.onKey(false));
-    on(window, 'blur', () => { browserPlay.trigger = 0; browserPlay.claim = false; });
+    on(window, 'blur', clearBrowserInput);
     // Entering VR ends browser play: the headset owns the camera from here.
     this.cleanupFuncs.push(this.world.visibilityState.subscribe((v) => {
       if (v !== VisibilityState.NonImmersive && browserPlay.active) this.stop(false);
@@ -119,8 +120,7 @@ export class BrowserPlaySystem extends createSystem({}) {
   /** Leave browser play: back to the start screen (or, entering VR, just stop). */
   stop(toStartScreen = true): void {
     if (!browserPlay.active) return;
-    browserPlay.trigger = 0;
-    browserPlay.claim = false;
+    clearBrowserInput();
     if (document.pointerLockElement) document.exitPointerLock();
     this.touchUi?.show(false);
     this.title ??= this.world.getSystem(TitleSystem);
@@ -155,8 +155,7 @@ export class BrowserPlaySystem extends createSystem({}) {
       this.wasPlaying = playing;
       // Menus need a free mouse to click; nothing is held into them.
       if (!playing) {
-        browserPlay.trigger = 0;
-        browserPlay.claim = false;
+        clearBrowserInput();
         if (document.pointerLockElement) document.exitPointerLock();
       }
       this.touchUi?.show(playing);
@@ -175,14 +174,18 @@ export class BrowserPlaySystem extends createSystem({}) {
     return (this.loco ??= this.world.getSystem(LocomotionSystem));
   }
 
-  /** Walking on in play, off in menus (and behind the start screen). */
+  /** Both slide and jump are SDK actions. Preserve the project's settings in play. */
   private setWalk(on: boolean): void {
     const loco = this.locomotion();
     if (!loco) return;
-    const speed = loco.config.slidingSpeed;
-    if (this.walkSpeed < 0) this.walkSpeed = speed.peek();
+    const { slidingSpeed: speed, enableJumping } = loco.config;
+    if (this.walkSpeed < 0) {
+      this.walkSpeed = speed.peek();
+      this.jumping = enableJumping.peek();
+    }
     const want = on ? this.walkSpeed : MENU_SPEED;
     if (speed.peek() !== want) speed.value = want;
+    if (enableJumping.peek() !== (on && this.jumping)) enableJumping.value = on && this.jumping;
   }
 
   private look(dx: number, dy: number, k: number): void {
@@ -227,9 +230,12 @@ export class BrowserPlaySystem extends createSystem({}) {
 
   private onKey = (down: boolean) => (e: KeyboardEvent): void => {
     if (!inBrowserGame(this.world) || browserPlay.touch || e.repeat) return;
-    if (e.code === 'KeyF') { browserPlay.claim = down; if (down && !e.repeat) browserPlay.claimTapped = true; }
+    if (!down && e.code === 'KeyF') browserPlay.claim = false;
     if (!down || !this.playing()) return;
-    if (e.code === 'KeyE') browserPlay.levelStep = 1;
+    // Before mouse capture (or if it was denied), Escape has no lock to release.
+    if (e.code === 'Escape') this.title?.pause();
+    else if (e.code === 'KeyF') { browserPlay.claim = true; browserPlay.claimTapped = true; }
+    else if (e.code === 'KeyE') browserPlay.levelStep = 1;
     else if (e.code === 'KeyQ') browserPlay.levelStep = -1;
   };
 }

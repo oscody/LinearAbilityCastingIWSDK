@@ -72,11 +72,10 @@ export const RAISED_GROUND: ReadonlyArray<{
 }> = [{ x: 0, z: 0, radius: PLATFORM.radius, footRadius: PLATFORM.footRadius, height: PLATFORM.height }];
 
 /**
- * Height of the walkable ground at (x, z): `PLATFORM.height` on the platform
- * top, a straight ramp down its sloped side, 0 on the open floor. Pure and
- * allocation-free, so systems can call it every frame.
+ * Continuous floor under the scenery, including the spawn platform and ramp.
+ * Floor markings and imps stay on this surface when they pass beside cover.
  */
-export function groundHeightAt(x: number, z: number): number {
+export function floorHeightAt(x: number, z: number): number {
   let y = 0;
   for (const spot of RAISED_GROUND) {
     const r = Math.hypot(x - spot.x, z - spot.z);
@@ -239,15 +238,15 @@ export const COVER = {
   /**
    * Phase 14 puzzle 2 (owner 2026-12-14: "puzzle 2 was at the same location"):
    * every pillar of this ring is broken at `climbHeight`, so the ice core can
-   * move between them each wave and every climb is the same two jumps. The
-   * height is the one the first broken pillar had (shaft top 1.94 m).
+   * move between them each wave. The short top at 2.4 m clears a jump from
+   * the 0.3 m plinth even when the locomotor's rounded foot rides up an edge.
    *
    * Owner 2026-12-15 ("some pillars should be higher and take ... 2 ice
-   * shards"): every other one is a metre taller (shaft top 2.94 m), out of
+   * shards"): every other one is a metre taller (shaft top 3.4 m), out of
    * reach from one ice step; it needs a high step and a low one (stairsSpot).
    */
   climbRing: 0,
-  climbHeight: 1.743,
+  climbHeight: 2.2,
   /** Per pillar of the climb ring, in `rings[climbRing].angles` order: true = tall. */
   climbTall: [false, true, false, true],
   tallExtra: 1.0,
@@ -443,6 +442,20 @@ export interface RuinSpec {
   footprint: number;
 }
 
+/** Centre of the column stub in the ruin's local XZ frame. */
+export function ruinStubSpot(r: RuinSpec): [number, number] {
+  const inset = RUIN.size / 2 - 0.5;
+  return [r.stubCorner < 2 ? inset : -inset, r.stubCorner % 2 ? -inset : inset];
+}
+
+/** The walkable cap is slightly below the tallest spikes of the jagged rim. */
+export const BROKEN_TOP_SINK = 0.1;
+export const BROKEN_SHAFT_RADIUS = PILLAR.radius * COVER.scale * PILLAR_PARTS.shaftTop;
+
+export function brokenTopY(p: PillarSpec): number {
+  return PILLAR.plinthHeight + p.height - BROKEN_TOP_SINK;
+}
+
 /** Point at compass `angle` and `radius` on the floor: [x, z]. */
 export function compassToXZ(angle: number, radius: number): [number, number] {
   return [Math.sin(angle) * radius, -Math.cos(angle) * radius];
@@ -636,4 +649,42 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
   });
 
   return { pillars, gateposts, rubble, cliffs, walls, cover, braziers, ruins };
+}
+
+// Precompute the inverse turns once. Spell effects sample many points in a
+// frame, so the lookup does no scene traversal, allocation or trigonometry.
+const surfaces = (() => {
+  const { ruins, cover } = arenaLayout();
+  const turn = (p: RuinSpec | PillarSpec) => ({ x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw) });
+  return {
+    ruins: ruins.map(r => {
+      const [sx, sz] = ruinStubSpot(r);
+      return { ...turn(r), sx, sz, top: RUIN.height + r.stubHeight };
+    }),
+    shafts: cover.filter(p => p.broken).map(p => ({ ...turn(p), top: brokenTopY(p) })),
+  };
+})();
+
+/** Height under a cast, including the walkable tops in the arena collider. */
+export function groundHeightAt(x: number, z: number): number {
+  const half = RUIN.size / 2;
+  const [width, height, depth] = RUIN.step;
+  for (const r of surfaces.ruins) {
+    const dx = x - r.x, dz = z - r.z;
+    if (Math.abs(dx) > RUIN.size || Math.abs(dz) > RUIN.size) continue;
+    const u = dx * r.c - dz * r.s, v = dx * r.s + dz * r.c;
+    if (Math.abs(u - r.sx) <= RUIN.stubRadius && Math.abs(v - r.sz) <= RUIN.stubRadius) return r.top;
+    if (Math.abs(u) <= half && Math.abs(v) <= half) return RUIN.height;
+    if (Math.abs(u) <= width / 2 && v < -half && v >= -half - depth) return height;
+  }
+  const plinth = PILLAR.radius * PILLAR.plinthScale * COVER.scale / 2;
+  for (const p of surfaces.shafts) {
+    const dx = x - p.x, dz = z - p.z;
+    if (Math.abs(dx) > plinth * Math.SQRT2 || Math.abs(dz) > plinth * Math.SQRT2) continue;
+    const u = Math.abs(dx * p.c - dz * p.s), v = Math.abs(dx * p.s + dz * p.c);
+    // The eight-sided shaft has vertices on both local axes and the diagonals.
+    if (Math.max(u, v) + (Math.SQRT2 - 1) * Math.min(u, v) <= BROKEN_SHAFT_RADIUS) return p.top;
+    if (u <= plinth && v <= plinth) return PILLAR.plinthHeight;
+  }
+  return floorHeightAt(x, z);
 }

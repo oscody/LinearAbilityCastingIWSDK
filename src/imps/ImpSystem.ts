@@ -3,7 +3,7 @@ import {
   SphereGeometry, Vector3,
 } from '@iwsdk/core';
 import { LAYER } from '../core/Layers.js';
-import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
+import { arenaLayout, BRAZIER, compassToXZ, floorHeightAt, GATE_HALF_WIDTH, GATES } from '../arena/layout.js';
 import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
@@ -219,7 +219,7 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
-      const y = groundHeightAt(x, z) + p.lift[i];
+      const y = floorHeightAt(x, z) + p.lift[i];
       const kind = p.kind[i];
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
@@ -279,14 +279,14 @@ export class ImpSystem extends createSystem({}) {
     this.bodies.count = n;
     this.eyes.count = n * 2;
     this.kindMeshes.end();
-    this.marks.update(p, groundHeightAt);
+    this.marks.update(p, floorHeightAt);
     let angry = false;
     for (let i = 0; i < p.max; i++) if (p.alive[i] && p.kind[i] === KIND.boss && isAngry(p, i)) { angry = true; break; }
     if (angry !== this.angryShown) { this.angryShown = angry; this.bossMarks.setAngry(angry); }
-    this.bossMarks.update(p, impField.bolts, groundHeightAt, this.time);
-    this.frozenMarks.update(p, groundHeightAt, this.time);
+    this.bossMarks.update(p, impField.bolts, floorHeightAt, this.time);
+    this.frozenMarks.update(p, floorHeightAt, this.time);
     this.camera.getWorldPosition(_head);
-    this.bars.update(p, _head, groundHeightAt);
+    this.bars.update(p, _head, floorHeightAt);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;

@@ -32,6 +32,14 @@ export const browserPlay = {
   leave: undefined as (() => void) | undefined,
 };
 
+/** Release held controls and discard any presses still waiting for a frame. */
+export function clearBrowserInput(): void {
+  browserPlay.trigger = 0;
+  browserPlay.claim = false;
+  browserPlay.claimTapped = false;
+  browserPlay.levelStep = 0;
+}
+
 /** In VR, or playing in the browser: the game runs and its HUD shows. */
 export function playingHere(world: World): boolean {
   return browserPlay.active || world.visibilityState.peek() !== VisibilityState.NonImmersive;

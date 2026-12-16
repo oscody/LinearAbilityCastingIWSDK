@@ -32,7 +32,7 @@ import {
   MeshStandardMaterial, OctahedronGeometry, ShaderMaterial, SphereGeometry, Vector3,
 } from '@iwsdk/core';
 import { AimSystem } from '../aim/AimSystem.js';
-import { ALTAR, groundHeightAt } from '../arena/layout.js';
+import { ALTAR, floorHeightAt } from '../arena/layout.js';
 import { impField } from '../imps/impField.js';
 import { browserPlay, inBrowserGame } from '../browser/browserPlay.js';
 import { frame } from '../core/FrameUniforms.js';
@@ -82,7 +82,7 @@ const guideMaterial = new ShaderMaterial({
       float core = 1.0 - vSide * vSide;
       // Pulses flow from the altar (t = 0) out to the pillar (t = 1): "go there".
       float pulse = pow(0.5 + 0.5 * sin((vT * 9.0 - uTime * 1.6) * 6.2832), 6.0);
-      float ends = smoothstep(0.0, 0.06, vT) * smoothstep(1.0, 0.9, vT);
+      float ends = smoothstep(0.0, 0.06, vT) * (1.0 - smoothstep(0.9, 1.0, vT));
       vec3 c = vec3(0.55, 0.85, 1.0) * core * ends * uOn * (0.16 + 0.7 * pulse);
       gl_FragColor = vec4(c, 1.0);
     }`,
@@ -188,7 +188,13 @@ export class IceCoreSystem extends createSystem({}) {
       this.buzz(iceCore.hand, 0.5, 120);
     }
     let near = false;
-    if (!over && iceCore.state === CORE_STATE.pillar && firePuzzle.takesCore) near = this.tryTake();
+    if (iceCore.state === CORE_STATE.pillar) {
+      // On restart the last drawn position can still be in a hand. Place the
+      // crystal before testing reach so input and rendering use the same pose.
+      this.crystal.position.copy(this.top);
+      this.crystal.position.y += LOOK.bob * Math.sin(this.clock * LOOK.bobRate);
+      if (!over && firePuzzle.takesCore) near = this.tryTake();
+    }
     if (!over && iceCore.state === CORE_STATE.carried) this.tryPlace();
     const carried = !over && iceCore.state === CORE_STATE.carried;
     impField.hurry = carried ? CORE_HURRY : 1;
@@ -208,11 +214,11 @@ export class IceCoreSystem extends createSystem({}) {
   /** On the pillar: a hand at it and squeeze, or (browser) stand by it and hold F. @returns near it */
   private tryTake(): boolean {
     const crystalAt = this.crystal.position;
+    this.player.getWorldPosition(_feet);
+    if (_feet.y < STAIRS.pillar.top - ICE_CORE.topSlack) return false;
     if (inBrowserGame(this.world)) {
       this.camera.getWorldPosition(_cam);
-      this.player.getWorldPosition(_feet);
-      const near = Math.hypot(_cam.x - crystalAt.x, _cam.z - crystalAt.z) < ICE_CORE.browserReach
-        && _feet.y > STAIRS.pillar.top - ICE_CORE.browserTopSlack;
+      const near = Math.hypot(_cam.x - crystalAt.x, _cam.z - crystalAt.z) < ICE_CORE.browserReach;
       if (near && (browserPlay.claim || browserPlay.claimTapped)) iceCore.take('right');
       return near;
     }
@@ -285,9 +291,13 @@ export class IceCoreSystem extends createSystem({}) {
       const base = pos.length / 3;
       for (let k = 0; k <= GUIDE.segments; k++) {
         const f = k / GUIDE.segments, r = start + (end - start) * f;
-        const cx = ux * r, cz = uz * r, y = groundHeightAt(cx, cz) + GUIDE.lift;
+        const cx = ux * r, cz = uz * r, y = floorHeightAt(cx, cz) + GUIDE.lift;
         for (const sd of [-1, 1]) { pos.push(cx + px * half * sd, y, cz + pz * half * sd); t.push(f); side.push(sd); strip.push(s); }
-        if (k > 0) { const a = base + (k - 1) * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+        if (k > 0) {
+          // This strip runs outward from the altar. Wind both faces toward +Y.
+          const a = base + (k - 1) * 2;
+          index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
       }
     });
     const g = new BufferGeometry();
@@ -320,8 +330,6 @@ export class IceCoreSystem extends createSystem({}) {
     this.beam.visible = s === CORE_STATE.pillar;
     if (s === CORE_STATE.placed) return;
     if (s === CORE_STATE.pillar) {
-      this.crystal.position.copy(this.top);
-      this.crystal.position.y += LOOK.bob * Math.sin(t * LOOK.bobRate);
       this.crystal.scale.set(1, LOOK.stretch, 1);
       this.glow.scale.setScalar(1);
       this.beamMaterial.opacity = Math.max(

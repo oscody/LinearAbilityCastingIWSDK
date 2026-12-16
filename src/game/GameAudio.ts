@@ -169,6 +169,23 @@ export class GameAudio {
   private hum: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private humSilentSince = -1;
 
+  /** Game systems stop updating their loops while paused. Fade them out here
+   *  so the menu can still play its clicks, including after a headset blur. */
+  pauseLoops(): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const fade = ({ src, gain }: { src: AudioBufferSourceNode; gain: GainNode }) => {
+      gain.gain.setTargetAtTime(0, now, 0.015);
+      src.onended = () => { src.disconnect(); gain.disconnect(); };
+      src.stop(now + 0.1);
+    };
+    if (this.hum) fade(this.hum);
+    this.hum = null;
+    this.humSilentSince = -1;
+    this.loops.forEach(fade);
+    this.loops.clear();
+  }
+
   dispose(): void {
     this.ctx?.close().catch(() => {});
     this.ctx = null;

@@ -21,8 +21,8 @@ export const ICE_STEP = Object.freeze({
   markRadius: 0.8,
   /** The step: flat top this high (m) and this wide (radius at the top). */
   height: 1.2,
-  /** Owner 2026-12-15: a tall climb pillar's second step, nearer the pillar. */
-  highHeight: 2.2,
+  /** The second step also clears a jump from a nearby plinth corner. */
+  highHeight: 2.4,
   topRadius: 0.6,
   /** Seconds to rise; to stand once no ice crosses the mark (a short grace); to sink. */
   riseTime: 0.5,

@@ -48,7 +48,7 @@ import {
   Quaternion, RingGeometry, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Vector4, InputComponent,
 } from '@iwsdk/core';
 import { browserPlay, inBrowserGame } from '../browser/browserPlay.js';
-import { ALTAR, BRAZIER, groundHeightAt, PLATFORM } from '../arena/layout.js';
+import { ALTAR, BRAZIER, floorHeightAt, groundHeightAt, PLATFORM } from '../arena/layout.js';
 import { BRAZIER_SPOTS, brazierFrozen } from '../arena/braziers.js';
 import { stoneMaterial } from '../arena/palette.js';
 import { mergeIndexed } from '../arena/util.js';
@@ -510,7 +510,7 @@ export class AltarSystem extends createSystem({}) {
       const base = pos.length / 3;
       for (let k = 0; k <= LINES.segments; k++) {
         const f = k / LINES.segments, r = start + (end - start) * f;
-        const cx = ux * r, cz = uz * r, y = groundHeightAt(cx, cz) + LINES.lift;
+        const cx = ux * r, cz = uz * r, y = floorHeightAt(cx, cz) + LINES.lift;
         for (const sd of [-1, 1]) {
           pos.push(cx + px * half * sd, y, cz + pz * half * sd);
           t.push(f); side.push(sd); strip.push(i);

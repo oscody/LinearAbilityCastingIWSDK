@@ -15,7 +15,7 @@
  * component so tools can read it with `ecs query`.
  *
  * Step 2: while the right trigger is held, the source's ground arrow
- * (`AimIndicator`, ported unchanged) sweeps out from the feet along the aim and
+ * (`AimIndicator`) sweeps out from the feet along the aim and
  * sweeps back in on release.
  *
  * Step 3: letting go fires. A legal aim calls `CastSystem.cast(origin,
@@ -52,6 +52,7 @@ import { borrowedSpell, isBuilt, levelValue, maxLevel, minLevel } from '../confi
 import { acrossLine, aimTarget, resolveAim, twisted } from './aimMath.js';
 import { ICE_WALL } from '../config/iceWall.js';
 import { AimState } from './AimState.js';
+import { buildAimSurface } from '../arena/aimSurface.js';
 import { groundHeightAt } from '../arena/layout.js';
 import { browserPlay, inBrowserGame, playingHere } from '../browser/browserPlay.js';
 
@@ -232,8 +233,6 @@ export class AimSystem extends createSystem({}) {
   /** Set by GameSystem: an overcharged cast went off / the charge backfired (hurt the player). */
   public onOvercharge: (() => void) | null = null;
   public onBackfire: ((damage: number) => void) | null = null;
-  /** Scratch shard options for an overcharged shard (damage × power). */
-  private powerShard: ShardOptions | null = null;
   private creepPos!: Vector3;
   /** Set by GameSystem: plays the charge chime (step 1.., top = the last open step). */
   public onChargeStep: ((fraction: number, top: boolean) => void) | null = null;
@@ -264,7 +263,7 @@ export class AimSystem extends createSystem({}) {
     // The arrow is a plain mesh under one entity, like the VFX in CastSystem.
     // Created now, and its shader compiled now, so the first aim can't hitch
     // (VR_BEST_PRACTICES 1.11, 1.12).
-    this.indicator = new AimIndicator();
+    this.indicator = new AimIndicator(buildAimSurface());
     const root = this.world.createTransformEntity();
     root.object3D!.name = 'Aim indicators';
     root.object3D!.add(this.indicator.object3D);
@@ -457,9 +456,8 @@ export class AimSystem extends createSystem({}) {
     browserPlay.levelStep = 0;
     // Right B opens the spell dial (SpellDialSystem); A jumps (owner 2026-12-14).
     this.camera.getWorldPosition(this.origin);
-    // The caster's feet: the ground under the head, so a cast from the raised
-    // platform starts on its top, not inside it. The landing side stays on the
-    // floor plane (y = 0) in `aimTarget`.
+    // Sample under the head, including the ruins and broken pillar tops.
+    // Range and direction still use the floor plane in `aimTarget`.
     this.origin.y = groundHeightAt(this.origin.x, this.origin.z);
 
     this.hasHit = false;
@@ -838,9 +836,10 @@ export class AimSystem extends createSystem({}) {
     pose.target.copy(hand).addScaledVector(dir, Math.min(t, range));
     if (t <= range) {
       pose.target.y = 0;
-      // Phase 7: aimed at the raised platform, stop on its top, not inside it.
+      // A high shaft can be above the hand. Intersecting that height along
+      // a downward ray would send the bolt backwards.
       const top = groundHeightAt(pose.target.x, pose.target.z);
-      if (top > 0) {
+      if (top > 0 && top < hand.y) {
         pose.target.copy(hand).addScaledVector(dir, (top - hand.y) / dir.y);
         pose.target.y = groundHeightAt(pose.target.x, pose.target.z);
       }
@@ -943,24 +942,19 @@ export class AimSystem extends createSystem({}) {
     if (this.letGoArc()) return;
     if (this.shownLegal) {
       this.casts++;
-      let shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
+      const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const over = this.overcharge === 1;
-      if (shard && over) {
-        // An overcharged shard: the same options, more damage (a scratch copy).
-        this.powerShard = Object.assign(this.powerShard ?? ({} as ShardOptions), shard);
-        (this.powerShard as { damage: number }).damage = (shard as { damage: number }).damage * CHARGE.overPower;
-        shard = this.powerShard;
-      }
+      const power = over ? CHARGE.overPower : 1;
       const range = this.rangeConfig.range;
       const handBolt = this.form === 'spark' || isHeldForm(this.form);
       if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
       const spawned = shard && this.shardSystem
-        ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard, freezeSeconds(this.level, over))
+        ? this.shardSystem.fire(this.shownHandOrigin, this.shownHandDir, range, shard, freezeSeconds(this.level, over), power)
         : handBolt
           ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
           : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.cast.level, this.cast.element, this.floorPose());
       // Phase 14: an overcharged cast hits harder (Ability.power scales its damage keys).
-      if (over && spawned && 'power' in (spawned as object)) (spawned as unknown as { power: number }).power = CHARGE.overPower;
+      if (over && spawned && 'power' in spawned) spawned.power = power;
       if (over) { this.overcharges++; this.chargeFlash = 1; this.onOvercharge?.(); this.buzz(1, 120); }
       // Phase 12 E2: tell ice it is a fence (it lays its pillars evenly along it).
       if (spawned && this.shownAcross) (spawned as unknown as { across: boolean }).across = true;
