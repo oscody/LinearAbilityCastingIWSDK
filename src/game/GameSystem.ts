@@ -45,6 +45,10 @@ export class GameSystem extends createSystem({}) {
   private you = { health: GAME.maxHealth as number, safe: 0 };
   private flashLeft = 0;
   private waves = new Waves(GAME);
+  /** Phase 17: the first wave waits while the coach teaches the basics (set by CoachSystem). */
+  public holdWaves = false;
+  /** Games started since load (the coach starts afresh with each). */
+  public games = 0;
   private imps: ImpSystem | undefined;
   private score = 0;
   private best = 0;
@@ -166,7 +170,8 @@ export class GameSystem extends createSystem({}) {
     const wavesOn = !!s.getValue(GameState, 'waves');
     impField.waves = wavesOn;
     if (wavesOn && (vis !== VisibilityState.NonImmersive || browserPlay.active)) {
-      const event = this.waves.step(dt, p.count, this.spawnOne);
+      const hold = this.holdWaves && this.waves.onBreak && this.waves.wave < GAME.startWave;
+      const event = hold ? null : this.waves.step(dt, p.count, this.spawnOne);
       if (event === 'wave') {
         this.gateTurn = (Math.random() * 4) | 0;
         this.buzz(0.5, 120);
@@ -186,7 +191,7 @@ export class GameSystem extends createSystem({}) {
       }
       s.setValue(GameState, 'wave', this.waves.wave);
       s.setValue(GameState, 'onBreak', this.waves.onBreak);
-      s.setValue(GameState, 'breakLeft', this.waves.breakLeft);
+      s.setValue(GameState, 'breakLeft', hold ? 0 : this.waves.breakLeft); // 0: no countdown while it waits
       s.setValue(GameState, 'left', this.waves.queue.length + p.count);
     }
 
@@ -283,6 +288,7 @@ export class GameSystem extends createSystem({}) {
   /** A fresh game (also called by the title screen, Phase 13). */
   restart(): void {
     const s = this.state;
+    this.games++;
     // A run left from the pause menu still counts for your best (review
     // 2026-12-12: it was only saved on a cleared wave or a death).
     if (!s.getValue(GameState, 'over')) { this.saveBest(); this.saveBestWave(); }

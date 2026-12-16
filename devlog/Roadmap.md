@@ -27,7 +27,7 @@ Was missing on 2026-12-10; now built and checked on the Quest from code (details
 
 - **Loading screen:** built (S0/S1/S4). Shows from the first paint; the bar fills inside the Enter VR button (~9.4 s on the Quest dev server); the camera drifts behind it.
 - **Title screen / UI:** built. Our own title (Play, How to play, Exit) replaces the IWSDK sample panel and follows your gaze; a Menu button below the left hand opens a pause menu; a spell dial on A and an always-on spell chip on the right hand (spell, level, imps left); a new game-over screen with your best wave; a head HUD (health bar, cooldown arc). The floating test readout is FPS only now and is off for players: turn it on with "Debug panel" on the title or pause menu (or `?debug=panel`). Settings moved to Polish (later).
-- **Tutorial:** still none. Nothing teaches casting (hold trigger, aim, let go), switching spells (B), levels (X/Y), walking, or what each enemy warning means (floor mark, slam ring, charge lane).
+- **Tutorial:** built 2026-12-15 (Phase 17, `devlog/Phase_17_Guides/Plan.md`): first-game lesson, one-time hints, Hints on/off. Not yet tried on the Quest; no glowing controller buttons.
 
 Reference for the look: the PillowFort v2 title screen (dark navy panel, gold border, gold title in the MedievalSharp font, a one line story, a controls list, a big Start button). `/Users/bogle/Dev/VR/open_source/PillowFort/v2/arcane-tempest-arena-20b4a651-fadd-4559-a44b-a28619f60238/index.html`. It has no real loading screen.
 
@@ -45,7 +45,7 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 
 - **Done: title screen and loading screen**, based on the PillowFort v2 look (Phase 13, 2026-12-10 to 12-12), plus pause menu, spell dial and label, new game over.
 - Finish Phase 12 (the list above) and merge.
-- Tutorial. (Spell UI on the hand and the test readout off for players: done in Phase 13.)
+- Tutorial: built (Phase 17), Quest check open. (Spell UI on the hand and the test readout off for players: done in Phase 13.)
 - Earning your power, then escapes.
 
 ## UI ideas from Project Flowerbed (owner, 2026-12-10)
@@ -62,6 +62,6 @@ Donor: Meta's IWSDK showcase `/Users/bogle/Dev/VR/Learning/felixtrz/ProjectFlowe
 2. **Done (Phase 13 S7).** **Hand spell label** ("Thunder L5", ~2 s after a switch).
 3. **In-game help:** arrows for enemies behind you, wave banner with 3-2-1, spell ready ring on the hand.
 4. **Pause menu** (done in Phase 13 S5/S6). **Settings** moved to Polish (owner, 2026-12-12).
-5. **Tutorial** (Flowerbed pattern: one card, steps wait for the real action, glowing button hints, skippable, first play only).
+5. **Tutorial: built (Phase 17)**, except the glowing buttons (Flowerbed pattern: one card, steps wait for the real action, glowing button hints, skippable, first play only).
 6. **Spell dial: done (Phase 13 S7/S8**, owner asked for it early; rides with you, hold A + flick). Hand-tracking wrist button later.
 7. **Game-over screen in the new style: done (Phase 13 S9).**

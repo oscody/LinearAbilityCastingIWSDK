@@ -10,6 +10,7 @@ import {
   createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
 import { inBrowserGame, playingHere } from '../browser/browserPlay.js';
+import { GAME } from './gameSettings.js';
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
@@ -122,8 +123,8 @@ export class GameHudSystem extends createSystem({}) {
         this.set('wave-text', { text: 'Practice' });
         this.set('left-text', { text: '' });
       } else if (onBreak) {
-        this.set('wave-text', { text: wave === 0 ? 'Get ready' : `Wave ${wave} cleared` });
-        this.set('left-text', { text: `Wave ${wave + 1} in ${brk}` });
+        this.set('wave-text', { text: wave < GAME.startWave ? 'Get ready' : `Wave ${wave} cleared` });
+        this.set('left-text', { text: brk > 0 ? `Wave ${wave + 1} in ${brk}` : '' });
       } else {
         this.set('wave-text', { text: `Wave ${wave}` });
         this.set('left-text', { text: `${left} left` });

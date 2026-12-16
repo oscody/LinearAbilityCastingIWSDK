@@ -26,6 +26,7 @@ import { GameHudSystem } from './game/GameHud.js';
 import { TitleSystem } from './ui/TitleSystem.js';
 import { PanelKitSystem } from './ui/PanelKitSystem.js';
 import { SpellDialSystem } from './ui/SpellDialSystem.js';
+import { CoachSystem } from './ui/CoachSystem.js';
 import { HeadHudSystem } from './ui/HeadHudSystem.js';
 import { LoadingDriftSystem, loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
 
@@ -73,6 +74,7 @@ World.create(
   // Phase 13 S7: the spell dial (A) and the spell label above the right hand.
   world.registerSystem(SpellDialSystem);
   world.registerSystem(HeadHudSystem);
+  world.registerSystem(CoachSystem); // Phase 17: first-game lessons and hints
   world.registerSystem(LoadingDriftSystem);
   loadingStep(90, 'Lighting the braziers…', 'systems');
   // Ready once a few frames have drawn (the first ones build the art) and the

@@ -24,6 +24,7 @@ import {
   TeleportSystem, TurnSystem, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
 import { browserPlay, clearBrowserInput, inBrowserGame, playingHere } from '../browser/browserPlay.js';
+import { CoachSystem } from './CoachSystem.js';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
@@ -116,7 +117,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'desk-controls', 'touch-controls']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'hints-button', 'hints-text', 'desk-controls', 'touch-controls']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -133,6 +134,9 @@ export class TitleSystem extends createSystem({}) {
     this.perf = this.world.getSystem(PerfSystem);
     on('debug-button', () => { this.perf?.setPanel(!this.perf.showPanel); this.showDebugText(); });
     this.showDebugText();
+    // Phase 17: the coach off, or on again from the first card.
+    on('hints-button', () => { const c = this.world.getSystem(CoachSystem); c?.setOn(!c.on); this.showHintsText(); });
+    this.showHintsText();
     this.cleanupFuncs.push(() => this.entity?.dispose());
     // S6: the Menu button below the left hand.
     const menu = await this.world.assets.instantiate<UIKitMLAsset>('menu-button');
@@ -268,6 +272,10 @@ export class TitleSystem extends createSystem({}) {
 
   private showDebugText(): void {
     this.el['debug-text']?.setProperties({ text: `Debug panel: ${this.perf?.showPanel ? 'On' : 'Off'}` });
+  }
+
+  private showHintsText(): void {
+    this.el['hints-text']?.setProperties({ text: `Hints: ${this.world.getSystem(CoachSystem)?.on ? 'On' : 'Off'}` });
   }
 
   private toggleHow(): void {

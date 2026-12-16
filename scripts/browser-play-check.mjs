@@ -15,7 +15,7 @@ const page = await ctx.newPage();
 const logs = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`${m.type()}: ${m.text()}`.slice(0, 200)); });
 page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
-await page.goto('https://localhost:8081/?debug=unlocked', { waitUntil: 'load' });
+await page.goto('https://localhost:8081/?debug=unlocked&hints=0', { waitUntil: 'load' });
 await page.waitForSelector('#loading.ready', { timeout: 120000 });
 await page.waitForTimeout(1500);
 const W = 'globalThis.FRAMEWORK_MCP_RUNTIME?.world';

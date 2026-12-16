@@ -6,7 +6,7 @@ import test from 'node:test';
 const { ImpPool } = await import('../src/imps/ImpPool.js');
 const { GAME } = await import('../src/game/gameSettings.js');
 /** The wave rules as Phase 11 had them: imps only (no Phase 12 kinds). */
-const NO_EXTRAS = { ...GAME, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
+const NO_EXTRAS = { ...GAME, startWave: 1, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 
 const DT = 1 / 72;
@@ -141,6 +141,16 @@ test('a wave: break, a burst of 4, the rest one at a time, then a break with hea
   assert.equal(spawned.length, waveSize(1, GAME) + waveSize(2, GAME));
 });
 
+test('startWave: the first wave is that one, and again after a reset', () => {
+  const v = new Waves({ ...NO_EXTRAS, startWave: 5 });
+  for (let n = 0; n < 2; n++) {
+    assert.ok(v.onBreak);
+    assert.equal(v.step(GAME.firstBreak + 0.01, 0, () => true), 'wave');
+    assert.equal(v.wave, 5);
+    v.reset();
+  }
+});
+
 test('a full pool makes the wave wait, not lose imps', () => {
   const v = new Waves(NO_EXTRAS);
   let room = 2, spawned = 0;
@@ -162,7 +172,7 @@ test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss'
 });
 
 test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
-  const c = { ...GAME, firstWaveExtras: [], stalkerFrom: 0 };
+  const c = { ...GAME, startWave: 1, firstWaveExtras: [], stalkerFrom: 0 };
   const v = new Waves(c);
   const run = () => {
     const kinds = [];

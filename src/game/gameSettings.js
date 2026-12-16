@@ -24,6 +24,11 @@ export const GAME = Object.freeze({
   lowHealthOrange: 0.18,
   lowHealthRed: 0.38,
 
+  /** A game starts at this wave, with every spell unlocked to this level.
+   *  1 and 1 is the real game; raise them to test later waves. */
+  startWave: 1,
+  startLevel: 1,
+
   // G3 waves. Donor `startWave` and its spawn loop (game.ts:562, 2053).
   /** Imps in wave w: base + perWave × w (wave 1 = 10, wave 5 = 26). */
   waveBase: 6,

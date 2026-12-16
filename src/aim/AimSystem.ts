@@ -43,6 +43,7 @@ import { CastShape, castShapeOf, settings } from '../config/settings.js';
 import { DEBUG_NO_CHARGE, DEBUG_NO_COOLDOWN, DEBUG_UNLOCKED } from '../debug/DebugFlags.js';
 import { freezeSeconds } from '../puzzles/firePuzzle.js';
 import { CHARGE, charges, FIRST_LEVEL, openTiers, overState, tierAfter, tierFraction, tierLevel } from './chargeTiers.js';
+import { GAME } from '../game/gameSettings.js';
 import { impField } from '../imps/impField.js';
 import { backAwayImps, flinchImps } from '../imps/impScare.js';
 import { DecalType } from '../effects/GroundDecals.js';
@@ -345,7 +346,7 @@ export class AimSystem extends createSystem({}) {
     const got = this.earned.get(element);
     if (got !== undefined) return got;
     if (DEBUG_UNLOCKED) return maxLevel(element);
-    let start = Math.max(minLevel(element), FIRST_LEVEL);
+    let start = Math.min(maxLevel(element), Math.max(minLevel(element), FIRST_LEVEL, GAME.startLevel));
     while (!isBuilt(element, start) && start < maxLevel(element)) start++;
     return start;
   }
@@ -360,7 +361,7 @@ export class AimSystem extends createSystem({}) {
     return next;
   }
 
-  /** Phase 14: a new game starts back at level 1 (unless `?debug=unlocked`). */
+  /** Phase 14: a new game starts back at `GAME.startLevel` (unless `?debug=unlocked`). */
   resetEarned(): void {
     this.earned.clear();
     this.levels.clear();

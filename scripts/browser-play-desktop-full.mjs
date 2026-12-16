@@ -39,7 +39,7 @@ const hold = async (key, ms) => { await page.keyboard.down(key); await wait(ms);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const spawn = (x, z) => ev(`(() => { const w = ${W}; const L = ${S('LocomotionSystem')}; L.setPlayerPosition(new w.camera.position.constructor(${x}, 0.3, ${z})); })()`);
 
-await page.goto('https://localhost:8081/?debug=unlocked', { waitUntil: 'load' });
+await page.goto('https://localhost:8081/?debug=unlocked&hints=0', { waitUntil: 'load' });
 await page.waitForFunction(`${S('TitleSystem')}?.built`, null, { timeout: 120000 });
 await wait(1000);
 
