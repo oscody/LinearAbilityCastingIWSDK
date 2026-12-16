@@ -69,5 +69,5 @@ export const GAME = Object.freeze({
   bossEvery: 3,
   bossWaveShare: 0.5,
   bossHeal: 25,
-  firstWaveExtras: Object.freeze(['stalker', 'bruiser', 'boss']),
+  firstWaveExtras: Object.freeze(['stalker', 'bruiser']),
 });

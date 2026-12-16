@@ -163,12 +163,13 @@ test('a full pool makes the wave wait, not lose imps', () => {
   assert.equal(spawned, waveSize(1, GAME));
 });
 
-test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss', () => {
-  const v = new Waves(GAME);
+test('Phase 12 test setting: wave 1 is led by a stalker and a bruiser, with no boss', () => {
+  const v = new Waves({ ...GAME, startWave: 1 });
   const kinds = [];
   v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
-  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'boss']);
-  assert.equal(kinds.length + v.queue.length, 3 + waveSize(1, GAME));
+  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'imp']);
+  assert.ok(![...kinds, ...v.queue].includes('boss'));
+  assert.equal(kinds.length + v.queue.length, 2 + waveSize(1, GAME));
 });
 
 test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
