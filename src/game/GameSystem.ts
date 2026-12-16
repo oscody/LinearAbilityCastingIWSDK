@@ -24,6 +24,7 @@ import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
 import { ALTAR_STATE, firePuzzle } from '../puzzles/firePuzzle.js';
+import { arenaExtras } from '../extras/extrasSpots.js';
 import { iceSteps } from '../puzzles/iceStep.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
 import { STAIRS } from '../puzzles/stairsSpot.js';
@@ -307,6 +308,7 @@ export class GameSystem extends createSystem({}) {
     for (const s of iceSteps) s.reset(); // Phase 14 puzzle 2: the steps go back under the floor
     iceCore.reset(); // ...and the ice core back on the broken pillar
     deepFrost.reset(); // ...and no Deep Frost
+    arenaExtras.reset(); // Phase 18: crystals grown, runes asleep
     STAIRS.move(Math.random()); // ...and puzzle 2 on another pillar
     this.world.getSystem(AimSystem)?.resetEarned();
     this.waves.reset();

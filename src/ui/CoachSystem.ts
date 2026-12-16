@@ -22,6 +22,7 @@ import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { impField } from '../imps/impField.js';
 import { firePuzzle } from '../puzzles/firePuzzle.js';
+import { arenaExtras } from '../extras/extrasSpots.js';
 import { iceCore } from '../puzzles/iceCore.js';
 import { bodyOf, Coach, newFacts } from './coachRules.js';
 import { SKIP_TITLE, TitleSystem } from './TitleSystem.js';
@@ -172,6 +173,8 @@ export class CoachSystem extends createSystem({}) {
     f.altar = firePuzzle.state as string;
     f.fires = firePuzzle.frozenCount;
     f.core = iceCore.state as string;
+    f.crystalBlasts = arenaExtras.blasts;
+    f.runeArms = arenaExtras.arms;
     f.bruiserSwing = false; f.stalkerMark = false; f.bossAttack = 0;
     if (!p) return;
     f.kills = p.kills;

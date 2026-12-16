@@ -17,6 +17,7 @@ import { hitCircle, hurtImp, impField, impOnSegment } from '../imps/impField.js'
 import { IMPS } from '../imps/impSettings.js';
 import { SHATTER } from '../imps/impHits.js';
 import { firePuzzle, freezeSeconds } from '../puzzles/firePuzzle.js';
+import { arenaExtras } from '../extras/extrasSpots.js';
 
 /**
  * The ice spell's Shard form (levels 0-4; level 4 fans five shards out,
@@ -293,15 +294,20 @@ export class ShardSystem extends createSystem({}) {
         // Back up to where it touched.
         shard.pos.lerpVectors(_from, shard.pos, _t[0]);
         this.hurtImps(shard, struck);
+        arenaExtras.landedAt(shard.pos.x, shard.pos.z); // Phase 18: bursting on an enemy over a rune tile wakes it too
         this.impact(shard, false);
       } else if (firePuzzle.inFire(shard.pos.x, shard.pos.y, shard.pos.z, shard.freeze) >= 0) {
         // Phase 14 puzzle 1: into a brazier's fire. It freezes; the shard bursts there.
+        this.impact(shard, false);
+      } else if (arenaExtras.shardAt(shard.pos.x, shard.pos.y, shard.pos.z) >= 0) {
+        // Phase 18: into a grown mana crystal. It lights (and blasts soon); the shard bursts there.
         this.impact(shard, false);
       } else if (shard.pos.y <= 0 && shard.dir.y < 0) {
         // Back up onto the floor so the impact sits exactly where it crossed.
         shard.pos.addScaledVector(shard.dir, -shard.pos.y / shard.dir.y);
         this.hurtImps(shard, -1);
         firePuzzle.landedAt(shard.pos.x, shard.pos.z, shard.freeze); // Phase 14: landing by a brazier freezes it too
+        arenaExtras.landedAt(shard.pos.x, shard.pos.z); // Phase 18: by a crystal lights it, on a rune tile wakes it
         this.impact(shard, true);
       } else if (shard.travelled >= shard.range) {
         this.impact(shard, false);

@@ -22,6 +22,7 @@ import { GameSystem } from './game/GameSystem.js';
 import { IceStepSystem } from './puzzles/IceStepSystem.js';
 import { IceCoreSystem } from './puzzles/IceCoreSystem.js';
 import { AltarSystem } from './puzzles/AltarSystem.js';
+import { ArenaExtrasSystem } from './extras/ArenaExtrasSystem.js';
 import { GameHudSystem } from './game/GameHud.js';
 import { TitleSystem } from './ui/TitleSystem.js';
 import { PanelKitSystem } from './ui/PanelKitSystem.js';
@@ -61,6 +62,7 @@ World.create(
   world.registerSystem(AltarSystem); // Phase 14 puzzle 1: freeze the braziers, claim at the altar
   world.registerSystem(IceStepSystem); // Phase 14 puzzle 2: an ice step at the broken pillar's foot
   world.registerSystem(IceCoreSystem); // Phase 14 puzzle 2: take the ice core off the pillar to the altar
+  world.registerSystem(ArenaExtrasSystem); // Phase 18: mana crystals on the outer pillars, rune tiles in the gate lanes
   // Phase 13 S4: panel pop, button feel, only visible panels updated. Before the panels' systems.
   world.registerSystem(PanelKitSystem);
   world.registerSystem(GameHudSystem);

@@ -135,3 +135,32 @@ test('a goal goes away unseen when it stops being true', () => {
   assert.equal(idOf(c), null);
   assert.ok(!c.seen.has('carry'));
 });
+
+test('Phase 18: the crystal tip waits for the second wave; the rune tip shows when one wakes', () => {
+  const c = new Coach([...BASICS, 'fires']), f = newFacts(); // (the brazier hint has been seen)
+  f.wave = 1; f.onBreak = false; f.before = false; f.first = true;
+  run(c, f, 3);
+  assert.equal(idOf(c), null, 'not in the first wave');
+  f.wave = 2; f.first = false; f.onBreak = true;
+  run(c, f, 2);
+  assert.equal(idOf(c), null, 'not in the break');
+  f.onBreak = false;
+  run(c, f, 2);
+  assert.equal(idOf(c), 'crystal');
+  f.crystalBlasts = 1; f.runeArms = 1; // one shard: the crystal blew and woke its rune
+  run(c, f, 3);
+  assert.ok(c.seen.has('crystal'));
+  assert.equal(idOf(c), 'rune');
+  run(c, f, 12);
+  assert.ok(c.seen.has('rune'));
+  assert.equal(idOf(c), null);
+});
+
+test('Phase 18: no crystal tip for a player who already blew one up', () => {
+  const c = new Coach(BASICS), f = newFacts();
+  f.crystalBlasts = 1;
+  run(c, f, 0.1); // the game began with one already blown: `b` remembers it
+  f.wave = 2; f.first = false; f.onBreak = false; f.before = false; f.crystalBlasts = 2;
+  run(c, f, 3);
+  assert.notEqual(idOf(c), 'crystal');
+});

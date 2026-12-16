@@ -29,6 +29,8 @@ export const newFacts = () => ({
   bruiserSwing: false, stalkerMark: false, bossAttack: 0,
   /** `firePuzzle.state`, braziers frozen, `iceCore.state`, Deep Frost. */
   altar: 'sealed', fires: 0, core: 'pillar', deepFrost: false,
+  /** Phase 18, counts since load: crystals blown up, runes woken. */
+  crystalBlasts: 0, runeArms: 0,
 });
 
 /** The first level whose ice is pillars (same as `FIRE_PUZZLE.pillarLevel`; a test checks it). */
@@ -148,6 +150,18 @@ export const CARDS = Object.freeze([
     id: 'shatter', rank: TIP, time: 8, title: 'Frozen!',
     body: 'Hit a frozen enemy with a quick, uncharged shot to shatter it.',
     when: (f, b) => f.freezes > b.freezes,
+  },
+  // Phase 18: the arena's own weapons. The crystal tip waits for the second wave (the first is the lesson).
+  {
+    id: 'crystal', rank: TIP, time: 9, title: 'Purple crystals',
+    body: 'They grow on the outer pillars. Hit one with ice and it blows up, hurting every enemy near it.',
+    when: (f, b) => !f.first && !f.onBreak && f.crystalBlasts === b.crystalBlasts,
+    done: (f, f0) => f.crystalBlasts > f0.crystalBlasts,
+  },
+  {
+    id: 'rune', rank: TIP, time: 8, title: 'The rune is awake',
+    body: 'The next enemy to step on it sets it off. Ice on a floor rune wakes it.',
+    when: (f, b) => f.runeArms > b.runeArms,
   },
   {
     id: 'cooldown', rank: TIP, time: 6, title: 'Not ready yet',

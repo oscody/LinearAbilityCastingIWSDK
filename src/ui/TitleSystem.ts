@@ -36,6 +36,7 @@ import { ImpSystem } from '../imps/ImpSystem.js';
 import { AltarSystem } from '../puzzles/AltarSystem.js';
 import { IceCoreSystem } from '../puzzles/IceCoreSystem.js';
 import { IceStepSystem } from '../puzzles/IceStepSystem.js';
+import { ArenaExtrasSystem } from '../extras/ArenaExtrasSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
@@ -188,7 +189,7 @@ export class TitleSystem extends createSystem({}) {
     for (const s of [
       w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem),
       w.getSystem(ImpSystem), w.getSystem(GameSystem), w.getSystem(AltarSystem),
-      w.getSystem(IceStepSystem), w.getSystem(IceCoreSystem), w.getSystem(LocomotionSystem),
+      w.getSystem(IceStepSystem), w.getSystem(IceCoreSystem), w.getSystem(ArenaExtrasSystem), w.getSystem(LocomotionSystem),
       w.getSystem(SlideSystem), w.getSystem(TurnSystem), w.getSystem(TeleportSystem),
     ]) {
       if (!s || s.isPaused) continue;

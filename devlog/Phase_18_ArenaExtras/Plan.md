@@ -1,0 +1,76 @@
+# Phase 18: arena extras (mana crystals and rune tiles)
+
+Branch `Phase_18_ArenaExtras`, cut from `Integration_Thunder_Arena` on 2026-12-16. Written by Claude Code.
+
+## What the owner asked (2026-12-16)
+
+From the roadmap's "Arena extras: breakable pillars, exploding crystals, rune tiles":
+
+- **Breakable pillars:** not built. The inner pillars hold puzzle 2's ice core, so breaking pillars breaks the puzzle.
+- **Exploding crystals:** "make it something that's a part of the map".
+- **Rune tiles:** "make it 10x better".
+
+The ideas come from the PillowFort feature list (`devlog/Pillowfort/GooglePillowfort.md`, one line each). Ideas only; everything here is our own design and code.
+
+## What was built
+
+### Mana crystals
+
+- A cluster of purple crystals grows round the foot of each of the four **outer** cover pillars (17 m out). The inner ring is the puzzle 2 climb, so it stays clear.
+- Ice on a cluster lights it: a shard flying into it, a shard landing within 2.2 m, or an ice line (level 5+) standing across it.
+- It flickers white for 0.5 s, then blasts: 100 damage to every enemy within 5 m (a plain imp dies), a 1.6 m push, and frozen enemies shatter for double.
+- Then it is stumps. It grows back over 30 s and can't be lit until it is whole.
+- No collider and no change to enemy paths: the crystals hug pillars the enemies already walk round.
+
+### Rune tiles
+
+- A 2.2 m rune is cut into the floor of each gate lane, 16 m out, where enemies walk in.
+- Asleep it does nothing, even with enemies on it.
+- Ice wakes it (a shard landing on it, a shard bursting on an enemy standing on it, or an ice line across its middle). Awake, it glows and a column of light stands on it (VR_BEST_PRACTICES 2.4: flat floor cues are hard to see from head height).
+- The next enemy to step on it sets it off, hitting everything within 3.6 m:
+  - **Frost rune** (north and south gates, blue snowflake): 25 damage, frozen 3.5 s, then slowed. It counts as ice, so Deep Frost makes it stronger.
+  - **Storm rune** (east and west gates, violet bolt): 110 damage, a 2.4 m push, frozen enemies shatter.
+- If nothing steps on it for 25 s it goes back to sleep at no cost (it flickers for its last 5 s).
+- Once set off it is spent for 18 s. It draws itself back stroke by stroke, so how complete it looks is the countdown.
+
+### How they work together
+
+- Each crystal's blast reaches the rune of the gate beside it and wakes it. One shard at a crystal clears the lane and sets a trap for the next enemies.
+- Freeze a group on a frost rune, then blow the crystal: the blast shatters them.
+- Neither hurts the player.
+- A new game regrows every crystal and puts every rune to sleep. Both stop while paused and at game over.
+
+### Hints
+
+Two one-time coach cards: "Purple crystals" (from the second wave, until you blow one up) and "The rune is awake" (the first time one wakes).
+
+## Files
+
+- `src/extras/arenaExtras.js`: the rules (pure, no three.js).
+- `src/extras/extrasSpots.ts`: where they are, from `layout.ts`, and the game's one set.
+- `src/extras/extrasShapes.js`: the tile and shard shapes as number arrays.
+- `src/extras/ArenaExtrasSystem.ts`: drawing, sounds, stepping on the game clock.
+- Hooks: `ShardSystem.ts` (shards report hits), `GameSystem.ts` (reset on a new game), `TitleSystem.ts` (pause), `index.ts`, `coachRules.js` and `CoachSystem.ts` (hints).
+- `tests/arenaExtras.test.mjs` (15 tests), two more in `tests/coach.test.mjs`.
+
+## Cost
+
+- Always drawn: 1 instanced mesh for all 28 crystal shards, 4 flat rune tiles. 5 draw calls.
+- Only while showing: a light column per awake rune, a blast dome per blast (0.45 s).
+- No per-frame allocation. No new sound files: existing code-made sounds are reused at other pitches.
+- **Not measured on the Quest yet.**
+
+## Checked (2026-12-16, desktop browser)
+
+- `tsc --noEmit` clean; 269 unit tests pass; `browser-play-desktop-full.mjs` 75/75; `coach-check.mjs` all OK.
+- A real level 1 shard at a crystal: lit at once, blast about 0.5 s later, cluster to stumps, the north rune woke.
+- Three enemies on an awake frost rune: stalker frozen 5.2 s, bruiser 1.7 s, imp 3.4 s, each 25 damage.
+- A spent rune shows a partly drawn ring that fills as it recharges.
+- Looked at: sleeping rune, awake frost and storm runes with their columns, a blast dome, crystal stumps.
+
+## Still open
+
+- **Quest check** (VR_BEST_PRACTICES rule 15): frame time, whether sleeping runes read from the platform, and whether the crystals look right in the headset.
+- Tuning is a first guess: blast 100 damage / 5 m / 30 s regrow; runes 25 s awake / 18 s recharge.
+- The sounds are borrowed from other events. Their own sounds would read better.
+- Crown ice (levels 9-10) lays no ice line, so it only triggers these where its effects land shards. Not checked.

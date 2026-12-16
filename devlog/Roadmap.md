@@ -37,7 +37,7 @@ Reference for the look: the PillowFort v2 title screen (dark navy panel, gold bo
 2. **Escapes when surrounded:** Thunder pulse (shockwave around you) and Blink dash (teleport to a clear spot).
 3. **Polish:** death sounds for bruiser and stalker, music, bigger hit effects, the boss stunned when it charges into a pillar.
    - **Settings panel (owner, 2026-12-12: polish, later).** Opened from the pause menu and the title screen; Back returns. Rows with − / + buttons: volume (0–100 %, a sound plays on change), turning (snap or smooth, IWSDK `TurnSystem.turningMethod`), snap angle (30/45/90°), smooth turn speed (slow/normal/fast), comfort vignette (off/low/high, `SlideSystem.comfortAssist`). Saved in localStorage like the best score and applied at start. Defaults: snap 45°, volume 90 %, vignette low. Left-handed mode and a music volume wait (left hand touches aim, dial and Menu button; there is no music yet).
-4. **Arena extras:** breakable pillars, exploding crystals, rune tiles.
+4. **Arena extras:** exploding crystals and rune tiles built 2026-12-16 (Phase 18, `devlog/Phase_18_ArenaExtras/Plan.md`), Quest check open. Breakable pillars dropped: the inner pillars hold puzzle 2's ice core.
 5. **Two players casting against each other** (planned since 2026-12-03). Biggest job; we have never built multiplayer.
 6. **Speed check of the snare combo:** snare plus thunder measured 19 ms a frame, over budget.
 
