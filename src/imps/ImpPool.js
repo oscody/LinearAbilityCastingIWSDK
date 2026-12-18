@@ -5,6 +5,7 @@
  * it runs in node tests.
  */
 import { KINDS } from '../enemies/enemyKinds.js';
+import { DMG } from './damageNumbers.js';
 
 /** Shatters one frame can queue for their burst (more are still shattered, without a burst). */
 export const SHATTER_QUEUE = 16;
@@ -31,6 +32,12 @@ export class ImpPool {
     this.shatterZ = new Float32Array(SHATTER_QUEUE);
     this.shatterSlot = new Int16Array(SHATTER_QUEUE);
     this.shatterN = 0;
+    /** Phase 18: hits waiting to be shown as floating numbers (`damageNumbers.js`). */
+    this.dmgSlot = new Int16Array(DMG.queue);
+    this.dmgAmount = new Float32Array(DMG.queue);
+    this.dmgCrit = new Uint8Array(DMG.queue);
+    this.dmgTick = new Uint8Array(DMG.queue);
+    this.dmgN = 0;
     this.flash = new Float32Array(max);
     /** Seconds left of the death pop (> 0: dying, no longer walks or takes hits). */
     this.dying = new Float32Array(max);
@@ -171,5 +178,6 @@ export class ImpPool {
     this.count = 0;
     this._next = 0;
     this.shatterN = 0; // no burst from before a restart (review 2026-12-13)
+    this.dmgN = 0;
   }
 }

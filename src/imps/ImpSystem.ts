@@ -10,6 +10,8 @@ import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { frostField } from './frostField.js';
 import { HealthBars } from './HealthBars.js';
+import { DamageNumbers } from './damageNumbers.js';
+import { DamageText } from './DamageText.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { stepBars } from './barRules.js';
@@ -53,6 +55,9 @@ export class ImpSystem extends createSystem({}) {
   private eyes!: InstancedMesh;
   /** Phase 12: a health bar over every hurt imp. */
   private bars!: HealthBars;
+  /** Phase 18: a number floats up from each hit, showing the health it took. */
+  public readonly damage = new DamageNumbers();
+  private damageText!: DamageText;
   /** Phase 12: the stalker, bruiser and boss bodies. */
   private kindMeshes!: KindMeshes;
   /** Phase 12 E4: the floor marks where stalkers will land. */
@@ -111,12 +116,14 @@ export class ImpSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => this.bossMarks.dispose());
     this.frozenMarks = new FrozenMarks(this.root, this.pool.max);
     this.cleanupFuncs.push(() => this.frozenMarks.dispose());
-    const warmFrozen = () => { this.frozenMarks.warm = 3; };
+    const warmFrozen = () => { this.frozenMarks.warm = 3; this.damageText.warm = 3; };
     this.renderer.xr.addEventListener('sessionstart', warmFrozen);
     this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFrozen));
     this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
+    this.damageText = new DamageText(this.root);
+    this.cleanupFuncs.push(() => this.damageText.dispose());
   }
 
   /** One imp walks in at a gate (random if not given), somewhere across its
@@ -175,6 +182,9 @@ export class ImpSystem extends createSystem({}) {
   update(delta: number): void {
     if (!this.solid) this.makeSolid();
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
+    // Phase 18: last frame's hits become floating numbers (they finish floating at game over too).
+    this.damage.drain(this.pool, floorHeightAt);
+    this.damage.step(dt);
     if (impField.frozen) { this.draw(); return; } // game over: everyone stands still
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
     // Off while the game's waves decide (Phase 11).
@@ -287,6 +297,7 @@ export class ImpSystem extends createSystem({}) {
     this.frozenMarks.update(p, floorHeightAt, this.time);
     this.camera.getWorldPosition(_head);
     this.bars.update(p, _head, floorHeightAt);
+    this.damageText.update(this.damage, _head);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;

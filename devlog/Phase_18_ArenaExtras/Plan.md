@@ -74,3 +74,42 @@ Two one-time coach cards: "Purple crystals" (from the second wave, until you blo
 - Tuning is a first guess: blast 100 damage / 5 m / 30 s regrow; runes 25 s awake / 18 s recharge.
 - The sounds are borrowed from other events. Their own sounds would read better.
 - Crown ice (levels 9-10) lays no ice line, so it only triggers these where its effects land shards. Not checked.
+
+---
+
+# Damage numbers (owner 2026-12-17)
+
+Owner: "when enemies are hit with a spell, a small counter shows how much health was taken away by each attack."
+
+## What it does
+
+- Every hit that takes health floats a number up from the enemy's head: the health that hit took.
+- It pops in, rises about half a metre, and fades out in just under a second.
+- A big hit (a shatter on a frozen enemy, or a snare combo) is gold and 1.4 times the size.
+- It shows what the attack did, not what the enemy had left: 100 damage on an enemy with 20 health left shows 100.
+- Hits on one enemy within 0.15 s add into one number, so a shard and the shatter burst it sets off read as one attack. A steady drain (the snare) counts up in one number.
+- Crystal blasts and rune novas show numbers too, because they use the same hit function.
+- Numbers face you and grow with distance, so they read the same near and far. They draw over everything.
+
+## Where
+
+- `src/imps/damageNumbers.js`: the rules (pure). `hurtImp` in `impHits.js` notes each hit in a 32-entry queue on the pool.
+- `src/imps/DamageText.ts`: drawing. Digits 0-9 are painted once into a strip; one instanced quad per digit.
+- `src/imps/ImpSystem.ts`: takes the queue each frame, steps and draws.
+- `tests/damageNumbers.test.mjs` (11 tests).
+
+## Cost
+
+- 1 draw call, and only while a number is on screen. Up to 24 numbers at once.
+- No per-frame allocation. No new font: the strip uses the same system font as the health label.
+- The shader is warmed when VR starts, like the frozen shells.
+
+## Checked (2026-12-17, desktop browser, headless)
+
+- `tsc --noEmit` clean; 280 unit tests pass; `browser-play-desktop-full.mjs` 75/75; no console errors.
+- Hit five enemies at 5 to 19 m with 25, 110, 7, 600 and a 100 shatter: the numbers read 25, 110, 7, 600 and a gold 200. All gone after a second, mesh hidden.
+
+## Still open
+
+- **Quest check**: size and legibility in the headset (`perMetre`, `minSize` in `DMG`), and the frame time with many numbers up.
+- Nothing shows for damage to you; only for enemies.
