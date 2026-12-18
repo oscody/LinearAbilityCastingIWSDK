@@ -215,3 +215,24 @@ A first try, to be judged by playing.
 - `browser-play-desktop-full.mjs`: its "press during the cooldown" check pressed after 150 + 250 ms; now 60 + 100 ms.
 - `tsc` clean, 291 unit tests, desktop play test and coach check pass.
 - **Not tried on the Quest**: the feel, and the frame time with shards this fast.
+
+## Faster fire: Quest check (2026-12-18, Quest 3, unworn, resting level at 7.6 degrees)
+
+Does firing at the new rate cost frame time? Old and new rates back to back in one VR session, 18 s each, same view, fired by a script straight from the shard system. "Single" is a one-shard cast, "spray" the five-shard fan. Targets: eight imps standing 4 to 8.5 m ahead, replaced before each run.
+
+| Run, into eight imps | Casts | Hits | Mean ms | p95 | Worst | Over 14.5 ms | Draw calls (max) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Nothing happening | 0 | 0 | 11.12 | 11.8 | 20.8 | 2 of 1619 | 54 |
+| Single, old rate (0.75 s) | 24 | 24 | 11.13 | 11.8 | 21.2 | 7 of 1618 | 58 (61) |
+| Single, new rate (0.30 s) | 60 | 60 | 11.15 | 11.8 | 21.5 | 7 of 1616 | 59 (61) |
+| Spray, old rate (3.0 s) | 6 | 30 | 11.12 | 11.8 | 23.1 | 1 of 1619 | 58 (64) |
+| Spray, new rate (1.7 s) | 11 | 55 | 11.12 | 11.8 | 19.2 | 4 of 1619 | 59 (65) |
+| Single, new rate, again | 60 | 60 | 11.14 | 11.7 | 22.5 | 5 of 1616 | 59 (61) |
+| Single, old rate, again | 24 | 24 | 11.12 | 11.8 | 20.6 | 3 of 1620 | 58 (61) |
+| Spray, new rate, again | 11 | 55 | 11.14 | 11.9 | 22.0 | 5 of 1617 | 59 (65) |
+| Spray, old rate, again | 6 | 30 | 11.12 | 11.9 | 21.4 | 3 of 1619 | 58 (64) |
+
+- **No cost.** Every run is 11.12 to 11.15 ms, the same as the idle arena, and no frame was over 25 ms. The difference between old and new (0.02 ms) is far inside the noise.
+- The same runs with no targets gave the same answer (11.11 to 11.17 ms).
+- Not covered: pillars cast sooner because charging is faster (they were the cost in the 2026-12-17 play run), and a full wave of walking enemies.
+- Test note: a level shot fired at 1.1 m flies over a plain imp (1.0 m tall). The first try hit nothing; the shots were lowered to 0.8 m.
