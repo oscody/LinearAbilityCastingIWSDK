@@ -33,10 +33,19 @@ export const newFacts = () => ({
   crystalBlasts: 0, runeArms: 0,
   /** Runes awake now. */
   runesAwake: 0,
+  /** Counts since load: casts let go at full charge (not overcharged), runes woken by a crystal blast, crystals regrown, runes set off, frozen fires that came back. */
+  fullCasts: 0, chains: 0, regrows: 0, novas: 0, thaws: 0,
+  /** In the headset (not the browser game); the damage numbers are on. */
+  vr: true, numbers: true,
+  /** One is alive now. */
+  bruiser: false, stalker: false, boss: false,
 });
 
 /** The first level whose ice is pillars (same as `FIRE_PUZZLE.pillarLevel`; a test checks it). */
 export const PILLAR_LEVEL = 5;
+
+/** The first level that can be laid across as a fence (same as `ICE_WALL.acrossFrom`; a test checks it). */
+export const FENCE_LEVEL = 6;
 
 /** Between two calm cards (s). A warning doesn't wait. */
 export const GAP = 0.7;
@@ -167,6 +176,72 @@ export const CARDS = Object.freeze([
     // enemy goes off at once, and the card then said it was awake).
     when: (f, b) => f.runeArms > b.runeArms && f.runesAwake > 0,
     done: (f) => f.runesAwake === 0,
+  },
+  // Owner 2026-12-18: the things nothing explained.
+  {
+    id: 'pillars', rank: GOAL, time: 12, title: 'Pillar ice unlocked',
+    body: 'Charge all the way: the ice bursts out of the floor where the arrow points, not from your hand.',
+    when: (f) => f.iceLevel >= PILLAR_LEVEL, done: (f, f0) => f.fullCasts > f0.fullCasts,
+  },
+  {
+    id: 'fence', rank: GOAL, time: 12, title: 'Ice wall',
+    body: 'Twist your wrist as you aim a full charge: the ice goes across as a wall that blocks enemies.',
+    when: (f) => f.vr && f.iceLevel >= FENCE_LEVEL,
+  },
+  {
+    id: 'deepFrostHow', rank: GOAL, time: 12, title: 'Deep Frost',
+    body: 'Put out the four fires and place the ice core in one wave, then claim the crystal. Your ice hits harder.',
+    when: (f) => f.iceLevel >= PILLAR_LEVEL && f.wave > 0 && f.onBreak && !f.deepFrost,
+  },
+  {
+    id: 'boss', rank: GOAL, time: 9, title: 'The boss',
+    body: 'One comes every third wave. Dodge its glowing attacks. Crystals and runes hurt it too.',
+    when: (f) => f.boss,
+  },
+  {
+    id: 'newBruiser', rank: TIP, time: 7, title: 'New enemy: bruiser',
+    body: 'Big and slow, and it smashes through ice. Step back when its arms go up.',
+    when: (f) => f.bruiser,
+  },
+  {
+    id: 'newStalker', rank: TIP, time: 7, title: 'New enemy: stalker',
+    body: 'Thin and fast, and it leaps at you. Step off its mark on the floor. Ice freezes it longest.',
+    when: (f) => f.stalker,
+  },
+  {
+    id: 'overcharge', rank: TIP, time: 9, title: 'Fully charged',
+    body: 'Next time hold a moment longer. When the ring flashes red, let go for extra damage. Too long and it bursts.',
+    when: (f, b) => f.fullCasts > b.fullCasts,
+  },
+  {
+    id: 'chain', rank: TIP, time: 8, title: 'Chain!',
+    body: 'A crystal blast wakes the rune beside it. Lure enemies onto the glowing rune to set it off too.',
+    when: (f, b) => f.chains > b.chains,
+  },
+  {
+    id: 'runeKinds', rank: TIP, time: 8, title: 'The rune went off',
+    body: 'Blue runes freeze enemies, violet runes throw them back. It recharges, then ice wakes it again.',
+    when: (f, b) => f.novas > b.novas,
+  },
+  {
+    id: 'regrow', rank: TIP, time: 7, title: 'The crystal grew back',
+    body: 'Crystals regrow after a blast, so you can use them again and again.',
+    when: (f, b) => f.regrows > b.regrows,
+  },
+  {
+    id: 'relight', rank: TIP, time: 8, title: 'A fire relit',
+    body: 'Frozen fires thaw after a while. Stronger ice holds them longer. Freeze all four before one comes back.',
+    when: (f, b) => f.altar === 'sealed' && f.thaws > b.thaws,
+  },
+  {
+    id: 'numbers', rank: TIP, time: 9, title: 'Damage numbers',
+    body: 'Damage you did. Blue is ice, purple a crystal blast, yellow a storm rune. Red is damage to you.',
+    when: (f, b) => f.numbers && !f.first && f.kills > b.kills,
+  },
+  {
+    id: 'waveHeal', rank: TIP, time: 6, title: 'Wave cleared',
+    body: 'Clearing a wave gives some health back.',
+    when: (f) => f.wave > 0 && !f.before && f.onBreak && f.health < 0.999,
   },
   {
     id: 'cooldown', rank: TIP, time: 6, title: 'Not ready yet',

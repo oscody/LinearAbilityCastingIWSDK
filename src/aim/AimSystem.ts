@@ -230,6 +230,8 @@ export class AimSystem extends createSystem({}) {
   public chargeOpen = 0;
   /** Overcharged casts and backfires, for tests. */
   public overcharges = 0;
+  /** Casts let go at full charge but before the red window (the coach's overcharge card). */
+  public fullCasts = 0;
   public backfires = 0;
   /** Set by GameSystem: an overcharged cast went off / the charge backfired (hurt the player). */
   public onOvercharge: (() => void) | null = null;
@@ -945,6 +947,7 @@ export class AimSystem extends createSystem({}) {
       this.casts++;
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const over = this.overcharge === 1;
+      if (!over && this.chargeOpen >= 2 && this.chargeTier === this.chargeOpen - 1) this.fullCasts++;
       const power = over ? CHARGE.overPower : 1;
       const range = this.rangeConfig.range;
       const handBolt = this.form === 'spark' || isHeldForm(this.form);

@@ -95,6 +95,8 @@ export class ArenaExtras {
     this.novas = 0;
     /** Enemies hit by blasts and runes so far. */
     this.hits = 0;
+    /** Runes woken by a crystal's blast (the coach's chain card). */
+    this.chains = 0;
     /** New games so far (the system drops what it was still showing from the last one). */
     this.resets = 0;
   }
@@ -284,7 +286,7 @@ export class ArenaExtras {
       if (k !== i && near(this.crystals[k], c.x, c.z, CRYSTAL.blast + CRYSTAL.reach)) this.light(k);
     }
     for (let k = 0; k < this.runes.length; k++) {
-      if (near(this.runes[k], c.x, c.z, CRYSTAL.blast + RUNE.radius)) this.arm(k);
+      if (near(this.runes[k], c.x, c.z, CRYSTAL.blast + RUNE.radius) && this.arm(k)) this.chains++;
     }
   }
 

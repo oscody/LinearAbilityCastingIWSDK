@@ -20,6 +20,7 @@ import { LEAP_MARK } from '../enemies/stalkerLeap.js';
 import { GAME } from '../game/gameSettings.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
+import { damageNumbers } from '../imps/damageNumbers.js';
 import { impField } from '../imps/impField.js';
 import { firePuzzle } from '../puzzles/firePuzzle.js';
 import { arenaExtras } from '../extras/extrasSpots.js';
@@ -169,6 +170,7 @@ export class CoachSystem extends createSystem({}) {
       f.notReady = aim.notReady;
       f.rejects = aim.rejects;
       f.backfires = aim.backfires;
+      f.fullCasts = aim.fullCasts;
     }
     f.altar = firePuzzle.state as string;
     f.fires = firePuzzle.frozenCount;
@@ -176,6 +178,13 @@ export class CoachSystem extends createSystem({}) {
     f.crystalBlasts = arenaExtras.blasts;
     f.runeArms = arenaExtras.arms;
     f.runesAwake = arenaExtras.awake;
+    f.chains = arenaExtras.chains;
+    f.regrows = arenaExtras.regrows;
+    f.novas = arenaExtras.novas;
+    f.thaws = (firePuzzle as unknown as { thaws?: number }).thaws ?? 0;
+    f.vr = !inBrowserGame(this.world);
+    f.numbers = damageNumbers.enabled;
+    f.bruiser = false; f.stalker = false; f.boss = false;
     f.bruiserSwing = false; f.stalkerMark = false; f.bossAttack = 0;
     if (!p) return;
     f.kills = p.kills;
@@ -183,6 +192,7 @@ export class CoachSystem extends createSystem({}) {
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i] || p.dying[i] > 0) continue;
       const k = p.kind[i];
+      if (k === KIND.bruiser) f.bruiser = true; else if (k === KIND.stalker) f.stalker = true; else if (k === KIND.boss) f.boss = true;
       if (k === KIND.bruiser && p.windup[i] > 0) f.bruiserSwing = true;
       else if (k === KIND.stalker && p.leap[i] === LEAP_MARK) f.stalkerMark = true;
       else if (k === KIND.boss && p.atk[i]) f.bossAttack = p.atk[i];

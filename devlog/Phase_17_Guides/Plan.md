@@ -55,3 +55,31 @@ the next game.
 
 - **Not tried on the Quest:** text size, card place, gaze follow, frame time.
 - Not built from the roadmap idea: glowing buttons on the controllers.
+
+---
+
+# Thirteen more hint cards (owner 2026-12-18)
+
+The owner saw no hint for the fires, the runes or charging from round 2 on. Those three cards exist, but every card shows once per device and is then saved as seen. The Quest's saved list already held `fires`, `rune`, `charge` and 19 others. Still open: cards that repeat each game until the thing is done; a fires card during a fight; a rune card before one is woken.
+
+New cards for things nothing explained:
+
+| Card | Shows when |
+| --- | --- |
+| `pillars` | ice reaches the pillar level; ticks off at a full-charge cast |
+| `fence` (headset only) | ice reaches the wall level (6) |
+| `deepFrostHow` | a break, with pillar ice, Deep Frost not on |
+| `boss`, `newBruiser`, `newStalker` | the first time one is alive |
+| `overcharge` | a cast let go at full charge, before the red window |
+| `chain` | a crystal blast wakes a rune |
+| `runeKinds` | a rune goes off |
+| `regrow` | a crystal grows back |
+| `relight` | a frozen fire thaws while the altar is sealed |
+| `numbers` | a kill after the first wave, numbers on |
+| `waveHeal` | a break with health below full |
+
+New counters feed them: `AimSystem.fullCasts`, `arenaExtras.chains`, `firePuzzle.thaws`.
+
+- 299 unit tests, `tsc` clean, desktop play test and coach check pass.
+- **Desktop browser play-through (headless):** all twelve browser cards came up on their real trigger (a shard kill, spawned stalker / bruiser / boss, a shard into a crystal, an enemy on the woken rune, a 2 s freeze thawing, the 30 s regrow, levels earned to 6, a real held full-charge cast, a break at 60% health). The wall card correctly stayed hidden. No page errors.
+- **Quest: not checked.** A Guardian (boundary) dialog was in front on the headset, so VR would not start; that needs a person.

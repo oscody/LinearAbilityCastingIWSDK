@@ -183,7 +183,11 @@ export class FirePuzzle {
       return;
     }
     if (!this.firesBurn) return;
-    for (let i = 0; i < this.left.length; i++) this.left[i] = Math.max(0, this.left[i] - dt);
+    for (let i = 0; i < this.left.length; i++) {
+      if (this.left[i] <= 0) continue;
+      this.left[i] = Math.max(0, this.left[i] - dt);
+      if (this.left[i] === 0) this.thaws = (this.thaws ?? 0) + 1; // a frozen fire came back (the coach's card)
+    }
   }
 
   /** The wave was cleared: an open altar becomes ready to claim. */

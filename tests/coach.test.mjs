@@ -94,7 +94,7 @@ test('every card can come up, has a text for every way of playing, and a unique 
 
 test('pillar level matches the puzzle; with pillar ice the fires tip is not shown', () => {
   assert.equal(PILLAR_LEVEL, FIRE_PUZZLE.pillarLevel);
-  const c = new Coach(BASICS.concat('charge'));
+  const c = new Coach(BASICS.concat('charge', 'pillars', 'deepFrostHow'));
   run(c, { ...newFacts(), before: false, wave: 1, onBreak: true, iceLevel: PILLAR_LEVEL }, 2);
   assert.equal(idOf(c), null);
 });
@@ -178,4 +178,49 @@ test('review 2026-12-18: no "rune is awake" card for a rune that has already gon
   f.runesAwake = 0; // an enemy set it off: the card goes
   run(c, f, 1);
   assert.notEqual(idOf(c), 'rune');
+});
+
+// Owner 2026-12-18: the things nothing explained.
+const seenAllBut = (...ids) => CARDS.map((c) => c.id).filter((id) => !ids.includes(id));
+const midWave = (f, wave = 2) => { f.wave = wave; f.first = false; f.onBreak = false; f.before = false; };
+
+test('new cards: each shows on its own trigger and not before', async () => {
+  const { ICE_WALL } = await import('../src/config/iceWall.js');
+  const { FENCE_LEVEL } = await import('../src/ui/coachRules.js');
+  assert.equal(FENCE_LEVEL, ICE_WALL.acrossFrom);
+  const cases = [
+    ['pillars', (f) => { f.iceLevel = PILLAR_LEVEL; }],
+    ['fence', (f) => { f.iceLevel = FENCE_LEVEL; }],
+    ['deepFrostHow', (f) => { f.iceLevel = PILLAR_LEVEL; f.onBreak = true; }],
+    ['boss', (f) => { f.boss = true; }],
+    ['newBruiser', (f) => { f.bruiser = true; }],
+    ['newStalker', (f) => { f.stalker = true; }],
+    ['overcharge', (f) => { f.fullCasts = 1; }],
+    ['chain', (f) => { f.chains = 1; }],
+    ['runeKinds', (f) => { f.novas = 1; }],
+    ['regrow', (f) => { f.regrows = 1; }],
+    ['relight', (f) => { f.thaws = 1; }],
+    ['numbers', (f) => { f.kills = 1; }],
+    ['waveHeal', (f) => { f.onBreak = true; f.health = 0.6; }],
+  ];
+  for (const [id, trigger] of cases) {
+    const c = new Coach(seenAllBut(id)), f = newFacts();
+    midWave(f); c.begin(f);
+    run(c, f, 2);
+    assert.equal(idOf(c), null, `${id}: not before its trigger`);
+    trigger(f);
+    run(c, f, 2);
+    assert.equal(idOf(c), id);
+    run(c, f, 14);
+    assert.ok(c.seen.has(id), `${id}: seen once it has gone`);
+  }
+});
+
+test('new cards: no wall card in the browser game, no numbers card with numbers off', () => {
+  let c = new Coach(seenAllBut('fence')), f = newFacts();
+  midWave(f); f.vr = false; f.iceLevel = 9; run(c, f, 2);
+  assert.equal(idOf(c), null);
+  c = new Coach(seenAllBut('numbers')); f = newFacts();
+  midWave(f); c.begin(f); f.numbers = false; f.kills = 3; run(c, f, 2);
+  assert.equal(idOf(c), null);
 });

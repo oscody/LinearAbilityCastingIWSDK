@@ -202,3 +202,12 @@ test('after the core alone, ice still puts a burning fire out for a while, but o
   p.step(FIRE_PUZZLE.thaw + 1);
   assert.equal(p.frozenCount, 0, 'and they come back');
 });
+
+test('a frozen fire that thaws while the altar is sealed is counted once', async () => {
+  const { FirePuzzle, FIRE_PUZZLE } = await import('../src/puzzles/firePuzzle.js');
+  const p = new FirePuzzle([{ x: 0, z: 0 }, { x: 5, z: 0 }]);
+  p.freeze(0, 1);
+  for (let t = 0; t < 3; t += 1 / 60) p.step(1 / 60);
+  assert.equal(p.thaws, 1);
+  assert.ok(FIRE_PUZZLE.thaw > 0);
+});
