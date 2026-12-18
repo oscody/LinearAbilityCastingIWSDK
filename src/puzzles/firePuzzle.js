@@ -6,12 +6,16 @@
  * `FIRE_PUZZLE.thaw` seconds. Freeze all of them at once and the seal goes
  * out: the altar opens, but its power waits for the wave to be cleared (owner
  * 2026-12-14: "you open the altar but it only activates at the end of the
- * round"). Then touch its crystal to claim the power. A new wave relights the
- * fire after a claim. Dying (a restart) loses an open altar.
+ * round"). Then touch its crystal to claim the power. The fire relights
+ * `relight` seconds after the claim, or when the next wave starts if that is
+ * sooner (owner 2026-12-18: "in between round 1 and 2 the fire doesn't reset":
+ * it used to wait for the next wave, and with a 4 s break the claim usually
+ * came after that wave had begun, so the fires stayed out for a whole round).
+ * Dying (a restart) loses an open altar.
  *
  *   sealed --all frozen--> open --wave cleared--> ready --claim--> spent
  *     ^                                                              |
- *     +------------------- next wave starts -------------------------+
+ *     +---------- `relight` s later, or the next wave starts --------+
  *
  * Once you have pillar ice (level 5+, `needsCore`), the fires are no longer
  * enough on their own (owner 2026-12-14: "doing puzzle 1 ... open the center
@@ -43,6 +47,8 @@ export const FIRE_PUZZLE = Object.freeze({
   warn: 3,
   /** The first pillar level: from here on the fires leave the altar empty. */
   pillarLevel: 5,
+  /** Seconds after a claim before the fires light again (time for the crush and its blast). */
+  relight: 3,
 });
 
 /**
@@ -84,10 +90,15 @@ export class FirePuzzle {
     this.both = false;
     /** The core alone opened it: the fires were never put out, so they keep burning. */
     this.byCore = false;
+    /** Seconds until a spent altar's fire lights again. */
+    this.relightIn = 0;
+    /** Claimed since the last wave started (the claiming hand glows until then). */
+    this.fresh = false;
     /** Counters for sounds and tests (only ever go up). */
     this.freezes = this.freezes ?? 0;
     this.opens = this.opens ?? 0;
     this.claims = this.claims ?? 0;
+    this.relights = this.relights ?? 0;
   }
 
   /** Braziers frozen now. */
@@ -164,8 +175,13 @@ export class FirePuzzle {
     return best;
   }
 
-  /** Time passes: frozen braziers thaw while the altar is still sealed. */
+  /** Time passes: frozen braziers thaw while the altar is still sealed; a spent altar relights. */
   step(dt) {
+    if (this.state === ALTAR_STATE.spent) {
+      this.relightIn -= dt;
+      if (this.relightIn <= 0) this.relight();
+      return;
+    }
     if (!this.firesBurn) return;
     for (let i = 0; i < this.left.length; i++) this.left[i] = Math.max(0, this.left[i] - dt);
   }
@@ -194,22 +210,30 @@ export class FirePuzzle {
     return true;
   }
 
-  /** A new wave starts: after a claim the fire is lit again. */
+  /** The fire is lit again: every brazier burning, the altar sealed. */
+  relight() {
+    this.left.fill(0);
+    this.state = ALTAR_STATE.sealed;
+    this.both = false;
+    this.byCore = false;
+    this.relightIn = 0;
+    this.relights++;
+  }
+
+  /** A new wave starts: after a claim the fire is lit again (if it isn't already). */
   waveStarted() {
     // A completed pair keeps its bonus until claimed, even if the player waits.
     this.emptiedThisWave = false;
-    if (this.state === ALTAR_STATE.spent) {
-      this.left.fill(0);
-      this.state = ALTAR_STATE.sealed;
-      this.both = false;
-      this.byCore = false;
-    }
+    this.fresh = false;
+    if (this.state === ALTAR_STATE.spent) this.relight();
   }
 
   /** Touch the crystal. @returns {boolean} the power was claimed now */
   claim() {
     if (this.state !== ALTAR_STATE.ready) return false;
     this.state = ALTAR_STATE.spent;
+    this.relightIn = FIRE_PUZZLE.relight;
+    this.fresh = true;
     this.claims++;
     return true;
   }

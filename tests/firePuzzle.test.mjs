@@ -68,6 +68,29 @@ test('three frozen and one thawed does not open it', () => {
   assert.equal(p.state, ALTAR_STATE.sealed);
 });
 
+test('the fire relights a few seconds after a claim, whenever that is', () => {
+  const p = new FirePuzzle(SPOTS);
+  freezeAll(p);
+  p.waveCleared();
+  p.waveStarted(); // the break is short: the next wave is on before you reach the crystal
+  assert.equal(p.state, ALTAR_STATE.ready, 'unclaimed: the crystal waits, the fires stay out');
+  assert.equal(p.claim(), true);
+  assert.equal(p.fresh, true);
+  p.step(FIRE_PUZZLE.relight - 0.1);
+  assert.equal(p.state, ALTAR_STATE.spent, 'not at once: the crush and its blast play first');
+  p.step(0.2);
+  assert.equal(p.state, ALTAR_STATE.sealed, 'lit again in the same wave');
+  assert.equal(p.frozenCount, 0);
+  assert.equal(p.firesBurn, true);
+  assert.equal(p.relights, 1);
+  // ...so this wave's puzzle can be done too.
+  freezeAll(p);
+  assert.equal(p.state, ALTAR_STATE.open);
+  p.waveStarted();
+  assert.equal(p.fresh, false);
+  assert.equal(p.relights, 1, 'a wave starting does not relight an open altar');
+});
+
 test('the next wave relights the fire after a claim, not before', () => {
   const p = new FirePuzzle(SPOTS);
   freezeAll(p);

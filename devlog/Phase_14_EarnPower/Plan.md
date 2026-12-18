@@ -563,3 +563,39 @@ Owner: "the ice pillars for climbing the pillars should not last very long they 
 - Test: the ground round each step's foot is clear (six rays at the column's edge), as the far step now stands 1.8 m further out.
 - Left as is (design, owner to choose): one line across both marks raises both steps. The crack warning is unused now that `warn` is 0.
 - Browser console: no errors on a fresh load (two earlier ones came from a Chrome extension's messaging, not the game). Tests 235 pass; desktop 63/63.
+
+---
+
+# Fix: the fires relight after a claim (owner 2026-12-18)
+
+Owner, after playing on the Quest: "in between round 1 and 2 the fire doesn't reset."
+
+## What was happening
+
+- The fires only relit when a new wave started **and** the crystal had already been claimed.
+- The break between waves is 4 seconds, too short to walk to the altar and crush the crystal.
+- So the claim usually came after round 2 had begun, and the fires stayed out for the whole of round 2. They came back at round 3.
+- Checked in the browser as a level 1 player: claimed in the break, the fires relit at wave 2; claimed one second into wave 2, they stayed out all wave.
+
+## The fix
+
+- The fires relight **3 seconds after the claim**, whenever that is (`FIRE_PUZZLE.relight`). The 3 seconds leave room for the crush and its blast.
+- A wave starting still relights a spent altar if the 3 seconds are not up.
+- So a late claim no longer costs you that round's puzzle: freeze the four fires again in the same round and the next crystal is ready when the round is cleared.
+
+## Unchanged, by design
+
+- An **unclaimed** crystal waits, with the fires out, for as long as you leave it. Nothing is lost by waiting.
+- With pillar ice (level 5+), four frozen fires leave the altar empty until the ice core is set in. That also persists across rounds.
+
+## What else moved
+
+- Puzzle 2's core still moves to another pillar at the wave after a claim. `GameSystem` now counts claims for this, since the altar may already be sealed again by then.
+- The claiming hand still glows until the next wave starts (`firePuzzle.fresh`), not only while the altar is spent.
+
+## Checked (2026-12-18, desktop browser, headless)
+
+- Claimed in wave 2: spent for 3 s, then sealed with four fires burning. Froze them again in wave 2: open, then ready when wave 2 was cleared. The core's pillar moved at wave 3.
+- Claimed in the break: fires back as wave 2 began.
+- `tsc` clean; 291 unit tests pass (1 new); desktop play test and coach check pass.
+- **Not yet seen on the Quest.**

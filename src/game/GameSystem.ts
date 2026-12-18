@@ -23,7 +23,7 @@ import { GameState } from './GameState.js';
 import { HurtFlash } from './HurtFlash.js';
 import { Waves } from './waveRules.js';
 import { HEALTH_ORANGE_BELOW, HEALTH_RED_BELOW } from '../ui/hudRules.js';
-import { ALTAR_STATE, firePuzzle } from '../puzzles/firePuzzle.js';
+import { firePuzzle } from '../puzzles/firePuzzle.js';
 import { arenaExtras } from '../extras/extrasSpots.js';
 import { iceSteps } from '../puzzles/iceStep.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
@@ -61,6 +61,8 @@ export class GameSystem extends createSystem({}) {
   private points0 = 0;
   /** Phase 12 E3: ice walls smashed (a sound each). */
   /** Phase 12 E4: stalker landings on you so far. */
+  /** Phase 14: altar claims seen at the last wave start (a claim since then moves puzzle 2). */
+  private claims0 = 0;
   private landHits0 = 0;
   /** Phase 12 E5: bosses killed so far (health back for each). */
   private bossKills0 = 0;
@@ -181,7 +183,9 @@ export class GameSystem extends createSystem({}) {
         this.audio.play('waveStart');
         // Phase 14: after a claim, the braziers light again, and puzzle 2's core
         // comes back on another pillar.
-        const claimed = firePuzzle.state === ALTAR_STATE.spent;
+        // (Counted, not read from the altar: the fire may have relit already.)
+        const claimed = firePuzzle.claims !== this.claims0;
+        this.claims0 = firePuzzle.claims;
         firePuzzle.waveStarted();
         if (claimed) STAIRS.move(Math.random());
       } else if (event === 'cleared') {
@@ -313,6 +317,7 @@ export class GameSystem extends createSystem({}) {
     // Phase 14: a new game lights the braziers, seals the altar (an open one
     // is lost) and starts ice back at level 1.
     firePuzzle.reset();
+    this.claims0 = firePuzzle.claims;
     for (const s of iceSteps) s.reset(); // Phase 14 puzzle 2: the steps go back under the floor
     iceCore.reset(); // ...and the ice core back on the broken pillar
     deepFrost.reset(); // ...and no Deep Frost

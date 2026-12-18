@@ -745,7 +745,7 @@ export class AltarSystem extends createSystem({}) {
   /** 10x item 2: the claiming hand glows for the rest of the round, and flares on the first cast after. */
   private drawHand(dt: number): void {
     // Deep Frost keeps it glowing (deeper blue) until the power-up ends.
-    const on = (firePuzzle.state === ALTAR_STATE.spent || deepFrost.active) && this.castsAtClaim >= 0;
+    const on = (firePuzzle.fresh || deepFrost.active) && this.castsAtClaim >= 0;
     this.handGlowMaterial.color.copy(deepFrost.active ? DEEP : ICE);
     if (!on) { this.handGlow.visible = false; this.castsAtClaim = -1; this.flarePending = false; return; }
     if (this.flarePending && (this.aim?.casts ?? 0) > this.castsAtClaim) {
