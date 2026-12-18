@@ -59,6 +59,7 @@ const CSS = `
 #touch-ui .btn.down { background: rgba(90, 160, 220, 0.7); }
 #touch-ui .cast { width: 96px; height: 96px; right: calc(26px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); font-size: 18px; }
 #touch-ui .jump { width: 62px; height: 62px; right: calc(136px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); }
+#touch-ui .dash { width: 58px; height: 58px; right: calc(206px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); border-color: rgba(255, 166, 58, 0.8); }
 #touch-ui .up { width: 48px; height: 48px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(142px + env(safe-area-inset-bottom)); font-size: 22px; }
 #touch-ui .down-lv { width: 48px; height: 48px; right: calc(100px + env(safe-area-inset-right)); bottom: calc(118px + env(safe-area-inset-bottom)); font-size: 22px; }
 #touch-ui .claim { width: 80px; height: 80px; right: calc(150px + env(safe-area-inset-right)); bottom: calc(110px + env(safe-area-inset-bottom));
@@ -101,6 +102,7 @@ export class TouchControls {
     this.root.appendChild(this.base);
     this.hold(this.div('btn cast', 'Cast'), (on) => { browserPlay.trigger = on ? 1 : 0; });
     this.hold(this.div('btn jump', 'Jump'), (on) => { pad.buttons[0].pressed = on; pad.buttons[0].value = on ? 1 : 0; });
+    this.tap(this.div('btn dash', 'Dash'), () => { browserPlay.dashTapped = true; });
     this.tap(this.div('btn up', '+'), () => { browserPlay.levelStep = 1; });
     this.tap(this.div('btn down-lv', '−'), () => { browserPlay.levelStep = -1; });
     this.claimBtn = this.div('btn claim', 'Claim');

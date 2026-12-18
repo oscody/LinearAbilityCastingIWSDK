@@ -25,6 +25,7 @@ import { impField } from '../imps/impField.js';
 import { firePuzzle } from '../puzzles/firePuzzle.js';
 import { arenaExtras } from '../extras/extrasSpots.js';
 import { iceCore } from '../puzzles/iceCore.js';
+import { dash } from '../player/dashRules.js';
 import { bodyOf, Coach, newFacts } from './coachRules.js';
 import { SKIP_TITLE, TitleSystem } from './TitleSystem.js';
 
@@ -183,6 +184,7 @@ export class CoachSystem extends createSystem({}) {
     f.novas = arenaExtras.novas;
     f.thaws = (firePuzzle as unknown as { thaws?: number }).thaws ?? 0;
     f.vr = !inBrowserGame(this.world);
+    f.dashes = dash.dashes;
     f.numbers = damageNumbers.enabled;
     f.bruiser = false; f.stalker = false; f.boss = false;
     f.bruiserSwing = false; f.stalkerMark = false; f.bossAttack = 0;

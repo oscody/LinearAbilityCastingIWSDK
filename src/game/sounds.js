@@ -183,6 +183,18 @@ export function whoosh(sr) {
   return normalize(x);
 }
 
+/** The dash: a quick breath of air that rises and cuts off. */
+export function dash(sr) {
+  const len = 0.26, n = Math.floor(sr * len), x = noiseBuf(n, 211);
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    const u = i / n, hz = 500 + 3800 * u * u;
+    y += (1 - Math.exp((-2 * Math.PI * hz) / sr)) * (x[i] - y);
+    x[i] = y * Math.sin(Math.PI * Math.sqrt(u)) ** 1.5;
+  }
+  return normalize(x);
+}
+
 /** Ice breaking (a bruiser smashes a wall; a bolt hits one, pitched up). */
 export function iceSmash(sr) {
   const len = 0.65, n = Math.floor(sr * len), x = new Float32Array(n), r = noise(79);
@@ -443,6 +455,7 @@ export const SOUNDS = Object.freeze({
   heavyStep: { make: heavyStep, volume: 0.41 },
   growl: { make: growl, volume: 0.37 },
   whoosh: { make: whoosh, volume: 0.39 },
+  dash: { make: dash, volume: 0.36 },
   iceSmash: { make: iceSmash, volume: 0.63 },
   stalkerHiss: { make: stalkerHiss, volume: 0.51 },
   // Ice 10×: freezing and shattering (heard often: under the boss's blows).

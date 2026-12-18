@@ -26,6 +26,8 @@ export const browserPlay = {
   nearAltar: false,
   /** Phase 14 puzzle 2: standing by the ice core (F or the Claim button takes it). */
   nearCore: false,
+  /** A press of Shift / the Dash button since the last frame, used up by DashSystem. */
+  dashTapped: false,
   /** Level change asked for this frame (+1 / -1), used up by AimSystem. */
   levelStep: 0,
   /** Set by BrowserPlaySystem: leave browser play (the menu's "Leave game"). */
@@ -37,6 +39,7 @@ export function clearBrowserInput(): void {
   browserPlay.trigger = 0;
   browserPlay.claim = false;
   browserPlay.claimTapped = false;
+  browserPlay.dashTapped = false;
   browserPlay.levelStep = 0;
 }
 

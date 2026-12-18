@@ -235,6 +235,7 @@ export class BrowserPlaySystem extends createSystem({}) {
     // Before mouse capture (or if it was denied), Escape has no lock to release.
     if (e.code === 'Escape') this.title?.pause();
     else if (e.code === 'KeyF') { browserPlay.claim = true; browserPlay.claimTapped = true; }
+    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') browserPlay.dashTapped = true;
     else if (e.code === 'KeyE') browserPlay.levelStep = 1;
     else if (e.code === 'KeyQ') browserPlay.levelStep = -1;
   };

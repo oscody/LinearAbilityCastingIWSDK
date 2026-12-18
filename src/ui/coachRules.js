@@ -39,6 +39,8 @@ export const newFacts = () => ({
   vr: true, numbers: true,
   /** One is alive now. */
   bruiser: false, stalker: false, boss: false,
+  /** Dashes since load. */
+  dashes: 0,
 });
 
 /** The first level whose ice is pillars (same as `FIRE_PUZZLE.pillarLevel`; a test checks it). */
@@ -176,6 +178,12 @@ export const CARDS = Object.freeze([
     // enemy goes off at once, and the card then said it was awake).
     when: (f, b) => f.runeArms > b.runeArms && f.runesAwake > 0,
     done: (f) => f.runesAwake === 0,
+  },
+  // The dash (owner 2026-12-18), once the first fight is under way.
+  {
+    id: 'dash', rank: TIP, time: 12, title: 'Dash',
+    body: { vr: 'Click the left stick in to dash the way you push it. The orange arc holds two dashes.', desk: 'Press Shift to dash the way you are walking. The orange bar holds two dashes.', touch: 'Tap Dash to dash the way you are walking. The orange bar holds two dashes.' },
+    when: (f) => !f.before && !f.onBreak && f.kills > 0, done: (f, f0) => f.dashes > f0.dashes,
   },
   // Owner 2026-12-18: the things nothing explained.
   {

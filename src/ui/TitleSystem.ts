@@ -32,6 +32,7 @@ import { FrameUniformSystem } from '../core/FrameUniformSystem.js';
 import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
+import { DashSystem } from '../player/DashSystem.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
 import { damageNumbers } from '../imps/damageNumbers.js';
 import { AltarSystem } from '../puzzles/AltarSystem.js';
@@ -207,7 +208,7 @@ export class TitleSystem extends createSystem({}) {
       w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem),
       w.getSystem(ImpSystem), w.getSystem(GameSystem), w.getSystem(AltarSystem),
       w.getSystem(IceStepSystem), w.getSystem(IceCoreSystem), w.getSystem(ArenaExtrasSystem), w.getSystem(LocomotionSystem),
-      w.getSystem(SlideSystem), w.getSystem(TurnSystem), w.getSystem(TeleportSystem),
+      w.getSystem(SlideSystem), w.getSystem(TurnSystem), w.getSystem(TeleportSystem), w.getSystem(DashSystem),
     ]) {
       if (!s || s.isPaused) continue;
       s.stop();

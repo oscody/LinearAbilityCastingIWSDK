@@ -148,7 +148,7 @@
     <div class="row"><div class="key"><span class="key-text">B</span></div><span class="what">Spell menu</span></div>
     <div class="row"><div class="key"><span class="key-text">A</span></div><span class="what">Jump</span></div>
     <div class="row"><div class="key"><span class="key-text">Y / X</span></div><span class="what">Spell level up / down</span></div>
-    <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk</span></div>
+    <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk. Click it in to dash</span></div>
     <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings, lanes and marks</span></div>
   </div>
   <div id="desk-controls" class="controls" style="display: none">
@@ -156,7 +156,7 @@
     <div class="row"><div class="key"><span class="key-text">Power up</span></div><span class="what">Put out 4 fires, then claim the crystal</span></div>
     <div class="row"><div class="key"><span class="key-text">Click</span></div><span class="what">Lock the mouse to look around</span></div>
     <div class="row"><div class="key"><span class="key-text">Mouse</span></div><span class="what">Hold, let go to cast. Longer is stronger</span></div>
-    <div class="row"><div class="key"><span class="key-text">W A S D</span></div><span class="what">Walk</span></div>
+    <div class="row"><div class="key"><span class="key-text">W A S D</span></div><span class="what">Walk. Shift to dash</span></div>
     <div class="row"><div class="key"><span class="key-text">Space</span></div><span class="what">Jump</span></div>
     <div class="row"><div class="key"><span class="key-text">E / Q</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">F</span></div><span class="what">Hold at the altar to claim</span></div>
@@ -167,7 +167,7 @@
     <div class="row"><div class="key"><span class="key-text">Goal</span></div><span class="what">Clear each wave. Boss every third one</span></div>
     <div class="row"><div class="key"><span class="key-text">Power up</span></div><span class="what">Put out 4 fires, then claim the crystal</span></div>
     <div class="row"><div class="key"><span class="key-text">Left side</span></div><span class="what">Walk (the stick appears where you touch)</span></div>
-    <div class="row"><div class="key"><span class="key-text">Right side</span></div><span class="what">Swipe to look</span></div>
+    <div class="row"><div class="key"><span class="key-text">Right side</span></div><span class="what">Swipe to look. Dash button to dash</span></div>
     <div class="row"><div class="key"><span class="key-text">Cast</span></div><span class="what">Hold, let go to cast. Longer is stronger</span></div>
     <div class="row"><div class="key"><span class="key-text">+ / -</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">Claim</span></div><span class="what">Hold at the altar</span></div>
