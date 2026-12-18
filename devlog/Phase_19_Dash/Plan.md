@@ -33,3 +33,34 @@ Owner, 2026-12-18: "lets implement dash". Owner's choices: a quick slide (not a 
 | Dash while paused | none |
 
 - **Quest: not checked.** The headset refused to start VR ("NotSupportedError: The specified session configuration is not supported"); a Guardian dialog had been in front earlier. Open: the stick click, the vignette and comfort at 14 m/s, the orange arc, frame time. The hint cards' Quest check (Phase 17) is open for the same reason.
+
+---
+
+# Dodge window and the perfect dodge (owner 2026-12-18)
+
+- **Dodge window:** for 0.25 s from the start of a dash, attacks miss you; after a dodge nothing hurts for 0.35 s.
+- **Perfect dodge:** dash when an attack is about to land (within 0.25 s) and:
+  - the dash is given back (stamina +0.5, no wait),
+  - your next ice cast within 5 s does 1.5 x damage (on top of an overcharge),
+  - DODGE! in gold in front of your eyes, a bright chime, a doubled buzz. One reward a dash.
+- "About to land" (`attackComing`): an imp in reach whose swing is due, a bruiser's or boss's raised swing about to fall, a stalker about to land on you. The boss's slam, bolts and charge only count through the window.
+- **Taught by:** a "Dodge with the dash" card (after you have dashed once and then get hurt), a "Dodged!" card on the first dodge, "or dash as it lands" added to the bruiser, stalker and boss slam warnings, and "A dash dodges" on the how-to-play screen.
+
+## Found while checking
+
+The first version rewarded only a hit that landed inside the window. In a browser fight (six imps round the player, dashing whenever ready) that gave 0 dodges in 8 dashes and 42 hits taken: the dash is out of reach before the blow falls. Hence the "about to land" rule above.
+
+## Checks
+
+- 308 unit tests (4 more), `tsc` clean, desktop play test and coach check pass.
+- Browser fight, headless:
+
+| Check | Result |
+| --- | --- |
+| Standing in six imps, no dash, 6 s | 11 hits, 99 health lost |
+| Dashing whenever ready | 2 dodges in 4 dashes (4.2 s), DODGE! shown, stamina given back |
+| A dash with nobody near | no dodge, stamina 1 to 0.5 |
+| Ice cast after a dodge, then a plain one | 60 damage, then 40 |
+
+- **Quest: not checked.** The Guardian dialog is in front on the headset again and VR will not start.
+- Open: whether dodging is too easy when surrounded (a swing is nearly always due, so most dashes there are free).

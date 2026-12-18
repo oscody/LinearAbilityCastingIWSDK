@@ -18,6 +18,13 @@ export const DASH = Object.freeze({
   refill: 0.2,
   /** The stick counts as pushed past this (else you dash the way you look). */
   stick: 0.3,
+  /** The dodge window (owner 2026-12-18): for this long from the start of a dash, attacks miss you. */
+  dodge: 0.25,
+  /** After a dodge, nothing hurts for this long (the same swing can't catch you as the window shuts). */
+  dodgeSafe: 0.35,
+  /** A dodge's reward: your next ice cast within `edgeTime` s does `edgePower` x damage (and the dash is given back). */
+  edgeTime: 5,
+  edgePower: 1.5,
   /** The comfort vignette's strength while dashing (0..1), headset only. */
   vignette: 0.85,
 });
@@ -35,6 +42,42 @@ export class Dash {
     /** Since made: dashes, and presses with too little stamina. */
     this.dashes = 0;
     this.refusals = 0;
+    /** Seconds of the dodge window left, and whether this dash has dodged already (one reward a dash). */
+    this.dodgeLeft = 0;
+    this.rewarded = false;
+    /** Seconds the dodge's reward (a stronger next cast) still waits to be used. */
+    this.edge = 0;
+    /** Since made: attacks dodged, and stronger casts used. */
+    this.dodges = 0;
+    this.edges = 0;
+  }
+
+  /** Attacks miss you now. */
+  get dodging() {
+    return this.dodgeLeft > 0;
+  }
+
+  /**
+   * An attack landed on you inside the dodge window: it misses. The first one
+   * each dash gives the dash back and makes your next ice cast stronger.
+   * @returns {boolean} this was the rewarded one
+   */
+  dodged() {
+    if (this.dodgeLeft <= 0 || this.rewarded) return false;
+    this.rewarded = true;
+    this.dodges++;
+    this.stamina = Math.min(1, this.stamina + DASH.cost);
+    this.wait = 0;
+    this.edge = DASH.edgeTime;
+    return true;
+  }
+
+  /** An ice cast goes off. @returns {number} its damage multiplier (1, or the dodge's reward, used up) */
+  takeEdge() {
+    if (this.edge <= 0) return 1;
+    this.edge = 0;
+    this.edges++;
+    return DASH.edgePower;
   }
 
   get active() {
@@ -59,6 +102,8 @@ export class Dash {
     this.dz = dz / len;
     this.stamina = Math.max(0, this.stamina - DASH.cost);
     this.left = DASH.time;
+    this.dodgeLeft = DASH.dodge;
+    this.rewarded = false;
     this.wait = DASH.refillDelay;
     this.dashes++;
     return true;
@@ -66,6 +111,8 @@ export class Dash {
 
   /** @returns {boolean} the dash ended in this step */
   step(dt) {
+    if (this.dodgeLeft > 0) this.dodgeLeft = Math.max(0, this.dodgeLeft - dt);
+    if (this.edge > 0) this.edge = Math.max(0, this.edge - dt);
     if (this.left > 0) {
       this.left = Math.max(0, this.left - dt);
       return this.left === 0;
@@ -80,6 +127,8 @@ export class Dash {
     this.stamina = 1;
     this.left = 0;
     this.wait = 0;
+    this.dodgeLeft = 0;
+    this.edge = 0;
   }
 }
 

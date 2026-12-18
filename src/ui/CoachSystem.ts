@@ -185,6 +185,8 @@ export class CoachSystem extends createSystem({}) {
     f.thaws = (firePuzzle as unknown as { thaws?: number }).thaws ?? 0;
     f.vr = !inBrowserGame(this.world);
     f.dashes = dash.dashes;
+    f.dodges = dash.dodges;
+    f.hurts = s.getValue(GameState, 'hitsTaken') ?? 0;
     f.numbers = damageNumbers.enabled;
     f.bruiser = false; f.stalker = false; f.boss = false;
     f.bruiserSwing = false; f.stalkerMark = false; f.bossAttack = 0;

@@ -29,8 +29,8 @@ export const TINT_COLORS = Object.freeze(['#ffffff', '#9fe4ff', '#fff04a', '#c58
 export const HIT = Object.freeze({ shatter: 1, combo: 2, kill: 4, froze: 8 });
 
 /** The words a number can carry, and what joins a word to its value. */
-export const WORD = Object.freeze({ none: 0, shatter: 1, combo: 2, kill: 3, frozen: 4, chain: 5, total: 6 });
-export const WORDS = Object.freeze(['', 'SHATTER!', 'COMBO!', 'KILL', 'FROZEN', 'CHAIN', 'TOTAL']);
+export const WORD = Object.freeze({ none: 0, shatter: 1, combo: 2, kill: 3, frozen: 4, chain: 5, total: 6, dodge: 7 });
+export const WORDS = Object.freeze(['', 'SHATTER!', 'COMBO!', 'KILL', 'FROZEN', 'CHAIN', 'TOTAL', 'DODGE!']);
 export const SEP = Object.freeze({ none: 0, plus: 1, times: 2 });
 
 export const DMG = Object.freeze({
@@ -312,6 +312,13 @@ export class DamageNumbers {
     this.life[k] = life;
     this.side[k] = 0; this.drift[k] = 0;
     this.labels++;
+    return k;
+  }
+
+  /** You dodged an attack: DODGE! in front of your eyes, at (x, y, z). */
+  dodged(x, y, z) {
+    const k = this.label(x, y, z, WORD.dodge, SEP.none, 0, TINT.gold, 1, this.c.hurtLife);
+    if (k >= 0) { this.fixed[k] = this.c.hurtSize * 1.6; this.rise[k] = this.c.hurtSize * 2.5; }
     return k;
   }
 

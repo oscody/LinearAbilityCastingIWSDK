@@ -78,6 +78,7 @@ export class DashSystem extends createSystem({}) {
     this.dir.applyQuaternion(p.getMovementReferenceQuaternion(this.quat));
     if (dash.start(this.dir.x, this.dir.z)) {
       this.game?.audio.play('dash');
+      this.game?.dashStarted(); // an attack about to land: a dodge
       this.buzz(0.9, 90);
     } else if (!dash.active) {
       // "No": short and soft, twice (lesson 6.7).

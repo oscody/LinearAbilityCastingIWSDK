@@ -50,6 +50,7 @@ import { DecalType } from '../effects/GroundDecals.js';
 import { getColor } from '../utils/color.js';
 import { ChargeRing } from './ChargeRing.js';
 import { borrowedSpell, isBuilt, levelValue, maxLevel, minLevel } from '../config/levels.js';
+import { dash } from '../player/dashRules.js';
 import { acrossLine, aimTarget, resolveAim, twisted } from './aimMath.js';
 import { ICE_WALL } from '../config/iceWall.js';
 import { AimState } from './AimState.js';
@@ -948,7 +949,9 @@ export class AimSystem extends createSystem({}) {
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const over = this.overcharge === 1;
       if (!over && this.chargeOpen >= 2 && this.chargeTier === this.chargeOpen - 1) this.fullCasts++;
-      const power = over ? CHARGE.overPower : 1;
+      // A dodge's reward (the dash): this ice cast hits harder, on top of an overcharge.
+      const edge = this.element === 'ice' ? dash.takeEdge() : 1;
+      const power = (over ? CHARGE.overPower : 1) * edge;
       const range = this.rangeConfig.range;
       const handBolt = this.form === 'spark' || isHeldForm(this.form);
       if (handBolt) this.aimHandPose(this.shownHandOrigin, this.shownHandDir, range);
@@ -958,7 +961,8 @@ export class AimSystem extends createSystem({}) {
           ? this.castSystem.cast(this.poseOrigin, this.poseDir, this.poseDistance, this.level, this.element, this.handPose)
           : this.castSystem.cast(this.shownOrigin, this.shownDirection, this.shownDistance, this.cast.level, this.cast.element, this.floorPose());
       // Phase 14: an overcharged cast hits harder (Ability.power scales its damage keys).
-      if (over && spawned && 'power' in spawned) spawned.power = power;
+      if (power !== 1 && spawned && 'power' in spawned) spawned.power = power;
+      if (edge !== 1) { this.chargeFlash = 1; this.buzz(0.8, 80); }
       if (over) { this.overcharges++; this.chargeFlash = 1; this.onOvercharge?.(); this.buzz(1, 120); }
       // Phase 12 E2: tell ice it is a fence (it lays its pillars evenly along it).
       if (spawned && this.shownAcross) (spawned as unknown as { across: boolean }).across = true;

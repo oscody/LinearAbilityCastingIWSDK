@@ -190,6 +190,8 @@ test('new cards: each shows on its own trigger and not before', async () => {
   assert.equal(FENCE_LEVEL, ICE_WALL.acrossFrom);
   const cases = [
     ['dash', (f) => { f.kills = 1; }],
+    ['dodge', (f) => { f.dashes = 1; f.hurts = 1; }],
+    ['dodged', (f) => { f.dodges = 1; }],
     ['pillars', (f) => { f.iceLevel = PILLAR_LEVEL; }],
     ['fence', (f) => { f.iceLevel = FENCE_LEVEL; }],
     ['deepFrostHow', (f) => { f.iceLevel = PILLAR_LEVEL; f.onBreak = true; }],

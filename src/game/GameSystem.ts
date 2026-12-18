@@ -12,10 +12,12 @@ import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
 import { GameAudio, type SoundName } from './GameAudio.js';
+import { LEAP } from '../enemies/stalkerLeap.js';
+import { DASH, dash } from '../player/dashRules.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
-import { impAttacks, takeHits } from './gameRules.js';
+import { impAttacks, takeHits, attackComing } from './gameRules.js';
 import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
 import { isAngry } from '../enemies/bossAttacks.js';
 import { EnemyEars } from '../enemies/enemySounds.js';
@@ -241,6 +243,13 @@ export class GameSystem extends createSystem({}) {
       this.you.health = Math.min(GAME.maxHealth, this.you.health + GAME.bossHeal);
       this.buzz(0.8, 250); // its death sound comes from the ears above
     }
+    // The dash's dodge window (owner 2026-12-18): an attack that lands inside it misses.
+    // (Only a hit that would hurt: not one inside the safe time after the last hit.)
+    if (hits > 0 && dash.dodging && this.you.safe - dt <= 0) {
+      hits = 0;
+      this.you.safe = DASH.dodgeSafe;
+      if (dash.dodged()) this.showDodge();
+    }
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
     if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
@@ -360,6 +369,29 @@ export class GameSystem extends createSystem({}) {
     this.bestWave = wave;
     this.state.setValue(GameState, 'bestWave', wave);
     try { localStorage.setItem(BEST_WAVE_KEY, String(wave)); } catch { /* private mode */ }
+  }
+
+  /**
+   * The dash just started: if an attack was about to land on you, that is a
+   * dodge (the dash is given back, the next ice is stronger). Most dodges are
+   * this one: a 4 m dash is out of reach before the blow falls, so the dodge
+   * window alone hardly ever saw a hit (found in a browser fight, 2026-12-18).
+   */
+  dashStarted(): void {
+    const p = impField.pool;
+    if (!p) return;
+    this.camera.getWorldPosition(_head);
+    if (attackComing(p, _head.x, _head.z, GAME.impReach, DASH.dodge, GAME.dodge, LEAP) && dash.dodged()) this.showDodge();
+  }
+
+  /** DODGE! in front of your eyes, a bright chime, a doubled buzz (lesson 6.11). */
+  private showDodge(): void {
+    this.camera.getWorldPosition(_head);
+    this.camera.getWorldDirection(_look);
+    damageNumbers.dodged(_head.x + _look.x * DMG.hurtAhead, _head.y + _look.y * DMG.hurtAhead - DMG.hurtBelow * 0.5, _head.z + _look.z * DMG.hurtAhead);
+    this.audio.play('uiConfirm', 1.2, 1.5);
+    this.buzz(0.9, 90);
+    setTimeout(() => this.buzz(0.9, 90), 140);
   }
 
   private buzz(strength: number, ms: number): void {

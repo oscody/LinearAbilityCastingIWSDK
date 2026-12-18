@@ -39,8 +39,8 @@ export const newFacts = () => ({
   vr: true, numbers: true,
   /** One is alive now. */
   bruiser: false, stalker: false, boss: false,
-  /** Dashes since load. */
-  dashes: 0,
+  /** Since load: dashes, attacks dodged with one, times you were hurt. */
+  dashes: 0, dodges: 0, hurts: 0,
 });
 
 /** The first level whose ice is pillars (same as `FIRE_PUZZLE.pillarLevel`; a test checks it). */
@@ -95,9 +95,9 @@ export const CARDS = Object.freeze([
   },
 
   // Warnings: short, because you have to move now.
-  { id: 'bruiser', rank: WARN, time: 3.5, title: 'Big swing!', body: 'Arms up means a heavy hit. Step back.', when: (f) => f.bruiserSwing },
-  { id: 'stalker', rank: WARN, time: 3.5, title: 'It\'s leaping at you!', body: 'Move off the mark on the floor.', when: (f) => f.stalkerMark },
-  { id: 'bossSlam', rank: WARN, time: 3.5, title: 'Boss slam!', body: 'Get out of the ring before it fills.', when: (f) => f.bossAttack === 1 },
+  { id: 'bruiser', rank: WARN, time: 3.5, title: 'Big swing!', body: 'Arms up means a heavy hit. Step back, or dash as it lands.', when: (f) => f.bruiserSwing },
+  { id: 'stalker', rank: WARN, time: 3.5, title: 'It\'s leaping at you!', body: 'Move off the mark on the floor, or dash as it lands.', when: (f) => f.stalkerMark },
+  { id: 'bossSlam', rank: WARN, time: 3.5, title: 'Boss slam!', body: 'Get out of the ring before it fills. A dash gets you clear.', when: (f) => f.bossAttack === 1 },
   { id: 'bossBolts', rank: WARN, time: 3.5, title: 'Boss bolts!', body: 'Move sideways to dodge them.', when: (f) => f.bossAttack === 2 },
   { id: 'bossCharge', rank: WARN, time: 3.5, title: 'Boss charge!', body: 'Step sideways out of the lane.', when: (f) => f.bossAttack === 3 },
 
@@ -184,6 +184,16 @@ export const CARDS = Object.freeze([
     id: 'dash', rank: TIP, time: 12, title: 'Dash',
     body: { vr: 'Click the left stick in to dash the way you push it. The orange arc holds two dashes.', desk: 'Press Shift to dash the way you are walking. The orange bar holds two dashes.', touch: 'Tap Dash to dash the way you are walking. The orange bar holds two dashes.' },
     when: (f) => !f.before && !f.onBreak && f.kills > 0, done: (f, f0) => f.dashes > f0.dashes,
+  },
+  {
+    id: 'dodge', rank: TIP, time: 10, title: 'Dodge with the dash',
+    body: 'Dash just as an attack lands and it misses you. A dodge gives the dash back and powers up your next ice.',
+    when: (f, b) => f.dashes > 0 && f.hurts > b.hurts, done: (f, f0) => f.dodges > f0.dodges,
+  },
+  {
+    id: 'dodged', rank: TIP, time: 7, title: 'Dodged!',
+    body: 'Your dash came back, and your next ice cast hits harder. Use it within a few seconds.',
+    when: (f, b) => f.dodges > b.dodges,
   },
   // Owner 2026-12-18: the things nothing explained.
   {

@@ -55,3 +55,65 @@ test('a zero direction does nothing; reset fills up and stops a dash', () => {
   assert.ok(!d.active);
   assert.equal(d.stamina, 1);
 });
+
+// Owner 2026-12-18: the dodge window and its reward.
+test('attacks miss for DASH.dodge seconds from the start of a dash, and no longer', () => {
+  const d = new Dash();
+  assert.ok(!d.dodging);
+  d.start(1, 0);
+  assert.ok(d.dodging);
+  run(d, DASH.dodge - 0.03);
+  assert.ok(d.dodging);
+  run(d, 0.06);
+  assert.ok(!d.dodging);
+  assert.equal(d.dodged(), false, 'too late: no reward');
+  assert.equal(d.dodges, 0);
+});
+
+test('a dodge gives the dash back and a stronger next cast, once a dash', () => {
+  const d = new Dash();
+  d.start(1, 0);
+  assert.equal(d.stamina, 0.5);
+  assert.ok(d.dodged());
+  assert.equal(d.stamina, 1);
+  assert.equal(d.dodged(), false, 'a second attack in the same dash: missed too, but no second reward');
+  assert.equal(d.dodges, 1);
+  assert.equal(d.takeEdge(), DASH.edgePower);
+  assert.equal(d.takeEdge(), 1, 'used up');
+  assert.equal(d.edges, 1);
+});
+
+test('the stronger cast runs out if it is not used; a new game clears it', () => {
+  const d = new Dash();
+  d.start(1, 0); d.dodged();
+  run(d, DASH.edgeTime + 0.1);
+  assert.equal(d.takeEdge(), 1);
+  d.start(1, 0); d.dodged(); d.reset();
+  assert.equal(d.takeEdge(), 1);
+  assert.ok(!d.dodging);
+});
+
+test('attackComing: an imp in reach about to swing, a wound-up swing, a stalker landing on you', async () => {
+  const { attackComing } = await import('../src/game/gameRules.js');
+  const { ImpPool } = await import('../src/imps/ImpPool.js');
+  const { KIND } = await import('../src/enemies/enemyKinds.js');
+  const { LEAP, LEAP_MARK, LEAP_AIR } = await import('../src/enemies/stalkerLeap.js');
+  const coming = (p) => attackComing(p, 0, 0, 1.0, DASH.dodge, 0.3, LEAP);
+  let p = new ImpPool(4);
+  assert.equal(coming(p), false, 'nobody');
+  let i = p.spawn(0.8, 0, 0, 100);
+  p.attackCd[i] = 0.6; assert.equal(coming(p), false, 'its swing is not due yet');
+  p.attackCd[i] = 0.1; assert.equal(coming(p), true, 'due inside the window');
+  p.x[i] = 3; assert.equal(coming(p), false, 'out of reach');
+  p.x[i] = 0.8; p.freeze[i] = 2; assert.equal(coming(p), false, 'frozen');
+  p = new ImpPool(4); i = p.spawn(1.0, 0, 0, 100, 0, KIND.bruiser);
+  p.attackCd[i] = 0; assert.equal(coming(p), false, 'a bruiser in reach only raises its arms');
+  p.windup[i] = 0.6; assert.equal(coming(p), false, 'arms up, but not yet');
+  p.windup[i] = 0.15; assert.equal(coming(p), true, 'the swing is about to fall');
+  p = new ImpPool(4); i = p.spawn(5, 0, 0, 100, 0, KIND.stalker);
+  p.leap[i] = LEAP_MARK; p.leapT[i] = 0; p.leapX[i] = 0.5; p.leapZ[i] = 0;
+  assert.equal(coming(p), false, 'just marked: too early');
+  p.leap[i] = LEAP_AIR; p.leapT[i] = LEAP.airTime - 0.1;
+  assert.equal(coming(p), true, 'about to land on you');
+  p.leapX[i] = 6; assert.equal(coming(p), false, 'landing somewhere else');
+});

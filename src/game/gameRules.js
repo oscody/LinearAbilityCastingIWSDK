@@ -83,3 +83,40 @@ export function takeHits(s, hits, dt, c, damage = 0) {
   s.safe = c.safeWindow;
   return true;
 }
+
+/**
+ * The dash's "perfect dodge" (owner 2026-12-18): is an attack about to land
+ * on you at (hx, hz)? True if, within `within` seconds, an enemy in reach
+ * would hit: one whose swing timer has nearly run out, a wound-up swing about
+ * to fall, or a stalker about to land on a mark you are standing in. Changes
+ * nothing. (The boss's slam, bolts and charge are not looked at here: the
+ * dodge window itself covers those.)
+ * @param {import('../imps/ImpPool.js').ImpPool} p
+ * @param {number} within seconds
+ * @param {{ markTime: number, airTime: number, hitRadius: number }} leap `LEAP`
+ * @returns {boolean}
+ */
+export function attackComing(p, hx, hz, reach, within, dodge, leap) {
+  for (let i = 0; i < p.max; i++) {
+    if (!p.alive[i] || p.dying[i] > 0) continue;
+    if (p.freeze && p.freeze[i] > 0) continue;
+    if (p.leap && p.leap[i]) {
+      // 1 = marking (then it flies), 2 = in the air.
+      const left = p.leap[i] === 1 ? leap.markTime - p.leapT[i] + leap.airTime : leap.airTime - p.leapT[i];
+      const ex = hx - p.leapX[i], ez = hz - p.leapZ[i];
+      if (left <= within && ex * ex + ez * ez <= leap.hitRadius * leap.hitRadius) return true;
+      continue;
+    }
+    if (p.atk && p.atk[i]) continue;
+    const dx = p.x[i] - hx, dz = p.z[i] - hz, dd = dx * dx + dz * dz;
+    const r = reach + (p.radius ? Math.max(0, p.radius[i] - IMPS.radius) : 0);
+    if (p.windup && p.windup[i] > 0) {
+      if (p.windup[i] <= within && dd <= (r + dodge) * (r + dodge)) return true;
+      continue;
+    }
+    if (dd > r * r || p.attackCd[i] > within) continue;
+    const wind = p.kind ? KINDS[p.kind[i]]?.windup ?? 0 : 0;
+    if (wind <= 0) return true; // (a kind with a wind-up only raises its arms now)
+  }
+  return false;
+}

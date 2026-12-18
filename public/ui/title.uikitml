@@ -149,7 +149,7 @@
     <div class="row"><div class="key"><span class="key-text">A</span></div><span class="what">Jump</span></div>
     <div class="row"><div class="key"><span class="key-text">Y / X</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">Left stick</span></div><span class="what">Walk. Click it in to dash</span></div>
-    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings, lanes and marks</span></div>
+    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings and marks. A dash dodges</span></div>
   </div>
   <div id="desk-controls" class="controls" style="display: none">
     <div class="row"><div class="key"><span class="key-text">Goal</span></div><span class="what">Clear each wave. Boss every third one</span></div>
@@ -160,7 +160,7 @@
     <div class="row"><div class="key"><span class="key-text">Space</span></div><span class="what">Jump</span></div>
     <div class="row"><div class="key"><span class="key-text">E / Q</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">F</span></div><span class="what">Hold at the altar to claim</span></div>
-    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings, lanes and marks</span></div>
+    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings and marks. A dash dodges</span></div>
     <div class="row"><div class="key"><span class="key-text">Esc</span></div><span class="what">Pause</span></div>
   </div>
   <div id="touch-controls" class="controls" style="display: none">
@@ -171,7 +171,7 @@
     <div class="row"><div class="key"><span class="key-text">Cast</span></div><span class="what">Hold, let go to cast. Longer is stronger</span></div>
     <div class="row"><div class="key"><span class="key-text">+ / -</span></div><span class="what">Spell level up / down</span></div>
     <div class="row"><div class="key"><span class="key-text">Claim</span></div><span class="what">Hold at the altar</span></div>
-    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings, lanes and marks</span></div>
+    <div class="row"><div class="key"><span class="key-text">Warnings</span></div><span class="what">Avoid glowing rings and marks. A dash dodges</span></div>
   </div>
   <div id="title-buttons" class="buttons">
     <div id="play-button" class="play"><span id="play-text" class="play-text">Play</span></div>
