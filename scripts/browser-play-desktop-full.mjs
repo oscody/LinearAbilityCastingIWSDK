@@ -171,8 +171,8 @@ await page.mouse.down(); await wait(900);
 check('holding the button aims', await ev(`${S('AimSystem')}.armed`));
 await page.screenshot({ path: OUT + 'full-03-aiming.png' });
 // Let go, then press again at once (no checks in between: they take time).
-await page.mouse.up(); await wait(150);
-await page.mouse.down(); await wait(250);
+await page.mouse.up(); await wait(60); // cooldowns are short now (0.25-0.5 s, 2026-12-18): press well inside one
+await page.mouse.down(); await wait(100);
 const afterCast = await ev(`(() => { const a = ${S('AimSystem')}; return { armed: a.armed, cooldown: a.cooldownLeft, notReady: a.notReady }; })()`);
 await page.mouse.up();
 check('letting go casts (a cooldown starts)', afterCast.cooldown > 0, `cooldown ${afterCast.cooldown.toFixed(2)} s`);

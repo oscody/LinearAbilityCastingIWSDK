@@ -23,7 +23,7 @@ import { isBuilt, levelValue, maxLevel } from '../config/levels.js';
  * cast, `backfireDamage` to you, a frost burst at your feet, and the cooldown.
  */
 export const CHARGE = Object.freeze({
-  stepTime: 0.45,
+  stepTime: 0.3, // owner 2026-12-18, faster fire: was 0.45
   overWait: 0.6,
   overWindow: 0.5,
   overPower: 1.5,

@@ -959,9 +959,11 @@ export class AimSystem extends createSystem({}) {
       if (over) { this.overcharges++; this.chargeFlash = 1; this.onOvercharge?.(); this.buzz(1, 120); }
       // Phase 12 E2: tell ice it is a fence (it lays its pillars evenly along it).
       if (spawned && this.shownAcross) (spawned as unknown as { across: boolean }).across = true;
-      // A spell that reports how long it stays on screen (ice) cools down from
-      // when it has gone; the others count from the cast, as in the source.
-      const lingers = spawned?.visibleDuration ?? 0;
+      // A spell that reports how long it stays on screen (ice pillars) cools
+      // down from when it has gone; the others count from the cast, as in the
+      // source. Shards count from the cast too (owner 2026-12-18: the same
+      // fire rate at every range).
+      const lingers = shard ? 0 : spawned?.visibleDuration ?? 0;
       const cooldown = DEBUG_NO_COOLDOWN ? 0 : lingers + this.cooldownSeconds();
       this.readyAt.set(this.cooldownKey, this.now + cooldown);
       this.cooldownTotals.set(this.cooldownKey, cooldown);

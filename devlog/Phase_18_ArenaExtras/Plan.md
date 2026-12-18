@@ -195,3 +195,23 @@ How: the game tab in Quest Browser, in VR, driven over DevTools (no reload of th
 - Whether sizes and colours read well in a real fight, and whether the word line is readable at range.
 - Sleeping runes and crystal look from standing height; the red number's place with a level head.
 - A level-headset frame-time run to compare with the log.
+
+---
+
+# Faster ice fire (owner 2026-12-18: "try it")
+
+A first try, to be judged by playing.
+
+| What | Was | Now |
+| --- | --- | --- |
+| Shard cooldowns, levels 1 to 5 | 0.5, 0.5, 0.6, 0.7, 0.9 s | 0.25, 0.25, 0.3, 0.35, 0.5 s |
+| When a shard's cooldown starts | when it lands | when you fire |
+| Charging, per level (`CHARGE.stepTime`, every spell) | 0.45 s | 0.3 s |
+| Pillars (levels 6 to 8) and the crown | | unchanged, apart from charging faster |
+
+- Measured in the desktop browser, tapping as fast as it will fire: 27 casts in 8 s, 0.3 s a shot (it was about 0.75 s).
+- Full charge to level 8 takes 2.1 s, not 3.15 s. The overcharge window opens 0.6 s after that, as before.
+- **Enemies and damage are not changed**, so the game is easier: a plain imp takes three level 1 shards, now under a second.
+- `browser-play-desktop-full.mjs`: its "press during the cooldown" check pressed after 150 + 250 ms; now 60 + 100 ms.
+- `tsc` clean, 291 unit tests, desktop play test and coach check pass.
+- **Not tried on the Quest**: the feel, and the frame time with shards this fast.

@@ -32,19 +32,20 @@ const NO_SHOCKWAVE = 0.01;
 export const LEVELS = {
   ice: [
     // 0-4 Shard: fired from the hand where it points (src/shards/ShardSystem.ts).
-    // `cooldown` counts from when the shard lands (owner 2026-12-13; it was
-    // from when its frost had gone).
+    // `cooldown` counts from the moment you fire (owner 2026-12-18, faster
+    // fire: it counted from when the shard landed, so long shots fired
+    // slower), and is about half what it was (0.5, 0.5, 0.6, 0.7, 0.9).
     // 0 Shard: one ice shard, like a bullet.
-    { form: 'shard', range: 8, cooldown: 0.5, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1, damage: 34, splash: 0, slow: 1.2 } },
+    { form: 'shard', range: 8, cooldown: 0.25, shard: { count: 1, speed: 32, shatter: false, frostTrail: false, size: 1, damage: 34, splash: 0, slow: 1.2 } },
     // 1 Shard: shatters into small ice spikes where it hits the floor.
-    { form: 'shard', range: 8.5, cooldown: 0.5, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
+    { form: 'shard', range: 8.5, cooldown: 0.25, shard: { count: 1, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 2 Shard: two shards.
-    { form: 'shard', range: 9, cooldown: 0.6, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
+    { form: 'shard', range: 9, cooldown: 0.3, shard: { count: 2, speed: 32, shatter: true, frostTrail: false, size: 1.1, damage: 40, splash: 1.0, slow: 1.6 } },
     // 3 Shard: + a frost trail on the floor under the path.
-    { form: 'shard', range: 9.5, cooldown: 0.7, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15, damage: 48, splash: 1.3, slow: 2.4 } },
+    { form: 'shard', range: 9.5, cooldown: 0.35, shard: { count: 2, speed: 30, shatter: true, frostTrail: true, size: 1.15, damage: 48, splash: 1.3, slow: 2.4 } },
     // 4 Shard spray (owner 2026-12-13): five shards fanned out from the hand, each
     // shattering where it lands. (Was a cone of frost; that code was removed, owner 2026-12-13.)
-    { form: 'shard', range: 10, cooldown: 0.9, shard: { count: 5, fan: 0.5, speed: 34, shatter: true, frostTrail: false, size: 0.9, damage: 40, splash: 0.8, slow: 2.0 } },
+    { form: 'shard', range: 10, cooldown: 0.5, shard: { count: 5, fan: 0.5, speed: 34, shatter: true, frostTrail: false, size: 0.9, damage: 40, splash: 0.8, slow: 2.0 } },
     // 5 Glacier, evolution: one pillar bursts out of the frozen floor at the end.
     {
       range: 10, cooldown: 1, damage: 60, lifetime: 2.8, freezeTime: 1.0,
