@@ -241,9 +241,10 @@ export class GameSystem extends createSystem({}) {
     const before = this.you.health;
     if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
       // Phase 18: a red number in front of your eyes shows what it took.
+      // Along where you are looking, up or down too (Quest 2026-12-17: placed
+      // level, it was 52 degrees out of view for a head tilted 38 degrees up).
       this.camera.getWorldDirection(_look);
-      const flat = Math.hypot(_look.x, _look.z) || 1;
-      damageNumbers.hurt(_head.x + (_look.x / flat) * DMG.hurtAhead, _head.y - DMG.hurtBelow, _head.z + (_look.z / flat) * DMG.hurtAhead,
+      damageNumbers.hurt(_head.x + _look.x * DMG.hurtAhead, _head.y + _look.y * DMG.hurtAhead - DMG.hurtBelow, _head.z + _look.z * DMG.hurtAhead,
         before - this.you.health);
       if (god) this.you.health = before;
       s.setValue(GameState, 'hitsTaken', (s.getValue(GameState, 'hitsTaken') ?? 0) + 1);

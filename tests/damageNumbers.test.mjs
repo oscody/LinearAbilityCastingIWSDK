@@ -215,6 +215,18 @@ test('TOTAL: a burst that hurts three or more enemies ends with one total over t
   assert.equal(n.totals, 1, 'once');
 });
 
+test('TOTAL: a fight with no pause still gets its totals (a burst is cut at totalMax)', () => {
+  const p = new ImpPool(8);
+  for (let k = 0; k < 4; k++) p.spawn(k * 2, 0, 0, 1e6);
+  const n = new DamageNumbers();
+  for (let t = 0; t < 4; t += 0.3) { // a hit round every 0.3 s for 4 s: never a 0.45 s gap
+    hitCircle(p, 0, 0, 100, { damage: 10 });
+    n.drain(p, flat, pointsOf);
+    for (let f = 0; f < 3; f++) n.step(0.1);
+  }
+  assert.ok(n.totals >= 2 && n.totals <= 4, `totals ${n.totals}`);
+});
+
 test('TOTAL: not for one or two enemies, and a drain does not count', () => {
   const p = new ImpPool(8);
   for (let k = 0; k < 4; k++) p.spawn(k * 2, 0, 0, 1000);

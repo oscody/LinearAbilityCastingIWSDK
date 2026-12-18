@@ -73,10 +73,13 @@ export const DMG = Object.freeze({
   sizeMin: 0.75,
   sizeMax: 1.8,
   lifeMax: 1.6,
-  /** TOTAL: hits no more than `totalGap` s apart are one burst; it shows
-   *  when the burst ends if it hurt `totalMin` enemies or more, this far
-   *  above them, for `totalLife` s. */
+  /** TOTAL: hits no more than `totalGap` s apart are one burst, and a burst
+   *  is never longer than `totalMax` s (Quest 2026-12-17: in a steady fight
+   *  the hits never paused, so the total never came). It shows when the
+   *  burst ends if it hurt `totalMin` enemies or more, this far above them,
+   *  for `totalLife` s. */
   totalGap: 0.45,
+  totalMax: 1.2,
   totalMin: 3,
   totalAbove: 1,
   totalLife: 1.7,
@@ -84,7 +87,7 @@ export const DMG = Object.freeze({
   labelLife: 1.4,
   /** Your own damage: digit height (metres), how far in front of your eyes
    *  and how far below them it starts, and its seconds. */
-  hurtSize: 0.055,
+  hurtSize: 0.075,
   hurtAhead: 1.3,
   hurtBelow: 0.34,
   hurtLife: 1.1,
@@ -213,6 +216,7 @@ export class DamageNumbers {
     this.totalSum = 0;
     this.totalX = 0; this.totalY = 0; this.totalZ = 0;
     this.totalT = 0;
+    this.totalAge = 0;
     /** TOTALs and loose labels shown since made (for tests). */
     this.totals = 0;
     this.labels = 0;
@@ -355,7 +359,7 @@ export class DamageNumbers {
       this.totals++;
     }
     if (n > 0) this.totalSeen.fill(0);
-    this.totalN = 0; this.totalSum = 0; this.totalX = 0; this.totalY = 0; this.totalZ = 0; this.totalT = 0;
+    this.totalN = 0; this.totalSum = 0; this.totalX = 0; this.totalY = 0; this.totalZ = 0; this.totalT = 0; this.totalAge = 0;
   }
 
   step(dt) {
@@ -366,7 +370,8 @@ export class DamageNumbers {
     }
     if (this.totalN > 0) {
       this.totalT += dt;
-      if (this.totalT > this.c.totalGap) this.endBurst();
+      this.totalAge += dt;
+      if (this.totalT > this.c.totalGap || this.totalAge > this.c.totalMax) this.endBurst();
     }
   }
 }

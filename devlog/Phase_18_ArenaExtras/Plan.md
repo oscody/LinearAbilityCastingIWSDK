@@ -150,3 +150,48 @@ Eight additions, all in the same one draw call.
 - **Quest check**: all sizes, whether the small word line reads at range, where the red number sits in the headset, and the frame time in a crowd.
 - A real crystal-to-rune chain was not played through; `CHAIN` was shown by calling it directly.
 - Up to 32 numbers at once; in a very big burst the oldest give way.
+
+---
+
+# Quest check (2026-12-17, Quest 3, driven from the Mac)
+
+How: the game tab in Quest Browser, in VR, driven over DevTools (no reload of the browser). The headset was **not worn and rested tilted 37.5 degrees up**, so frame times are not comparable with the level runs in `measurements/log.jsonl`, and nobody judged the look by eye. A simple auto-caster played: a cast every 0.65 s at the nearest enemy (shards at levels 2, 4, 5; ice lines at 7, 8), every 7th at a crystal.
+
+## Frame time (XR frame interval, ms)
+
+| Run | Mean | p95 | Worst | Over 14.5 ms | Draw calls |
+| --- | --- | --- | --- | --- | --- |
+| Arena, nothing happening, 12 s | 11.27 | 12.8 | 21.8 | 27 of 1076 | 63 |
+| Torture: 12 enemies all hit every 0.3 s, 32 numbers up, 12 s | 11.55 | 14.9 | 35 | 58 of 1048 | 85 |
+| Real play, wave 1 to 2, 50 s | 12.48 | 15.8 | 32.4 | 411 of 4040 | 169 (max 294) |
+| Real play again after the fixes, 50 s | 12.50 | 14.8 | 23 | 287 of 4037 | 180 (max 306) |
+
+- The idle arena matches the earlier level runs (11.16 to 11.23 ms), tilt caveat aside.
+- In real play the cost is the spells (draw calls go from 63 to about 300), as before; the numbers peaked at 23 quads in one draw call.
+
+## What worked
+
+- No errors or page exceptions in any run. One old warning (`toNonIndexed` on an icosahedron, `src/assets/ProceduralGeometry.js:262`), not from this phase.
+- The number shader was already built when VR started (0 programs added at the first hit).
+- Crystals: one shard each from the spawn lit and blasted all four, and each woke the rune beside it.
+- Frost rune with three enemies on it: all froze (imp 3.3 s, stalker 5.0 s, bruiser 1.5 s), three blue `25`s with `FROZEN`.
+- A real chain: three enemies on the sleeping east rune, one shard at the crystal beside it: blast, rune woke, storm went off, three yellow `110`s and `CHAIN x2`.
+- The pause menu drew in VR with the new button.
+- Numbers drew crisply in a headset screenshot, through a boss standing in front of them.
+
+## Found and fixed
+
+1. **TOTAL almost never showed in a steady fight.** A burst only ended after 0.45 s with no hit, and in the torture run the hits never paused: 1 total in 12 s. Now a burst is also cut at 1.2 s (`DMG.totalMax`). Unit test added.
+2. **The red "you were hurt" number could be out of view.** It was placed level in front of you; with the head 38 degrees up it was 52 degrees from the centre of view. Now it follows where you look: 14 degrees below centre in the same pose. Lesson 3.20 in VR_BEST_PRACTICES.md.
+3. **The red number was small** (about 2.4 degrees tall in the screenshot). Raised from 5.5 cm to 7.5 cm.
+
+## Not bugs, worth knowing
+
+- In real play only 2 of 9 shots at crystals lit one. Enemies crowding the (standing still, unhurt) bot took the shards. A player who moves gets a clear line.
+- TOTAL needs 3 enemies hurt in one burst, which wave 1 rarely gives: 0 or 1 a run.
+
+## Still needs a person wearing it
+
+- Whether sizes and colours read well in a real fight, and whether the word line is readable at range.
+- Sleeping runes and crystal look from standing height; the red number's place with a level head.
+- A level-headset frame-time run to compare with the log.
