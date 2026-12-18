@@ -147,7 +147,7 @@ test('Phase 18: the crystal tip waits for the second wave; the rune tip shows wh
   f.onBreak = false;
   run(c, f, 2);
   assert.equal(idOf(c), 'crystal');
-  f.crystalBlasts = 1; f.runeArms = 1; // one shard: the crystal blew and woke its rune
+  f.crystalBlasts = 1; f.runeArms = 1; f.runesAwake = 1; // one shard: the crystal blew and woke its rune
   run(c, f, 3);
   assert.ok(c.seen.has('crystal'));
   assert.equal(idOf(c), 'rune');
@@ -163,4 +163,19 @@ test('Phase 18: no crystal tip for a player who already blew one up', () => {
   f.wave = 2; f.first = false; f.onBreak = false; f.before = false; f.crystalBlasts = 2;
   run(c, f, 3);
   assert.notEqual(idOf(c), 'crystal');
+});
+
+test('review 2026-12-18: no "rune is awake" card for a rune that has already gone off', () => {
+  const c = new Coach([...BASICS, 'fires', 'crystal']), f = newFacts();
+  f.wave = 2; f.first = false; f.onBreak = false; f.before = false;
+  run(c, f, 1);
+  f.runeArms = 1; f.runesAwake = 0; // woken under an enemy: it fired in the same step
+  run(c, f, 3);
+  assert.notEqual(idOf(c), 'rune');
+  f.runeArms = 2; f.runesAwake = 1;
+  run(c, f, 2);
+  assert.equal(idOf(c), 'rune');
+  f.runesAwake = 0; // an enemy set it off: the card goes
+  run(c, f, 1);
+  assert.notEqual(idOf(c), 'rune');
 });

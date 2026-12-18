@@ -146,7 +146,11 @@ export class TitleSystem extends createSystem({}) {
     try { damageNumbers.enabled = localStorage.getItem(NUMBERS_KEY) !== '0'; } catch { /* private mode */ }
     on('numbers-button', () => {
       damageNumbers.enabled = !damageNumbers.enabled;
-      if (!damageNumbers.enabled) damageNumbers.reset();
+      if (!damageNumbers.enabled) {
+        damageNumbers.reset();
+        // The imp system is stopped while paused, so clear what it last drew (review 2026-12-18).
+        this.world.getSystem(ImpSystem)?.refreshNumbers();
+      }
       try { localStorage.setItem(NUMBERS_KEY, damageNumbers.enabled ? '1' : '0'); } catch { /* private mode */ }
       this.showNumbersText();
     });

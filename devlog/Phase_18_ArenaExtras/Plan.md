@@ -236,3 +236,21 @@ Does firing at the new rate cost frame time? Old and new rates back to back in o
 - The same runs with no targets gave the same answer (11.11 to 11.17 ms).
 - Not covered: pillars cast sooner because charging is faster (they were the cost in the 2026-12-17 play run), and a full wave of walking enemies.
 - Test note: a level shot fired at 1.1 m flies over a plain imp (1.0 m tall). The first try hit nothing; the shots were lowered to 0.8 m.
+
+---
+
+# Review fixes (2026-12-18): seven reported issues
+
+| | Issue | Cause | Fix |
+| --- | --- | --- | --- |
+| P2 | Crystal hits depended on frame rate | only the shard's end point each frame was tested (a shard moves about a metre a frame at 30 fps) | the whole step is tested (`shardThrough`); the shard bursts where it went in |
+| P2 | Rune woke or not by which side of an enemy you shot | the point where the shard touched the enemy was used | the enemy's own position and body size are used, as when one steps on an awake rune |
+| P2 | Frost rune's slow ran out before the thaw | slow 2 s, freeze 3.5 s, both from the same moment | `slowAfter: 2`: slowed for 2 s after thawing |
+| P3 | "The rune is awake" shown after it fired | the card went by the count of wakes | shown only while a rune is awake; it goes when the rune fires |
+| P3 | A blast and the chain count carried into a new game | the system's own dome ages and chain counter were not reset | cleared when the rules reset |
+| P3 | Numbers stayed on screen when switched off while paused | the imp system (stopped while paused) draws them | the menu asks it to redraw once |
+| P3 | Shards lit crystals after game over | no check | crystals and runes ignore shards while the game is over |
+
+- Five new unit tests (296 pass), `tsc` clean, desktop play test and coach check pass.
+- Checked in a headless browser game: a shard along a crystal's edge lit it; an enemy at a rune's edge shot from outside woke it and it fired (freeze 3.3 s, slow 5.3 s left); numbers mesh 10 → 0 on the paused switch; no crystal lit after game over; no dome or chain after restart.
+- Not checked on the Quest.

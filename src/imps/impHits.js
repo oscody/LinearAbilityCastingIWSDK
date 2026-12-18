@@ -9,7 +9,7 @@
  *   circle centre (cx, cz), `radius`
  *   ring   centre (cx, cz), between `inner` and `outer`
  *
- * An effect is `{ damage, slow?, root?, knock?, freeze?, ice?, shatter? }`:
+ * An effect is `{ damage, slow?, slowAfter?, root?, knock?, freeze?, ice?, shatter?, tint? }`:
  * health off, seconds slowed,
  * seconds rooted, metres pushed (away from the centre; along the line for a
  * line). Dying imps are not hit again. An optional `mask` (Uint8Array over
@@ -91,6 +91,8 @@ export function hurtImp(p, i, effect, kx, kz) {
       if (p.freezeMax) p.freezeMax[i] = t;
       if (p.iceImmune && def?.refreezeGap) p.iceImmune[i] = t + def.refreezeGap;
       if (def?.chill) p.slow[i] = Math.max(p.slow[i], t + def.chill);
+      // `slowAfter` (the frost rune): slowed for that long once it thaws.
+      if (effect.slowAfter) p.slow[i] = Math.max(p.slow[i], t + effect.slowAfter * cold);
       p.windup[i] = 0; // a frozen swing never lands
       if (p.leap[i]) cancelLeap(p, i); // a stalker frozen mid-leap drops (item 4)
     }

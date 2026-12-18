@@ -202,6 +202,7 @@ export class ArenaExtrasSystem extends createSystem({}) {
 
   /** Phase 18 damage numbers: how many have gone off in a row, and when the last one did. */
   private chainN = 0;
+  private resets0 = 0;
   private chainAt = -99;
 
   update(): void {
@@ -229,6 +230,13 @@ export class ArenaExtrasSystem extends createSystem({}) {
 
   private feedback(): void {
     const audio = this.game?.audio, x = arenaExtras;
+    if (x.resets !== this.resets0) {
+      // A new game: no blast still spreading, no chain carried over (review 2026-12-18).
+      this.resets0 = x.resets;
+      this.chainN = 0; this.chainAt = -99;
+      for (const d of this.crystalDomes) d.age = DOME_TIME;
+      for (const d of this.runeDomes) d.age = DOME_TIME;
+    }
     if (x.lights !== this.lights0) { this.lights0 = x.lights; audio?.play('chargeStep', 1.6, 1.5); }
     if (x.arms !== this.arms0) { this.arms0 = x.arms; audio?.play('uiConfirm', 2.2, 0.7); }
     if (x.regrows !== this.regrows0) { this.regrows0 = x.regrows; audio?.play('chargeStep', 0.8, 0.8); }

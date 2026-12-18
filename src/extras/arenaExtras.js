@@ -63,7 +63,9 @@ export const RUNE_KIND = Object.freeze({ frost: 0, storm: 1 });
 
 /** What each kind does to everything within `RUNE.nova`. Frost is ice (Deep Frost makes it stronger). */
 export const RUNE_EFFECTS = Object.freeze([
-  Object.freeze({ damage: 25, freeze: 3.5, slow: 2, ice: true }),
+  // `slowAfter`: still slowed for 2 s once it thaws (review 2026-12-18: a plain `slow` of 2 s
+  // ran out inside the 3.5 s freeze, so it did nothing for anything that froze).
+  Object.freeze({ damage: 25, freeze: 3.5, slow: 2, slowAfter: 2, ice: true }),
   Object.freeze({ damage: 110, knock: 2.4, shatter: true, tint: TINT.storm }),
 ]);
 
@@ -93,6 +95,8 @@ export class ArenaExtras {
     this.novas = 0;
     /** Enemies hit by blasts and runes so far. */
     this.hits = 0;
+    /** New games so far (the system drops what it was still showing from the last one). */
+    this.resets = 0;
   }
 
   /** A new game: every crystal grown, every rune asleep. */
@@ -101,6 +105,14 @@ export class ArenaExtras {
     this.cT.fill(0);
     this.rState.fill(RUNE_STATE.asleep);
     this.rT.fill(0);
+    this.resets++;
+  }
+
+  /** Runes awake now. */
+  get awake() {
+    let n = 0;
+    for (let i = 0; i < this.rState.length; i++) if (this.rState[i] === RUNE_STATE.armed) n++;
+    return n;
   }
 
   /** 0 = stumps .. 1 = fully grown. */
@@ -151,10 +163,52 @@ export class ArenaExtras {
     return i >= 0 && this.light(i) ? i : -1;
   }
 
-  /** A shard landed on the floor at (x, z): lights a crystal by it, wakes a rune under it. */
-  landedAt(x, z) {
-    this.light(this.crystalNear(x, z, CRYSTAL.floorReach));
-    this.arm(this.runeNear(x, z, RUNE.radius));
+  /**
+   * A shard flew from (x0, y0, z0) to (x1, y1, z1) this frame. The whole step
+   * is tested, not just where it ended (review 2026-12-18: at 30 frames a
+   * second a shard moves a metre a frame, and a shot across the edge of a
+   * cluster hit or missed by the frame rate).
+   * @param {Float32Array} [out] `out[0]` = how far along the step (0..1) it met the cluster
+   * @returns {number} the grown crystal it went into (now lit), or -1
+   */
+  shardThrough(x0, y0, z0, x1, y1, z1, out) {
+    const sx = x1 - x0, sz = z1 - z0, ll = sx * sx + sz * sz;
+    let best = -1, bestT = 2;
+    for (let i = 0; i < this.crystals.length; i++) {
+      if (this.cState[i] !== CRYSTAL_STATE.grown) continue;
+      const ex = x0 - this.crystals[i].x, ez = z0 - this.crystals[i].z;
+      // Where the step is inside the cluster's circle: t in [t0, t1].
+      let t0 = 0, t1 = 1;
+      if (ll > 1e-12) {
+        const b = ex * sx + ez * sz, c = ex * ex + ez * ez - CRYSTAL.reach * CRYSTAL.reach;
+        const disc = b * b - ll * c;
+        if (disc < 0) continue;
+        const root = Math.sqrt(disc);
+        t0 = Math.max(0, (-b - root) / ll); t1 = Math.min(1, (-b + root) / ll);
+        if (t0 > t1) continue;
+      } else if (ex * ex + ez * ez > CRYSTAL.reach * CRYSTAL.reach) continue;
+      // ...and below the top of the cluster somewhere in that stretch.
+      const ya = y0 + (y1 - y0) * t0, yb = y0 + (y1 - y0) * t1;
+      if (Math.min(ya, yb) > CRYSTAL.top) continue;
+      const t = ya <= CRYSTAL.top ? t0 : t0 + (t1 - t0) * (ya - CRYSTAL.top) / (ya - yb);
+      if (t < bestT) { bestT = t; best = i; }
+    }
+    if (best < 0) return -1;
+    if (out) out[0] = bestT;
+    this.light(best);
+    return best;
+  }
+
+  /**
+   * A shard landed on the floor at (x, z), or burst on an enemy standing
+   * there (`body` = its radius): lights a crystal by it, wakes a rune under
+   * it. With a body it is the enemy that counts, as when one steps on an
+   * awake rune (review 2026-12-18: the point where the shard touched the
+   * enemy was used, so a shot from outside the tile could miss it).
+   */
+  landedAt(x, z, body = 0) {
+    this.light(this.crystalNear(x, z, CRYSTAL.floorReach + body));
+    this.arm(this.runeNear(x, z, RUNE.radius + body));
   }
 
   /** @returns {number} the nearest crystal within `reach` (flat) of (x, z), or -1 */

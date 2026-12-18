@@ -224,6 +224,12 @@ export class ImpSystem extends createSystem({}) {
     this.state.setValue(ImpState, 'nearest', nearest);
   }
 
+  /** Redraw the damage numbers now. For the pause menu's switch: this system is stopped while paused. */
+  refreshNumbers(): void {
+    this.camera.getWorldPosition(_head);
+    this.damageText.update(this.damage, _head);
+  }
+
   /** Copy the live imps into the instance buffers, packed from slot 0. */
   private draw(): void {
     const p = this.pool;

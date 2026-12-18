@@ -31,6 +31,8 @@ export const newFacts = () => ({
   altar: 'sealed', fires: 0, core: 'pillar', deepFrost: false,
   /** Phase 18, counts since load: crystals blown up, runes woken. */
   crystalBlasts: 0, runeArms: 0,
+  /** Runes awake now. */
+  runesAwake: 0,
 });
 
 /** The first level whose ice is pillars (same as `FIRE_PUZZLE.pillarLevel`; a test checks it). */
@@ -161,7 +163,10 @@ export const CARDS = Object.freeze([
   {
     id: 'rune', rank: TIP, time: 8, title: 'The rune is awake',
     body: 'The next enemy to step on it sets it off. Ice on a floor rune wakes it.',
-    when: (f, b) => f.runeArms > b.runeArms,
+    // Only while one is still awake (review 2026-12-18: a rune woken under an
+    // enemy goes off at once, and the card then said it was awake).
+    when: (f, b) => f.runeArms > b.runeArms && f.runesAwake > 0,
+    done: (f) => f.runesAwake === 0,
   },
   {
     id: 'cooldown', rank: TIP, time: 6, title: 'Not ready yet',

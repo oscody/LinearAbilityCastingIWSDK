@@ -258,3 +258,58 @@ test('a crystal shard is closed round the sides, faces outward, and is shaded', 
   }
   assert.ok(Math.min(...c) > 0.2 && Math.max(...c) <= 1);
 });
+
+// Review 2026-12-18.
+test('a shard crossing a crystal hits it at any frame rate, and the whole step is tested', () => {
+  // Across the edge of the cluster, 32 m/s: the same line at 30, 60 and 90 frames a second.
+  const z = CRYSTAL.reach - 0.05;
+  for (const fps of [30, 60, 72, 90, 120]) {
+    for (const offset of [0, 0.25, 0.5, 0.75]) {
+      const x = small(), step = 32 / fps, out = new Float32Array(1);
+      let hit = -1, at = 0;
+      for (let a = -6 + offset * step; a < 6 && hit < 0; a += step) {
+        hit = x.shardThrough(a, 1, z, a + step, 1, z, out);
+        at = a + step * out[0];
+      }
+      assert.equal(hit, 0, `${fps} fps, offset ${offset}`);
+      assert.ok(Math.abs(Math.hypot(at, z) - CRYSTAL.reach) < 1e-3, `bursts on the edge it went in by (${at.toFixed(3)})`);
+    }
+  }
+  const x = small();
+  assert.equal(x.shardThrough(-3, 1, CRYSTAL.reach + 0.1, 3, 1, CRYSTAL.reach + 0.1), -1, 'wide: flies past');
+  assert.equal(x.shardThrough(-3, CRYSTAL.top + 0.3, 0, 3, CRYSTAL.top + 0.3, 0), -1, 'over the top: flies past');
+  assert.equal(x.shardThrough(-3, CRYSTAL.top + 1, 0, 3, CRYSTAL.top + 1 - 6, 0), 0, 'dropping into it: hits');
+  assert.equal(x.shardThrough(-3, 1, 0, 3, 1, 0), -1, 'already lit: the next shard flies on');
+});
+
+test('a shard bursting on an enemy wakes the rune the enemy stands on, from any side', () => {
+  const body = 0.25;
+  for (const angle of [0, 1.2, 2.4, 3.6, 4.8]) {
+    // The enemy overlaps the tile's edge; the shard touches its far side, outside the tile.
+    const x = small(), ex = 20 + (RUNE.radius + body * 0.6) * Math.cos(angle), ez = (RUNE.radius + body * 0.6) * Math.sin(angle);
+    x.landedAt(ex, ez, body);
+    assert.equal(x.rState[0], RUNE_STATE.armed, `angle ${angle}`);
+  }
+  const x = small();
+  x.landedAt(20 + RUNE.radius + body + 0.2, 0, body);
+  assert.equal(x.rState[0], RUNE_STATE.asleep, 'an enemy clear of the tile: nothing');
+});
+
+test('the frost rune still slows an enemy after it thaws', async () => {
+  const { hurtImp } = await import('../src/imps/impHits.js');
+  const p = new ImpPool(2), i = p.spawn(0, 0, 0, 1e6);
+  hurtImp(p, i, RUNE_EFFECTS[RUNE_KIND.frost], 1, 0);
+  assert.ok(p.freeze[i] > 0, 'frozen');
+  assert.ok(p.slow[i] >= p.freeze[i] + 1.9, `slow ${p.slow[i].toFixed(2)} outlasts freeze ${p.freeze[i].toFixed(2)}`);
+});
+
+test('awake counts armed runes; reset is counted', () => {
+  const x = small();
+  assert.equal(x.awake, 0);
+  x.landedAt(20, 0); x.landedAt(-20, 0);
+  assert.equal(x.awake, 2);
+  const r = x.resets;
+  x.reset();
+  assert.equal(x.awake, 0);
+  assert.equal(x.resets, r + 1);
+});

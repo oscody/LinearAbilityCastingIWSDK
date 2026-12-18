@@ -175,6 +175,7 @@ export class CoachSystem extends createSystem({}) {
     f.core = iceCore.state as string;
     f.crystalBlasts = arenaExtras.blasts;
     f.runeArms = arenaExtras.arms;
+    f.runesAwake = arenaExtras.awake;
     f.bruiserSwing = false; f.stalkerMark = false; f.bossAttack = 0;
     if (!p) return;
     f.kills = p.kills;
