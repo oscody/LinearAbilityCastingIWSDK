@@ -10,7 +10,7 @@ import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { frostField } from './frostField.js';
 import { HealthBars } from './HealthBars.js';
-import { DamageNumbers } from './damageNumbers.js';
+import { damageNumbers } from './damageNumbers.js';
 import { DamageText } from './DamageText.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
@@ -26,6 +26,9 @@ import { IMPS } from './impSettings.js';
 
 /** `?imps=N` keeps N imps on the field (test hook, Phase 10; turns the Phase 11 waves off). */
 export const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(location.search).get('imps')) || 0));
+
+/** Score for killing a kind (the damage numbers show it on the killing hit). */
+const pointsOf = (kind: number): number => KINDS[kind]?.points ?? 0;
 
 const _m = new Object3D();
 const _c = new Color();
@@ -56,7 +59,7 @@ export class ImpSystem extends createSystem({}) {
   /** Phase 12: a health bar over every hurt imp. */
   private bars!: HealthBars;
   /** Phase 18: a number floats up from each hit, showing the health it took. */
-  public readonly damage = new DamageNumbers();
+  public readonly damage = damageNumbers;
   private damageText!: DamageText;
   /** Phase 12: the stalker, bruiser and boss bodies. */
   private kindMeshes!: KindMeshes;
@@ -183,7 +186,7 @@ export class ImpSystem extends createSystem({}) {
     if (!this.solid) this.makeSolid();
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
     // Phase 18: last frame's hits become floating numbers (they finish floating at game over too).
-    this.damage.drain(this.pool, floorHeightAt);
+    this.damage.drain(this.pool, floorHeightAt, pointsOf);
     this.damage.step(dt);
     if (impField.frozen) { this.draw(); return; } // game over: everyone stands still
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.

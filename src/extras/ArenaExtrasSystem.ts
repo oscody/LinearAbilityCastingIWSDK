@@ -25,6 +25,11 @@ import { impField } from '../imps/impField.js';
 import { CRYSTAL, CRYSTAL_STATE, RUNE, RUNE_KIND, RUNE_STATE } from './arenaExtras.js';
 import { arenaExtras, CRYSTAL_SPOTS, RUNE_SPOTS } from './extrasSpots.js';
 import { crystalShard, runeTilePositions } from './extrasShapes.js';
+import { damageNumbers, SEP, TINT, WORD } from '../imps/damageNumbers.js';
+
+/** Seconds between two going off that still counts as a chain (a crystal's fuse is 0.5 s), and how high the word hangs. */
+const CHAIN_GAP = 1.6;
+const CHAIN_HEIGHT = 3;
 
 /** Shards in one cluster: the first `BIG` are tall, the rest fill in round them. */
 const SHARDS = 7, BIG = 3;
@@ -195,6 +200,10 @@ export class ArenaExtrasSystem extends createSystem({}) {
     this.regrows0 = arenaExtras.regrows;
   }
 
+  /** Phase 18 damage numbers: how many have gone off in a row, and when the last one did. */
+  private chainN = 0;
+  private chainAt = -99;
+
   update(): void {
     const dt = Math.min(frame.uDelta.value, 0.05); // the game clock: 0 while paused
     this.clock += dt;
@@ -207,6 +216,17 @@ export class ArenaExtrasSystem extends createSystem({}) {
     this.drawDomes(this.runeDomes, dt);
   }
 
+  /**
+   * A crystal or a rune went off at (x, z). When they set each other off (one
+   * within `CHAIN_GAP` s of the last), the second and later ones show CHAIN x2, x3...
+   */
+  private chain(x: number, z: number): void {
+    if (this.clock - this.chainAt > CHAIN_GAP) this.chainN = 0;
+    this.chainAt = this.clock;
+    this.chainN++;
+    if (this.chainN >= 2) damageNumbers.label(x, CHAIN_HEIGHT, z, WORD.chain, SEP.times, this.chainN, TINT.crystal, 1.3);
+  }
+
   private feedback(): void {
     const audio = this.game?.audio, x = arenaExtras;
     if (x.lights !== this.lights0) { this.lights0 = x.lights; audio?.play('chargeStep', 1.6, 1.5); }
@@ -216,6 +236,7 @@ export class ArenaExtrasSystem extends createSystem({}) {
       if (x.cBlasts[i] === this.blasts0[i]) continue;
       this.blasts0[i] = x.cBlasts[i];
       this.crystalDomes[i].age = 0;
+      this.chain(CRYSTAL_SPOTS[i].x, CRYSTAL_SPOTS[i].z);
       audio?.play('backfire', 1.1, 0.75);
       audio?.play('iceSmash', 1, 0.6);
     }
@@ -223,6 +244,7 @@ export class ArenaExtrasSystem extends createSystem({}) {
       if (x.rNovas[i] === this.novas0[i]) continue;
       this.novas0[i] = x.rNovas[i];
       this.runeDomes[i].age = 0;
+      this.chain(RUNE_SPOTS[i].x, RUNE_SPOTS[i].z);
       if (RUNE_SPOTS[i].kind === RUNE_KIND.storm) { audio?.play('bossBolts', 1.4, 1.2); audio?.play('heavyStep', 1.3, 0.7); }
       else { audio?.play('iceFreeze', 1.6, 0.8); audio?.play('iceShatter', 0.8, 1.3); }
     }

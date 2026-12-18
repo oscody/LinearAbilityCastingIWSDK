@@ -29,6 +29,7 @@ import { iceSteps } from '../puzzles/iceStep.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
 import { STAIRS } from '../puzzles/stairsSpot.js';
 import { iceCore } from '../puzzles/iceCore.js';
+import { damageNumbers, DMG } from '../imps/damageNumbers.js';
 
 const BEST_KEY = 'arena.bestScore';
 /** Waves are on unless a test asks for a fixed crowd (`?imps=N`) or none (`?waves=0`). */
@@ -37,6 +38,7 @@ const BEST_WAVE_KEY = 'arena.bestWave';
 const load = (key: string): number => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 const _head = new Vector3();
+const _look = new Vector3();
 
 export class GameSystem extends createSystem({}) {
   /** The "Game" entity carrying `GameState` (read by the HUD and tests). */
@@ -238,6 +240,11 @@ export class GameSystem extends createSystem({}) {
     const god = s.getValue(GameState, 'godMode');
     const before = this.you.health;
     if (takeHits(this.you, hits, dt, GAME, p.hitDamage)) {
+      // Phase 18: a red number in front of your eyes shows what it took.
+      this.camera.getWorldDirection(_look);
+      const flat = Math.hypot(_look.x, _look.z) || 1;
+      damageNumbers.hurt(_head.x + (_look.x / flat) * DMG.hurtAhead, _head.y - DMG.hurtBelow, _head.z + (_look.z / flat) * DMG.hurtAhead,
+        before - this.you.health);
       if (god) this.you.health = before;
       s.setValue(GameState, 'hitsTaken', (s.getValue(GameState, 'hitsTaken') ?? 0) + 1);
       this.flashLeft = GAME.hurtFlashTime;
@@ -309,6 +316,7 @@ export class GameSystem extends createSystem({}) {
     iceCore.reset(); // ...and the ice core back on the broken pillar
     deepFrost.reset(); // ...and no Deep Frost
     arenaExtras.reset(); // Phase 18: crystals grown, runes asleep
+    damageNumbers.reset();
     STAIRS.move(Math.random()); // ...and puzzle 2 on another pillar
     this.world.getSystem(AimSystem)?.resetEarned();
     this.waves.reset();

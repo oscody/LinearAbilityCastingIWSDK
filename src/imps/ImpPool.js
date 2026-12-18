@@ -35,7 +35,8 @@ export class ImpPool {
     /** Phase 18: hits waiting to be shown as floating numbers (`damageNumbers.js`). */
     this.dmgSlot = new Int16Array(DMG.queue);
     this.dmgAmount = new Float32Array(DMG.queue);
-    this.dmgCrit = new Uint8Array(DMG.queue);
+    this.dmgFlags = new Uint8Array(DMG.queue);
+    this.dmgTint = new Uint8Array(DMG.queue);
     this.dmgTick = new Uint8Array(DMG.queue);
     this.dmgN = 0;
     this.flash = new Float32Array(max);

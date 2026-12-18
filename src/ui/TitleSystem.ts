@@ -33,11 +33,15 @@ import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
+import { damageNumbers } from '../imps/damageNumbers.js';
 import { AltarSystem } from '../puzzles/AltarSystem.js';
 import { IceCoreSystem } from '../puzzles/IceCoreSystem.js';
 import { IceStepSystem } from '../puzzles/IceStepSystem.js';
 import { ArenaExtrasSystem } from '../extras/ArenaExtrasSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
+
+/** localStorage: '0' = the damage numbers are switched off. */
+const NUMBERS_KEY = 'arena.damageNumbers';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 type Pausable = { stop(): void; play(): void; isPaused: boolean };
@@ -118,7 +122,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'hints-button', 'hints-text', 'desk-controls', 'touch-controls']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'hints-button', 'hints-text', 'numbers-button', 'numbers-text', 'desk-controls', 'touch-controls']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -138,6 +142,15 @@ export class TitleSystem extends createSystem({}) {
     // Phase 17: the coach off, or on again from the first card.
     on('hints-button', () => { const c = this.world.getSystem(CoachSystem); c?.setOn(!c.on); this.showHintsText(); });
     this.showHintsText();
+    // Phase 18: the floating damage numbers can be switched off (kept between visits).
+    try { damageNumbers.enabled = localStorage.getItem(NUMBERS_KEY) !== '0'; } catch { /* private mode */ }
+    on('numbers-button', () => {
+      damageNumbers.enabled = !damageNumbers.enabled;
+      if (!damageNumbers.enabled) damageNumbers.reset();
+      try { localStorage.setItem(NUMBERS_KEY, damageNumbers.enabled ? '1' : '0'); } catch { /* private mode */ }
+      this.showNumbersText();
+    });
+    this.showNumbersText();
     this.cleanupFuncs.push(() => this.entity?.dispose());
     // S6: the Menu button below the left hand.
     const menu = await this.world.assets.instantiate<UIKitMLAsset>('menu-button');
@@ -273,6 +286,10 @@ export class TitleSystem extends createSystem({}) {
 
   private showDebugText(): void {
     this.el['debug-text']?.setProperties({ text: `Debug panel: ${this.perf?.showPanel ? 'On' : 'Off'}` });
+  }
+
+  private showNumbersText(): void {
+    this.el['numbers-text']?.setProperties({ text: `Damage numbers: ${damageNumbers.enabled ? 'On' : 'Off'}` });
   }
 
   private showHintsText(): void {

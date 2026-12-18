@@ -113,3 +113,40 @@ Owner: "when enemies are hit with a spell, a small counter shows how much health
 
 - **Quest check**: size and legibility in the headset (`perMetre`, `minSize` in `DMG`), and the frame time with many numbers up.
 - Nothing shows for damage to you; only for enemies.
+
+---
+
+# Damage numbers, "10x" pass (owner 2026-12-17: "all go")
+
+Eight additions, all in the same one draw call.
+
+1. **Colour by what did it.** Ice pale blue, storm rune yellow, crystal purple, shatter or combo gold, anything else white. An effect can name its own colour (`effect.tint`).
+2. **Words on the big moments.** A small word over the number: `SHATTER!`, `COMBO!`, `FROZEN`, `KILL +10` (the score). A shatter that kills reads `SHATTER! +10`. When crystals and runes set each other off within 1.6 s, the second and later ones show `CHAIN x2`, `x3`...
+3. **Size by how hard it hit.** 25 health is the plain size; each 10 times as much adds half again (limits 0.75 to 1.8). Bigger numbers also stay up to 1.6 times as long.
+4. **Your own damage.** A red `-14` appears 1.3 m in front of your eyes, a little below eye level, and drifts away. It is placed in the world, not stuck to your head.
+5. **Kill number.** The hit that kills doesn't fly: it swells where it is and is gone in 0.85 s.
+6. **TOTAL.** Hits no more than 0.45 s apart count as one burst. If the burst hurt 3 or more enemies, `TOTAL 340` shows over the middle of them when it ends.
+7. **Arc and scatter.** Each number starts a little to one side and flies off left or right (alternating), over the top and slightly back down.
+8. **A switch.** "Damage numbers: On/Off" in the title and pause menus, remembered between visits (`localStorage` key `arena.damageNumbers`). The menu's small buttons are now two rows, because four in one row ran off the panel.
+
+## Where
+
+- `src/imps/damageNumbers.js`: all the rules, and the one shared `damageNumbers`.
+- `src/imps/DamageText.ts`: digits, signs and words painted into one texture; one quad per digit or word.
+- `src/imps/impHits.js`: `hurtImp` notes what each hit did (froze, shattered, combo, killed) and its colour.
+- `src/extras/arenaExtras.js` (colours of the crystal and storm rune), `ArenaExtrasSystem.ts` (CHAIN).
+- `src/game/GameSystem.ts` (your own damage, reset on a new game), `src/ui/TitleSystem.ts` and `public/ui/title.uikitml` (the switch).
+- `tests/damageNumbers.test.mjs` (20 tests).
+
+## Checked (2026-12-17, desktop browser, headless)
+
+- `tsc --noEmit` clean; 289 unit tests pass; `browser-play-desktop-full.mjs` no failures; no console errors.
+- Looked at: blue 25, purple 600, white 7, gold `SHATTER!` 200, `KILL +10` over a swelling 80, `FROZEN` over a 10, `TOTAL 220` after four enemies took 55 each, `CHAIN x3`, a red `-14`.
+- Clicked the switch off: no numbers, hits still took health, `'0'` saved. Clicked it on again: `'1'` saved.
+- Both menus fit with the extra row.
+
+## Still open
+
+- **Quest check**: all sizes, whether the small word line reads at range, where the red number sits in the headset, and the frame time in a crowd.
+- A real crystal-to-rune chain was not played through; `CHAIN` was shown by calling it directly.
+- Up to 32 numbers at once; in a very big burst the oldest give way.

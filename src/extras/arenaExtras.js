@@ -25,6 +25,7 @@
  */
 import { closestT } from '../imps/iceWalls.js';
 import { hitCircle } from '../imps/impHits.js';
+import { TINT } from '../imps/damageNumbers.js';
 
 export const CRYSTAL = Object.freeze({
   /** A flying shard this close (flat) to the pillar's centre, below `top`, is in the cluster. */
@@ -41,7 +42,7 @@ export const CRYSTAL = Object.freeze({
 });
 
 /** The blast: kills a plain imp (100 health), shatters frozen ones, throws them back. Not ice. */
-export const CRYSTAL_EFFECT = Object.freeze({ damage: 100, knock: 1.6, shatter: true });
+export const CRYSTAL_EFFECT = Object.freeze({ damage: 100, knock: 1.6, shatter: true, tint: TINT.crystal });
 
 export const CRYSTAL_STATE = Object.freeze({ grown: 0, lit: 1, broken: 2 });
 
@@ -63,7 +64,7 @@ export const RUNE_KIND = Object.freeze({ frost: 0, storm: 1 });
 /** What each kind does to everything within `RUNE.nova`. Frost is ice (Deep Frost makes it stronger). */
 export const RUNE_EFFECTS = Object.freeze([
   Object.freeze({ damage: 25, freeze: 3.5, slow: 2, ice: true }),
-  Object.freeze({ damage: 110, knock: 2.4, shatter: true }),
+  Object.freeze({ damage: 110, knock: 2.4, shatter: true, tint: TINT.storm }),
 ]);
 
 export const RUNE_STATE = Object.freeze({ asleep: 0, armed: 1, spent: 2 });

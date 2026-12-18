@@ -183,8 +183,11 @@
   </div>
   <div class="buttons">
     <div id="exit-button" class="plain small"><span id="exit-text" class="plain-text">Exit to Browser</span></div>
-    <div id="hints-button" class="plain small"><span id="hints-text" class="plain-text">Hints: On</span></div>
     <div id="debug-button" class="plain small"><span id="debug-text" class="plain-text">Debug panel: Off</span></div>
+  </div>
+  <div class="buttons">
+    <div id="hints-button" class="plain small"><span id="hints-text" class="plain-text">Hints: On</span></div>
+    <div id="numbers-button" class="plain small"><span id="numbers-text" class="plain-text">Damage numbers: On</span></div>
   </div>
   <span id="title-hint" class="hint">Point and pull the trigger</span>
 </div>

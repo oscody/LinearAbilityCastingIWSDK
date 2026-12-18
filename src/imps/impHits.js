@@ -20,7 +20,7 @@ import { IMPS } from './impSettings.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { cancelLeap } from '../enemies/stalkerLeap.js';
 import { deepFrost } from '../puzzles/deepFrost.js';
-import { noteDamage } from './damageNumbers.js';
+import { HIT, noteDamage, TINT } from './damageNumbers.js';
 
 /** Seconds of the white hit flash. */
 export const FLASH_TIME = 0.12;
@@ -47,7 +47,7 @@ function thaw(p, i, def) {
 export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
   let damage = effect.damage;
-  let big = false; // a shatter or a combo: its number shows bigger
+  let did = 0; // Phase 18: `HIT` bits for the floating number
   const def = KINDS[p.kind[i]];
   // Phase 14 Deep Frost (both puzzles in one wave): ice hits harder and freezes longer.
   const cold = effect.ice ? deepFrost.freezeScale() : 1;
@@ -57,7 +57,7 @@ export function hurtImp(p, i, effect, kx, kz) {
   if (p.freeze && p.freeze[i] > 0 && !effect.freeze) {
     if (effect.shatter) {
       damage *= SHATTER.shatterDamage;
-      big = true;
+      did |= HIT.shatter;
       thaw(p, i, def);
       p.shatters++;
       if (p.shatterN < p.shatterX.length) {
@@ -70,12 +70,11 @@ export function hurtImp(p, i, effect, kx, kz) {
   }
   if (!effect.tick && !effect.root && p.root[i] > 0 && damage > 0) {
     damage *= IMPS.comboDamage;
-    big = true;
+    did |= HIT.combo;
     p.combo[i] = IMPS.comboTime;
     p.combos++;
   }
   p.hp[i] -= damage;
-  noteDamage(p, i, damage, big, !!effect.tick); // Phase 18: the floating number
   p.flash[i] = FLASH_TIME;
   if (!effect.tick) p.hits++;
   if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow * cold);
@@ -87,7 +86,7 @@ export function hurtImp(p, i, effect, kx, kz) {
     if (p.iceImmune && p.iceImmune[i] > 0) {
       p.slow[i] = Math.max(p.slow[i], t);
     } else if (t > p.freeze[i]) {
-      if (!(p.freeze[i] > 0)) p.freezes++;
+      if (!(p.freeze[i] > 0)) { p.freezes++; did |= HIT.froze; }
       p.freeze[i] = t;
       if (p.freezeMax) p.freezeMax[i] = t;
       if (p.iceImmune && def?.refreezeGap) p.iceImmune[i] = t + def.refreezeGap;
@@ -105,7 +104,9 @@ export function hurtImp(p, i, effect, kx, kz) {
     const k = effect.knock * (KINDS[p.kind[i]]?.knock ?? 1); // big ones barely move
     p.x[i] += kx * k; p.z[i] += kz * k;
   }
-  if (p.hp[i] > 0) return false;
+  const tint = effect.tint ?? (effect.ice ? TINT.ice : TINT.plain);
+  if (p.hp[i] > 0) { noteDamage(p, i, damage, did, tint, !!effect.tick); return false; }
+  noteDamage(p, i, damage, did | HIT.kill, tint, !!effect.tick);
   p.hp[i] = 0;
   p.dying[i] = DEATH_TIME;
   p.kills++;
