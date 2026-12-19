@@ -17,7 +17,8 @@ import { DASH, dash } from '../player/dashRules.js';
 import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
-import { impAttacks, takeHits, attackComing } from './gameRules.js';
+import { floorHeightAt, groundHeightAt } from '../arena/layout.js';
+import { impAttacks, takeHits, attackComing, reachAt } from './gameRules.js';
 import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
 import { isAngry } from '../enemies/bossAttacks.js';
 import { EnemyEars } from '../enemies/enemySounds.js';
@@ -205,7 +206,7 @@ export class GameSystem extends createSystem({}) {
     }
 
     this.camera.getWorldPosition(_head);
-    let hits = impAttacks(p, dt, _head.x, _head.z, GAME.impReach, GAME.impAttackEvery, GAME.dodge);
+    let hits = impAttacks(p, dt, _head.x, _head.z, this.reach(), GAME.impAttackEvery, GAME.dodge);
     // Phase 12 E4/E5: a stalker landing on you, or a boss attack, counts as a hit too.
     if (p.landHits !== this.landHits0) {
       hits += p.landHits - this.landHits0;
@@ -381,7 +382,12 @@ export class GameSystem extends createSystem({}) {
     const p = impField.pool;
     if (!p) return;
     this.camera.getWorldPosition(_head);
-    if (attackComing(p, _head.x, _head.z, GAME.impReach, DASH.dodge, GAME.dodge, LEAP) && dash.dodged()) this.showDodge();
+    if (attackComing(p, _head.x, _head.z, this.reach(), DASH.dodge, GAME.dodge, LEAP) && dash.dodged()) this.showDodge();
+  }
+
+  /** Melee reach against you where `_head` is: longer when you stand on high ground. */
+  private reach(): number {
+    return reachAt(groundHeightAt(_head.x, _head.z) - floorHeightAt(_head.x, _head.z), GAME);
   }
 
   /** DODGE! in front of your eyes, a bright chime, a doubled buzz (lesson 6.11). */

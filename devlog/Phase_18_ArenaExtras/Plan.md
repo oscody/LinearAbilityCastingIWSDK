@@ -73,7 +73,7 @@ Two one-time coach cards: "Purple crystals" (from the second wave, until you blo
 - **Quest check** (VR_BEST_PRACTICES rule 15): frame time, whether sleeping runes read from the platform, and whether the crystals look right in the headset.
 - Tuning is a first guess: blast 100 damage / 5 m / 30 s regrow; runes 25 s awake / 18 s recharge.
 - The sounds are borrowed from other events. Their own sounds would read better.
-- Crown ice (levels 9-10) lays no ice line, so it only triggers these where its effects land shards. Not checked.
+- ~~Crown ice (levels 9-10) lays no ice line, so it only triggers these where its effects land shards. Not checked.~~ Checked 2026-12-19: it did not. Fixed: the crown's ring lights crystals and wakes runes (`Open-issues-2026-12-19.md`).
 
 ---
 

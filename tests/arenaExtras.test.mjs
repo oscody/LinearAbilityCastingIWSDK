@@ -313,3 +313,15 @@ test('awake counts armed runes; reset is counted', () => {
   assert.equal(x.awake, 0);
   assert.equal(x.resets, r + 1);
 });
+
+test('an ice crown lights the crystals it reaches and wakes runes inside it', async () => {
+  const { ArenaExtras, CRYSTAL } = await import('../src/extras/arenaExtras.js');
+  const x = new ArenaExtras([{ x: 10, z: 0 }, { x: 30, z: 0 }], [{ x: 0, z: 4, kind: 0 }, { x: 0, z: 20, kind: 0 }]);
+  x.iceRing(5, 0, 5 - CRYSTAL.reach + 0.01); // 5 m from the first crystal
+  assert.equal(x.lights, 1);
+  assert.equal(x.arms, 0, 'the rune 6.4 m off stays asleep');
+  x.iceRing(0, 0, 4.5);
+  assert.equal(x.arms, 1);
+  x.iceRing(0, 0, 4.5);
+  assert.equal(x.arms, 1, 'once');
+});

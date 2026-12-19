@@ -204,11 +204,14 @@ export class ArenaExtrasSystem extends createSystem({}) {
   private chainN = 0;
   private resets0 = 0;
   private chainAt = -99;
+  private ringN = 0;
 
   update(): void {
     const dt = Math.min(frame.uDelta.value, 0.05); // the game clock: 0 while paused
     this.clock += dt;
     // Game over: the enemies stand still, so nothing here goes off either.
+    const ring = impField.ring;
+    if (ring.n !== this.ringN) { this.ringN = ring.n; if (!impField.frozen) arenaExtras.iceRing(ring.x, ring.z, ring.r); }
     if (!impField.frozen) arenaExtras.step(dt, impField.pool, impField.walls);
     this.feedback();
     this.drawCrystals();

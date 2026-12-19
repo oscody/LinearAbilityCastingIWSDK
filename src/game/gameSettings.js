@@ -11,6 +11,11 @@ export const GAME = Object.freeze({
   impAttackEvery: 0.85,
   /** An imp hits you when its centre is this close to your head (metres). */
   impReach: 1.0,
+  /** Standing on something this much above the floor (a ruin platform, a pillar top), enemies below
+   *  reach this much further: high ground is not a safe spot (2026-12-19: on a ruin, imps and
+   *  bruisers stopped 2.5 to 3 m away at its edge and never landed a hit in 20 s). */
+  highGround: 0.4,
+  highGroundReach: 1.7,
   /** Phase 12 E3: a bruiser's (or the boss's) wound-up swing still lands if
    *  you're within its reach + this when it comes down; further = dodged. */
   dodge: 0.3,
@@ -52,9 +57,6 @@ export const GAME = Object.freeze({
   firstBreak: 3,
   /** Points per kill. */
   pointsPerKill: 10,
-  /** Phase 12 E1, for testing on the Quest (owner, 2026-12-09: "for now make
-   *  all enemies show on round 1"): these kinds lead wave 1. Empty it (or
-   *  set the plan's real mix) once each kind is built. */
   /** Phase 12 E3: bruisers join from this wave, floor(per × wave) of them,
    *  spread through the queue. (Plan: donor 0.9 a wave; ours start lower.) */
   bruiserFrom: 2,
@@ -69,5 +71,8 @@ export const GAME = Object.freeze({
   bossEvery: 3,
   bossWaveShare: 0.5,
   bossHeal: 25,
-  firstWaveExtras: Object.freeze(['stalker', 'bruiser']),
+  /** Kinds that lead wave 1, for testing (owner, 2026-12-09: "for now make all
+   *  enemies show on round 1"). Empty since 2026-12-19: every kind is built, so
+   *  wave 1 is imps only, bruisers come from wave 2, stalkers from wave 3. */
+  firstWaveExtras: Object.freeze([]),
 });

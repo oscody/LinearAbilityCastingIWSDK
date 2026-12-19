@@ -163,13 +163,16 @@ test('a full pool makes the wave wait, not lose imps', () => {
   assert.equal(spawned, waveSize(1, GAME));
 });
 
-test('Phase 12 test setting: wave 1 is led by a stalker and a bruiser, with no boss', () => {
-  const v = new Waves({ ...GAME, startWave: 1 });
-  const kinds = [];
+test('the real game: wave 1 is imps only; `firstWaveExtras` can still lead it for a test', () => {
+  let v = new Waves({ ...GAME, startWave: 1 });
+  let kinds = [];
+  v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
+  assert.ok([...kinds, ...v.queue].every((k) => k === 'imp'));
+  assert.equal(kinds.length + v.queue.length, waveSize(1, GAME));
+  v = new Waves({ ...GAME, startWave: 1, firstWaveExtras: ['stalker', 'bruiser'] });
+  kinds = [];
   v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
   assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'imp']);
-  assert.ok(![...kinds, ...v.queue].includes('boss'));
-  assert.equal(kinds.length + v.queue.length, 2 + waveSize(1, GAME));
 });
 
 test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
@@ -189,4 +192,12 @@ test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the o
   run();
   const w4 = run();
   assert.equal(w4.filter((k) => k === 'bruiser').length, 2, 'wave 4');
+});
+
+test('high ground is no safe spot: enemies reach further up at a player standing on it', async () => {
+  const { reachAt } = await import('../src/game/gameRules.js');
+  assert.equal(reachAt(0, GAME), GAME.impReach);
+  assert.equal(reachAt(0.2, GAME), GAME.impReach, 'a kerb is not high ground');
+  // A ruin platform: imps stop at its 2.3 m footprint, so about 2.5 m from its middle.
+  assert.ok(reachAt(0.9, GAME) >= 2.6);
 });

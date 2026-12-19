@@ -1375,6 +1375,9 @@ export class GlacierAbility extends Ability {
         _impEffect.knock = c.knock;
         _impEffect.freeze = c.freezeTime;
         hitRing(impField.pool, _impCentre.x, _impCentre.z, Math.max(0, this.radius - c.ringWidth), r, _impEffect, this.impHits.mask);
+        // Phase 18: the crown lays no ice line, so it tells the arena's crystals and runes itself.
+        const ring = impField.ring;
+        ring.x = _impCentre.x; ring.z = _impCentre.z; ring.r = r; ring.n++;
       }
     }
 

@@ -257,6 +257,17 @@ export class ArenaExtras {
     }
   }
 
+  /** An ice crown opened here: crystals it reaches light, runes whose middle is inside wake. */
+  iceRing(x, z, r) {
+    const C = this.crystals, R = this.runes;
+    for (let i = 0; i < C.length; i++) {
+      if (this.cState[i] === CRYSTAL_STATE.grown && Math.hypot(C[i].x - x, C[i].z - z) <= r + CRYSTAL.reach) this.light(i);
+    }
+    for (let i = 0; i < R.length; i++) {
+      if (this.rState[i] === RUNE_STATE.asleep && Math.hypot(R[i].x - x, R[i].z - z) <= r) this.arm(i);
+    }
+  }
+
   /** An ice line standing across a crystal lights it; across a rune's middle wakes it. */
   touchedByIce(walls) {
     const C = this.crystals, R = this.runes;

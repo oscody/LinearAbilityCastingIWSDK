@@ -7,6 +7,14 @@ import { IMPS } from '../imps/impSettings.js';
 import { KINDS } from '../enemies/enemyKinds.js';
 
 /**
+ * How far an enemy's swing reaches a player standing `above` m over the floor.
+ * @param {number} above metres @param {{impReach:number, highGround:number, highGroundReach:number}} c
+ */
+export function reachAt(above, c) {
+  return c.impReach + (above > c.highGround ? c.highGroundReach : 0);
+}
+
+/**
  * Count down every imp's attack timer, and let each one standing within
  * `reach` of the head with its timer run out hit (its timer restarts).
  * Dying imps don't hit. Rooted and slowed imps still do: they're beside you.

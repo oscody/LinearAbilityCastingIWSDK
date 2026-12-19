@@ -82,8 +82,10 @@ map after round 8. The per-round shots are there too.
 
 ## Open
 
-- The ruin platforms are new places to stand. In a real fight, check that
-  enemies don't get stuck on them and that standing on one feels fair.
+- ~~The ruin platforms are new places to stand. In a real fight, check that
+  enemies don't get stuck on them and that standing on one feels fair.~~
+  Checked 2026-12-19: nobody got stuck, but it was a safe spot (0 hits). Fixed:
+  enemies reach further at a player on high ground (`Open-issues-2026-12-19.md`).
 - Puzzle 2 (broken pillar and ice core) is built (2026-12-14, see Phase 14 Plan.md), was waiting on the owner's
   answers.
 
