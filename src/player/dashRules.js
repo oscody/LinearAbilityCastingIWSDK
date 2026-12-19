@@ -25,6 +25,8 @@ export const DASH = Object.freeze({
   /** A dodge's reward: your next ice cast within `edgeTime` s does `edgePower` x damage (and the dash is given back). */
   edgeTime: 5,
   edgePower: 1.5,
+  /** After a rewarded dodge, no new reward for this long (Quest 2026-12-18: surrounded, 8 dashes in 10 were free). The window still protects. */
+  dodgeRest: 3,
   /** The comfort vignette's strength while dashing (0..1), headset only. */
   vignette: 0.85,
 });
@@ -47,6 +49,8 @@ export class Dash {
     this.rewarded = false;
     /** Seconds the dodge's reward (a stronger next cast) still waits to be used. */
     this.edge = 0;
+    /** Seconds until a dodge can be rewarded again. */
+    this.rest = 0;
     /** Since made: attacks dodged, and stronger casts used. */
     this.dodges = 0;
     this.edges = 0;
@@ -63,8 +67,9 @@ export class Dash {
    * @returns {boolean} this was the rewarded one
    */
   dodged() {
-    if (this.dodgeLeft <= 0 || this.rewarded) return false;
+    if (this.dodgeLeft <= 0 || this.rewarded || this.rest > 0) return false;
     this.rewarded = true;
+    this.rest = DASH.dodgeRest;
     this.dodges++;
     this.stamina = Math.min(1, this.stamina + DASH.cost);
     this.wait = 0;
@@ -113,6 +118,7 @@ export class Dash {
   step(dt) {
     if (this.dodgeLeft > 0) this.dodgeLeft = Math.max(0, this.dodgeLeft - dt);
     if (this.edge > 0) this.edge = Math.max(0, this.edge - dt);
+    if (this.rest > 0) this.rest = Math.max(0, this.rest - dt);
     if (this.left > 0) {
       this.left = Math.max(0, this.left - dt);
       return this.left === 0;
@@ -129,6 +135,7 @@ export class Dash {
     this.wait = 0;
     this.dodgeLeft = 0;
     this.edge = 0;
+    this.rest = 0;
   }
 }
 

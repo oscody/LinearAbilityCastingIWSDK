@@ -99,7 +99,7 @@ const scenarios = {
     await step('wave cleared', `const { impField } = ${M('/src/imps/impField.js')}; ${S('GameSystem')}.waves.queue.length = 0; impField.pool.clear();`, 'claim');
     await step('claimed', `${fp}.firePuzzle.claim(); ${S('AimSystem')}.earn('ice');`, 'charge');
     // Level 5: the fires leave the altar empty; the core; carrying it; lost again.
-    await run(`const a = ${S('AimSystem')}; while (a.earnedOf('ice') < 5) a.earn('ice'); for (const i of ['charge','cooldown','fires']) ${S('CoachSystem')}.coach.seen.add(i); ${S('CoachSystem')}.coach.clear();`);
+    await run(`const a = ${S('AimSystem')}; while (a.earnedOf('ice') < 5) a.earn('ice'); for (const i of ['charge','cooldown','fires','pillars']) ${S('CoachSystem')}.coach.seen.add(i); ${S('CoachSystem')}.coach.clear();`);
     await until((x) => x.wave === 2 && !x.brk, 12000);
     await wait(300);
     await step('level 5, all four frozen', `const f = ${fp}.firePuzzle; for (let i = 0; i < 4; i++) f.freeze(i)`, 'core');

@@ -117,3 +117,20 @@ test('attackComing: an imp in reach about to swing, a wound-up swing, a stalker 
   assert.equal(coming(p), true, 'about to land on you');
   p.leapX[i] = 6; assert.equal(coming(p), false, 'landing somewhere else');
 });
+
+test('after a rewarded dodge the next reward waits DASH.dodgeRest; the window still opens', () => {
+  const d = new Dash();
+  d.start(1, 0);
+  assert.ok(d.dodged());
+  run(d, DASH.time + 0.05);
+  d.start(1, 0);
+  assert.ok(d.dodging, 'attacks still miss');
+  assert.equal(d.dodged(), false, 'no second reward yet');
+  assert.equal(d.dodges, 1);
+  run(d, DASH.dodgeRest);
+  d.stamina = 1;
+  d.start(1, 0);
+  assert.ok(d.dodged());
+  d.reset();
+  assert.equal(d.rest, 0);
+});

@@ -172,6 +172,7 @@ export class CoachSystem extends createSystem({}) {
       f.rejects = aim.rejects;
       f.backfires = aim.backfires;
       f.fullCasts = aim.fullCasts;
+      f.chargedCasts = aim.chargedCasts;
     }
     f.altar = firePuzzle.state as string;
     f.fires = firePuzzle.frozenCount;

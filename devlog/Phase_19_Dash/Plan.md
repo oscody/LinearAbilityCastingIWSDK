@@ -64,3 +64,45 @@ The first version rewarded only a hit that landed inside the window. In a browse
 
 - **Quest: not checked.** The Guardian dialog is in front on the headset again and VR will not start.
 - Open: whether dodging is too easy when surrounded (a swing is nearly always due, so most dashes there are free).
+
+---
+
+# Quest check and remaining fixes (2026-12-18 to 19)
+
+Owner: "run in a loop and fix the remaining issues and test them out, you make the decision and document it".
+
+## Why Enter VR did nothing
+
+- The Quest browser was stuck. It refused every VR request at once, even a bare one from no game code, with "NotSupportedError: The specified session configuration is not supported". The log showed it never asked the headset's VR system.
+- **Decision:** restart the Quest browser (`adb shell am force-stop com.oculus.browser`, then open the page). VR started first try. Closing the browser's windows is not enough.
+- Not the game's button, the network address or the boundary dialog (it was no longer in front).
+
+## Decisions and fixes
+
+| Issue | Decision | Result |
+| --- | --- | --- |
+| Dodging too easy when surrounded (Quest: 8 dashes in 10 rewarded, so dashes never ran out) | After a rewarded dodge, no new reward for 3 s (`DASH.dodgeRest`). Attacks still miss in the window. | Quest, same fight: 3 rewarded in 6 dashes |
+| Dash length changed with a slow frame (Quest: 5.6 m on a 134 ms frame, 4.31 m otherwise) | Step the dash timer with the real frame time | 4.31 m on every later Quest dash |
+| A hint that timed out was gone for good (the owner never saw fires, runes or charging again) | Cards that ask you to do something (`again`) are not saved until done; they come back once in each later game. Ten cards: claim, charge, carry, core, fires, crystal, floor runes, dash, dodge, pillars. | Quest: dash card ran out, was not saved, came back next game, saved after a dash |
+| The charge card ticked off after any two casts | It now wants a charged cast (`AimSystem.chargedCasts`) | Quest: stayed up through three plain casts |
+| The fires hint only showed in the short break | Also shows in a fight from the second wave on | Quest: up 0.9 s into wave 2 |
+| Nothing said floor runes exist until one was woken | New "Floor runes" card in a fight from the second wave | Quest: shown, ticked when a rune was woken |
+| `coach-live.mjs` "core" check failed | The test's own timing (the pillar card is up 12 s ahead of it); the test now marks the pillar card seen first | ALL OK |
+
+Not built, by decision: glowing controller buttons and dash ideas 3 to 10. The owner asked what they would do, not to build them.
+
+## Quest results (Quest 3, in VR, unworn, driven over the cable)
+
+| Check | Result |
+| --- | --- |
+| Dash | 4.31 m, vignette 0.85, orange arc drops to half, third dash refused, refilled in 6 s |
+| Frame time | idle 11.37 ms; four dashes 11.11 ms; nine-second fight with six imps 11.42 ms mean, worst 23.6 ms |
+| First dash after a page load | no slow frame (the one 134 ms frame did not repeat) |
+| New and changed cards | fires, floor runes, dash, dodge, dodged, charge: all shown and readable |
+| The 13 cards from Phase 17 | all 13 shown (the regrow card 30 s after a blast, as designed) |
+| Review fixes from Phase 18 | a shard blew a crystal and woke a rune by shooting it; the other five rely on their unit tests |
+| Page errors | none |
+
+- Desktop: 311 unit tests, `tsc`, desktop play test 75/75, `coach-check` and `coach-live` all pass.
+- **Not checked:** a real click of the left stick (the test presses the dash from a script; the stick was seen connected), and how the dash feels worn. Both need a person in the headset.
+- The headset's saved hints, settings and Obsidian were put back. The game tab is open at `https://192.168.4.61:8081/`.

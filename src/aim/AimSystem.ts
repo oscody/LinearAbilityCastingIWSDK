@@ -233,6 +233,8 @@ export class AimSystem extends createSystem({}) {
   public overcharges = 0;
   /** Casts let go at full charge but before the red window (the coach's overcharge card). */
   public fullCasts = 0;
+  /** Casts let go with any charge on them (the coach's charge card). */
+  public chargedCasts = 0;
   public backfires = 0;
   /** Set by GameSystem: an overcharged cast went off / the charge backfired (hurt the player). */
   public onOvercharge: (() => void) | null = null;
@@ -949,6 +951,7 @@ export class AimSystem extends createSystem({}) {
       const shard = levelValue(this.element, this.level, 'shard') as ShardOptions | undefined;
       const over = this.overcharge === 1;
       if (!over && this.chargeOpen >= 2 && this.chargeTier === this.chargeOpen - 1) this.fullCasts++;
+      if (over || this.chargeTier >= 1) this.chargedCasts++;
       // A dodge's reward (the dash): this ice cast hits harder, on top of an overcharge.
       const edge = this.element === 'ice' ? dash.takeEdge() : 1;
       const power = (over ? CHARGE.overPower : 1) * edge;

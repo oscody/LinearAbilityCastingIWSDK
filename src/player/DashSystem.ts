@@ -57,7 +57,8 @@ export class DashSystem extends createSystem({}) {
     if (pressed && playing && this.wrapped) this.tryDash();
 
     const was = dash.active;
-    const ended = dash.step(Math.min(delta, 0.05));
+    // The real frame time (Quest 2026-12-18: capped at 0.05 s, one 134 ms frame made a 4.3 m dash 5.6 m).
+    const ended = dash.step(Math.min(delta, 0.25));
     if (dash.active && this.loco) {
       this.loco.slide(this.push.set(dash.dx * DASH.speed, 0, dash.dz * DASH.speed));
       const u = this.vignette?.uniforms.uAlpha;

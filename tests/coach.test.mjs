@@ -215,8 +215,51 @@ test('new cards: each shows on its own trigger and not before', async () => {
     run(c, f, 2);
     assert.equal(idOf(c), id);
     run(c, f, 14);
-    assert.ok(c.seen.has(id), `${id}: seen once it has gone`);
+    if (CARDS.find((k) => k.id === id).again) {
+      assert.ok(!c.seen.has(id) && idOf(c) === null, `${id}: undone, so not remembered, and not shown twice in a game`);
+    } else assert.ok(c.seen.has(id), `${id}: seen once it has gone`);
   }
+});
+
+test('a card you never acted on comes back next game; one you did is gone for good', () => {
+  const c = new Coach(seenAllBut('dash')), f = newFacts();
+  midWave(f); c.begin(f); f.kills = 1;
+  run(c, f, 2);
+  assert.equal(idOf(c), 'dash');
+  run(c, f, 14); // ran out, no dash
+  assert.equal(idOf(c), null);
+  run(c, f, 20);
+  assert.equal(idOf(c), null, 'once a game');
+  c.begin(f); f.kills = 2;
+  run(c, f, 2);
+  assert.equal(idOf(c), 'dash', 'back in the next game');
+  f.dashes = 1;
+  run(c, f, 3);
+  assert.ok(c.seen.has('dash'));
+  c.begin(f); f.kills = 3; run(c, f, 3);
+  assert.equal(idOf(c), null);
+});
+
+test('the charge card wants a charged cast, the fire card shows in a fight, the rune card before one is woken', () => {
+  let c = new Coach(seenAllBut('charge')), f = newFacts();
+  midWave(f); c.begin(f); f.iceLevel = 2; run(c, f, 2);
+  assert.equal(idOf(c), 'charge');
+  f.casts += 5; run(c, f, 2);
+  assert.equal(idOf(c), 'charge', 'plain casts do not finish it');
+  f.chargedCasts = 1; run(c, f, 3);
+  assert.ok(c.seen.has('charge'));
+
+  c = new Coach(seenAllBut('fires')); f = newFacts();
+  f.wave = 1; f.first = true; f.onBreak = false; f.before = false; c.begin(f); run(c, f, 2);
+  assert.equal(idOf(c), null, 'not in the first wave');
+  f.wave = 2; f.first = false; run(c, f, 2);
+  assert.equal(idOf(c), 'fires', 'in the second wave\'s fight');
+
+  c = new Coach(seenAllBut('runeHow')); f = newFacts();
+  midWave(f); c.begin(f); run(c, f, 2);
+  assert.equal(idOf(c), 'runeHow');
+  f.runeArms = 1; run(c, f, 3);
+  assert.ok(c.seen.has('runeHow'));
 });
 
 test('new cards: no wall card in the browser game, no numbers card with numbers off', () => {

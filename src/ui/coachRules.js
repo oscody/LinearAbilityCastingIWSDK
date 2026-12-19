@@ -8,7 +8,10 @@
  *   higher `rank`) takes the place of a calmer card, which comes back later.
  *
  * A card ends when `done` is true, or after `time` seconds. Seen cards are
- * remembered on the device (CoachSystem), so each is shown once.
+ * remembered on the device (CoachSystem), so each is shown once. A card that
+ * asks you to do something and runs out of time undone is not remembered: it
+ * comes back once in each later game until you do it (owner 2026-12-18: fires,
+ * runes and charging were shown once, missed, and never again).
  */
 
 /** What the rules look at each frame. CoachSystem fills one of these (no allocation). */
@@ -34,7 +37,7 @@ export const newFacts = () => ({
   /** Runes awake now. */
   runesAwake: 0,
   /** Counts since load: casts let go at full charge (not overcharged), runes woken by a crystal blast, crystals regrown, runes set off, frozen fires that came back. */
-  fullCasts: 0, chains: 0, regrows: 0, novas: 0, thaws: 0,
+  fullCasts: 0, chargedCasts: 0, chains: 0, regrows: 0, novas: 0, thaws: 0,
   /** In the headset (not the browser game); the damage numbers are on. */
   vr: true, numbers: true,
   /** One is alive now. */
@@ -69,7 +72,8 @@ const TIP = 1, GOAL = 2, LESSON = 3, HEALTH = 4, WARN = 5;
  * `hold`: the first wave waits for this card. `f0` = the facts when it was shown.
  * `when` also gets `b`, the facts when the game (or a replay) began, so a tip is
  * never about something from before. `only`: the card goes away, unseen, when
- * `when` stops being true (you lost the core, a new game).
+ * `when` stops being true (you lost the core, a new game). `again`: it asks
+ * you to do something; if it runs out undone it comes back next game.
  */
 export const CARDS = Object.freeze([
   // The basics, in order.
@@ -109,14 +113,14 @@ export const CARDS = Object.freeze([
 
   // Goals: how you get stronger.
   {
-    id: 'claim', rank: GOAL, time: 15, title: 'Your crystal is ready',
+    id: 'claim', again: true, rank: GOAL, time: 15, title: 'Your crystal is ready',
     body: { vr: 'Go to the altar in the centre. Reach for the crystal and hold the grip to crush it.', desk: 'Go to the altar in the centre and hold F.', touch: 'Go to the altar in the centre and hold Claim.' },
     only: true, when: (f) => f.altar === 'ready', done: (f) => f.altar === 'spent',
   },
   {
-    id: 'charge', rank: GOAL, time: 12, title: 'Stronger ice unlocked',
+    id: 'charge', again: true, rank: GOAL, time: 12, title: 'Stronger ice unlocked',
     body: { vr: 'Hold the trigger longer to charge it. The ring on your hand fills.', desk: 'Hold the mouse button longer to charge a stronger cast.', touch: 'Hold Cast longer to charge a stronger cast.' },
-    when: (f) => f.iceLevel >= 2, done: (f, f0) => f.casts > f0.casts + 1,
+    when: (f) => f.iceLevel >= 2, done: (f, f0) => f.chargedCasts > f0.chargedCasts,
   },
   {
     id: 'altarOpen', rank: GOAL, time: 8, title: 'The altar is open',
@@ -124,12 +128,12 @@ export const CARDS = Object.freeze([
     only: true, when: (f) => f.altar === 'open', done: (f) => f.altar === 'ready',
   },
   {
-    id: 'carry', rank: GOAL, time: 12, title: 'You have the ice core',
+    id: 'carry', again: true, rank: GOAL, time: 12, title: 'You have the ice core',
     body: 'Take it to the altar in the centre. The enemies will rush you.',
     only: true, when: (f) => f.core === 'carried', done: (f) => f.core === 'placed',
   },
   {
-    id: 'core', rank: GOAL, time: 14, title: 'The altar is empty',
+    id: 'core', again: true, rank: GOAL, time: 14, title: 'The altar is empty',
     body: {
       vr: 'It needs the ice core under the beam of light. Cast an ice line over the floor mark there, climb up and grab it.',
       desk: 'It needs the ice core under the beam of light. Cast an ice line over the floor mark there, climb up and press F.',
@@ -143,9 +147,10 @@ export const CARDS = Object.freeze([
     when: (f) => f.altar === 'sealed' && f.fires > 0 && f.fires < 4, done: (f) => f.altar !== 'sealed',
   },
   {
-    id: 'fires', rank: GOAL, time: 12, title: 'Want stronger ice?',
+    id: 'fires', again: true, rank: GOAL, time: 12, title: 'Want stronger ice?',
     body: 'Four fires seal the altar. Shoot ice at them to put them all out.',
-    when: (f) => f.wave > 0 && f.onBreak && f.altar === 'sealed' && f.iceLevel < PILLAR_LEVEL, done: (f, f0) => f.fires > f0.fires,
+    // Between waves, and in a fight from the second wave on (the breaks are short).
+    when: (f) => f.wave > 0 && (f.onBreak || !f.first) && f.altar === 'sealed' && f.iceLevel < PILLAR_LEVEL, done: (f, f0) => f.fires > f0.fires,
   },
   {
     id: 'deepFrost', rank: GOAL, time: 7, title: 'Deep Frost!',
@@ -166,10 +171,16 @@ export const CARDS = Object.freeze([
   },
   // Phase 18: the arena's own weapons. The crystal tip waits for the second wave (the first is the lesson).
   {
-    id: 'crystal', rank: TIP, time: 9, title: 'Purple crystals',
+    id: 'crystal', again: true, rank: TIP, time: 9, title: 'Purple crystals',
     body: 'They grow on the outer pillars. Hit one with ice and it blows up, hurting every enemy near it.',
     when: (f, b) => !f.first && !f.onBreak && f.crystalBlasts === b.crystalBlasts,
     done: (f, f0) => f.crystalBlasts > f0.crystalBlasts,
+  },
+  {
+    id: 'runeHow', again: true, rank: TIP, time: 9, title: 'Floor runes',
+    body: 'A rune tile lies in each gate lane. Shoot ice at one to wake it. The next enemy to step on it sets it off.',
+    when: (f, b) => !f.first && !f.onBreak && f.runeArms === b.runeArms,
+    done: (f, f0) => f.runeArms > f0.runeArms,
   },
   {
     id: 'rune', rank: TIP, time: 8, title: 'The rune is awake',
@@ -181,12 +192,12 @@ export const CARDS = Object.freeze([
   },
   // The dash (owner 2026-12-18), once the first fight is under way.
   {
-    id: 'dash', rank: TIP, time: 12, title: 'Dash',
+    id: 'dash', again: true, rank: TIP, time: 12, title: 'Dash',
     body: { vr: 'Click the left stick in to dash the way you push it. The orange arc holds two dashes.', desk: 'Press Shift to dash the way you are walking. The orange bar holds two dashes.', touch: 'Tap Dash to dash the way you are walking. The orange bar holds two dashes.' },
     when: (f) => !f.before && !f.onBreak && f.kills > 0, done: (f, f0) => f.dashes > f0.dashes,
   },
   {
-    id: 'dodge', rank: TIP, time: 10, title: 'Dodge with the dash',
+    id: 'dodge', again: true, rank: TIP, time: 10, title: 'Dodge with the dash',
     body: 'Dash just as an attack lands and it misses you. A dodge gives the dash back and powers up your next ice.',
     when: (f, b) => f.dashes > 0 && f.hurts > b.hurts, done: (f, f0) => f.dodges > f0.dodges,
   },
@@ -197,7 +208,7 @@ export const CARDS = Object.freeze([
   },
   // Owner 2026-12-18: the things nothing explained.
   {
-    id: 'pillars', rank: GOAL, time: 12, title: 'Pillar ice unlocked',
+    id: 'pillars', again: true, rank: GOAL, time: 12, title: 'Pillar ice unlocked',
     body: 'Charge all the way: the ice bursts out of the floor where the arrow points, not from your hand.',
     when: (f) => f.iceLevel >= PILLAR_LEVEL, done: (f, f0) => f.fullCasts > f0.fullCasts,
   },
@@ -280,6 +291,8 @@ export class Coach {
   /** @param {Iterable<string>} [seen] ids already shown on this device @param {boolean} [on] */
   constructor(seen = [], on = true) {
     this.seen = new Set(seen);
+    /** Cards that ran out undone in this game: not shown again until the next one. */
+    this.missed = new Set();
     this.on = on;
     /** The card up now, or null. @type {typeof CARDS[number] | null} */
     this.card = null;
@@ -302,6 +315,7 @@ export class Coach {
   /** Show everything again from the start. @param {ReturnType<typeof newFacts>} f now */
   replay(f) {
     this.seen.clear();
+    this.missed.clear();
     this.on = true;
     this.begin(f);
   }
@@ -309,6 +323,7 @@ export class Coach {
   /** A new game: no card, and nothing from the last game counts. @param {ReturnType<typeof newFacts>} f now */
   begin(f) {
     this.clear();
+    this.missed.clear();
     Object.assign(this.base, f);
   }
 
@@ -330,14 +345,15 @@ export class Coach {
     const c = this.card;
     let next = null;
     for (const k of CARDS) {
-      if (k === c || this.seen.has(k.id) || (next && k.rank <= next.rank)) continue;
+      if (k === c || this.seen.has(k.id) || this.missed.has(k.id) || (next && k.rank <= next.rank)) continue;
       if (k.when(f, this.base)) next = k;
     }
     if (c) {
       this.t += dt;
       // A warning can't wait for a calmer card to finish, or for a warning that is over.
       if (next && next.rank === WARN && (c.rank < WARN || (this.t >= WARN_TIME && !c.when(f, this.base)))) {
-        if (this.doneT >= 0 || c.rank === WARN || (this.t >= READ_TIME && !c.hold)) this.seen.add(c.id);
+        if (this.doneT >= 0 || c.rank === WARN) this.seen.add(c.id);
+        else if (this.t >= READ_TIME && !c.hold) (c.again ? this.missed : this.seen).add(c.id);
         return this.show(next, f);
       }
       if (this.doneT >= 0) {
@@ -346,7 +362,8 @@ export class Coach {
       }
       if (c.done && this.t >= MIN_TIME && c.done(f, this.f0)) { this.doneT = 0; return 'done'; }
       if (c.only && !c.when(f, this.base) && !c.done(f, this.f0)) { this.clear(); return null; }
-      return this.t >= c.time ? this.finish(c) : null;
+      if (this.t < c.time) return null;
+      return c.again ? this.miss(c) : this.finish(c);
     }
     if (next && (this.gap <= 0 || next.rank === WARN)) return this.show(next, f);
     return null;
@@ -362,6 +379,15 @@ export class Coach {
     this.doneT = -1;
     Object.assign(this.f0, f);
     return /** @type {const} */ ('show');
+  }
+
+  /** It ran out before you did it: gone for this game, back in the next. */
+  miss(card) {
+    this.missed.add(card.id);
+    this.card = null;
+    this.doneT = -1;
+    this.gap = GAP;
+    return null;
   }
 
   finish(card) {
