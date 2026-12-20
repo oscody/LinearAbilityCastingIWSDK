@@ -18,8 +18,9 @@ import {
   ShaderMaterial,
   TorusGeometry,
   type BufferGeometry,
+  Vector4,
 } from '@iwsdk/core';
-import { BRAZIER, BLOCKER_HEIGHT, type ArenaLayout } from './layout.js';
+import { BRAZIER, BLOCKER_HEIGHT, compassToXZ, type ArenaLayout } from './layout.js';
 import { darkMaterial, GLOW, glowMaterial } from './palette.js';
 import { Batch, composeMatrix, mergeIndexed } from './util.js';
 
@@ -64,25 +65,57 @@ export function addBraziers(batch: Batch, layout: ArenaLayout): void {
  */
 export const flameTime = { value: 0 };
 
+/**
+ * Phase 14 puzzle 1 (freeze the braziers): how frozen each brazier is, 0 =
+ * burning .. 1 = frozen, in `BRAZIER.angles` order. Shared by reference like
+ * `flameTime`; `AltarSystem` writes it. The flame and floor-glow shaders find
+ * which brazier a vertex belongs to by its world position, so the merged
+ * meshes stay one draw call each.
+ */
+export const brazierFrozen = { value: new Vector4(0, 0, 0, 0) };
+
+/** The braziers' (x, z), in `BRAZIER.angles` order (same as `arenaLayout().braziers`). */
+export const BRAZIER_SPOTS: ReadonlyArray<{ x: number; z: number }> = BRAZIER.angles.map((deg) => {
+  const [x, z] = compassToXZ((deg * Math.PI) / 180, BRAZIER.radius);
+  return { x, z };
+});
+
+/** GLSL: `vFrozen` = this vertex's brazier's frozen amount (nearest brazier). */
+const glslSpot = (i: number) => `vec2(${BRAZIER_SPOTS[i].x.toFixed(4)}, ${BRAZIER_SPOTS[i].z.toFixed(4)})`;
+const FROZEN_VERTEX = /* glsl */ `
+      {
+        vec2 q = world.xz;
+        float d0 = distance(q, ${glslSpot(0)}), d1 = distance(q, ${glslSpot(1)});
+        float d2 = distance(q, ${glslSpot(2)}), d3 = distance(q, ${glslSpot(3)});
+        vFrozen = uFrozen.x; float best = d0;
+        if (d1 < best) { best = d1; vFrozen = uFrozen.y; }
+        if (d2 < best) { best = d2; vFrozen = uFrozen.z; }
+        if (d3 < best) { vFrozen = uFrozen.w; }
+      }`;
+
 const flameMaterial = new ShaderMaterial({
   name: 'arena-flame',
   transparent: true,
   depthWrite: false,
   blending: AdditiveBlending,
   side: DoubleSide,
-  uniforms: { uTime: flameTime },
+  uniforms: { uTime: flameTime, uFrozen: brazierFrozen },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     varying float vSeed;
+    varying float vFrozen;
+    uniform vec4 uFrozen;
     void main() {
       vUv = uv;
       vec4 world = modelMatrix * vec4(position, 1.0);
       vSeed = world.x * 0.37 + world.z * 0.61;
+      ${FROZEN_VERTEX}
       gl_Position = projectionMatrix * viewMatrix * world;
     }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
     varying float vSeed;
+    varying float vFrozen;
     uniform float uTime;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -95,7 +128,7 @@ const flameMaterial = new ShaderMaterial({
       float t = uTime * 2.0 + vSeed;
       float w = noise(vec2(p.x * 4.0 + vSeed, p.y * 3.0 - t)) * 0.35 + noise(vec2(p.x * 9.0, p.y * 6.0 - t * 1.7)) * 0.2;
       float shape = (1.0 - p.y) * (1.0 - p.y) * 0.9 - abs(p.x - 0.5) * (1.6 + p.y * 1.4) + w * 0.55 - 0.08;
-      float a = smoothstep(0.0, 0.25, shape);
+      float a = smoothstep(0.0, 0.25, shape) * (1.0 - vFrozen);
       if (a < 0.01) discard;
       vec3 c = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.8, 0.35), smoothstep(0.15, 0.6, shape));
       gl_FragColor = vec4(c * a * 1.2, a);
@@ -107,15 +140,26 @@ const floorGlowMaterial = new ShaderMaterial({
   transparent: true,
   depthWrite: false,
   blending: AdditiveBlending,
+  uniforms: { uFrozen: brazierFrozen },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    varying float vFrozen;
+    uniform vec4 uFrozen;
+    void main() {
+      vUv = uv;
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      ${FROZEN_VERTEX}
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }`,
   fragmentShader: /* glsl */ `
     varying vec2 vUv;
+    varying float vFrozen;
     void main() {
       float d = length(vUv - 0.5) * 2.0;
       float a = pow(max(0.0, 1.0 - d), 2.2);
-      gl_FragColor = vec4(vec3(1.0, 0.42, 0.12) * a * 0.55, 1.0);
+      // Phase 14: a frozen brazier's warm glow turns into a faint icy one.
+      vec3 c = mix(vec3(1.0, 0.42, 0.12) * 0.55, vec3(0.45, 0.75, 1.0) * 0.22, vFrozen);
+      gl_FragColor = vec4(c * a, 1.0);
     }`,
 });
 

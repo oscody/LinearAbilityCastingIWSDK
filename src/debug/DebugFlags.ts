@@ -25,3 +25,21 @@ export const DEBUG_PANEL = debug.includes('panel');
  */
 export const DEBUG_NO_COOLDOWN = debug.includes('nocool');
 export const NOCOOL_MAX_SPELLS = 10;
+/**
+ * Phase 14: hold-to-charge is on (hold the trigger longer for a stronger
+ * step). `?debug=nocharge` turns it off: every cast uses the X/Y level, as
+ * before Phase 14.
+ */
+export const DEBUG_NO_CHARGE = debug.includes('nocharge');
+/**
+ * Phase 14 earning: a game starts with ice at level 1 and you earn the rest at
+ * the altar. `?debug=unlocked` starts every spell fully unlocked (levels to 10),
+ * the test setup from before earning.
+ */
+export const DEBUG_UNLOCKED = debug.includes('unlocked');
+/**
+ * Phase 21 (devlog/Phase_21_Validation): `?debug=log` writes one row a frame
+ * (where you and your hands are, the triggers, casts, hits, frame time) to
+ * the dev server's `devlog/playlogs/` folder. Off by default.
+ */
+export const DEBUG_LOG = debug.includes('log');

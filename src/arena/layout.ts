@@ -72,11 +72,10 @@ export const RAISED_GROUND: ReadonlyArray<{
 }> = [{ x: 0, z: 0, radius: PLATFORM.radius, footRadius: PLATFORM.footRadius, height: PLATFORM.height }];
 
 /**
- * Height of the walkable ground at (x, z): `PLATFORM.height` on the platform
- * top, a straight ramp down its sloped side, 0 on the open floor. Pure and
- * allocation-free, so systems can call it every frame.
+ * Continuous floor under the scenery, including the spawn platform and ramp.
+ * Floor markings and imps stay on this surface when they pass beside cover.
  */
-export function groundHeightAt(x: number, z: number): number {
+export function floorHeightAt(x: number, z: number): number {
   let y = 0;
   for (const spot of RAISED_GROUND) {
     const r = Math.hypot(x - spot.x, z - spot.z);
@@ -122,7 +121,12 @@ export const PAVED_RADIUS = WALL.radius - WALL.thickness / 2;
 
 /** Soft light/dark patches on the paving (vertex colours), so the tile doesn't read as a grid. */
 export const PAVING = {
-  /** Vertex rings across the paving (about 1.5 m apart) and segments round it. */
+  /**
+   * Vertex rings across the paving (about 1.5 m apart) and segments round it.
+   * Phase 15 round 4 tried 44 x 224 for finer wear (+15k triangles); its
+   * Quest cost couldn't be told apart from the headset warming up, and the
+   * wear reads well enough at this spacing, so it stays 20 x 128.
+   */
   rings: 20,
   segments: 128,
   /** Size of the big and the small patches, metres. */
@@ -136,6 +140,23 @@ export const PAVING = {
   /** Darker band along the wall: its width (m) and how dark it gets at the wall. */
   wallBand: 2.5,
   wallDark: 0.8,
+  /**
+   * Phase 15 round 4 (vertex colour only, nothing per pixel):
+   * - lanes: paths worn lighter along the four gate lanes, where enemies come in;
+   * - moss: a green-grey tint in patches near the wall;
+   * - scorch: a dark ring round each brazier.
+   */
+  laneHalfWidth: 2.2,
+  laneLift: 0.38,
+  laneFrom: 4,
+  /** Metres over which a lane fades in after `laneFrom`. */
+  laneFadeIn: 3,
+  mossBand: 6,
+  mossTint: [0.66, 0.86, 0.58] as const,
+  scorchRadius: 3.4,
+  scorchDark: 0.3,
+  /** How sharply the scorch fades toward `scorchRadius` (a power). */
+  scorchFalloff: 1.5,
 } as const;
 
 /** Thickness of the invisible collider's ground slab (VR_BEST_PRACTICES 5.5). */
@@ -214,6 +235,21 @@ export const COVER = {
   /** Cover pillars are a little stouter than the ring's. */
   scale: 1.25,
   brokenChance: 0.35,
+  /**
+   * Phase 14 puzzle 2 (owner 2026-12-14: "puzzle 2 was at the same location"):
+   * every pillar of this ring is broken at `climbHeight`, so the ice core can
+   * move between them each wave. The short top at 2.4 m clears a jump from
+   * the 0.3 m plinth even when the locomotor's rounded foot rides up an edge.
+   *
+   * Owner 2026-12-15 ("some pillars should be higher and take ... 2 ice
+   * shards"): every other one is a metre taller (shaft top 3.4 m), out of
+   * reach from one ice step; it needs a high step and a low one (stairsSpot).
+   */
+  climbRing: 0,
+  climbHeight: 2.2,
+  /** Per pillar of the climb ring, in `rings[climbRing].angles` order: true = tall. */
+  climbTall: [false, true, false, true],
+  tallExtra: 1.0,
 } as const;
 
 /** Phase 8: fire braziers on the floor between the gates (no real light). */
@@ -228,6 +264,28 @@ export const BRAZIER = {
   footprint: 0.8,
 } as const;
 
+/**
+ * Phase 14 (owner 2026-12-14): the ice altar, in the centre of the spawn
+ * platform ("the altar should appear at the centre"). While sealed, only its
+ * fire ring and four gems lie on the platform; when all four braziers are
+ * frozen the stone rises out of the platform (`src/puzzles/AltarSystem.ts`).
+ * Not in the walking collider: you spawn standing where it rises.
+ */
+export const ALTAR = {
+  /** Height of the stone above the platform top: the crystal floats at ~1.35 m, chest height. */
+  height: 0.6,
+  /** Plinth half-width at the top and at the foot. */
+  topHalf: 0.3,
+  footHalf: 0.4,
+  /** The crystal floats this far above the stone. */
+  crystalLift: 0.45,
+  /** The fire ring on the platform, and the gems round it (one toward each brazier). */
+  ringRadius: 0.7,
+  gemRadius: 0.95,
+  /** Seconds for the stone to rise out of the platform (and sink back after a claim). */
+  riseTime: 1.4,
+} as const;
+
 /** Phase 8: the glowing ring round the platform and the marks pointing at the gates. */
 export const CENTRE_RING = {
   inner: 2.45,
@@ -235,6 +293,17 @@ export const CENTRE_RING = {
   markRadius: 3.2,
   markLength: 0.9,
   markWidth: 0.12,
+} as const;
+
+/**
+ * Phase 15 round 8: the rune circle round the platform (platform.ts
+ * `addRuneCircle`). Each glyph is `strokes` straight strokes starting on a
+ * `grid` x `grid` grid, each along one of `directions` directions.
+ */
+export const RUNE_CIRCLE = {
+  ringRadius: 3.95, ringWidth: 0.05, glyphRadius: 3.35, glyphs: 16, size: 0.34, stroke: 0.035,
+  strokes: 3, grid: 3, directions: 4, minLength: 0.45,
+  glow: [0.05, 0.17, 0.24] as const,
 } as const;
 
 /** Phase 8: stone arches across the gates, resting on the gateposts. */
@@ -265,6 +334,34 @@ export const PILLAR_PARTS = {
   runeAt: 0.62,
   /** How far a broken top's edge drops, at most. */
   jagged: 0.45,
+} as const;
+
+/**
+ * Phase 15 round 3 (owner picked "places to play"): low ruined platforms on
+ * the floor, high enough to need the jump (1.5 m) or the half-height step.
+ * They sit just inward of three braziers, 15 m out, where a search of the
+ * layout found the most room (3.1 m clear of every pillar, rubble and gate
+ * lane). High ground, not a safe spot: imps still come to the edge.
+ * Owner 2026-12-15 ("we have to much maybe 1 or 2"): two, east and west,
+ * facing each other across the arena (the north-west one went).
+ */
+export const RUIN = {
+  angles: [67.5, 247.5],
+  radius: 15,
+  /** Top slab: width, and the height of its top (the walkable surface). */
+  size: 3.2,
+  height: 0.9,
+  capThickness: 0.14,
+  /** The step on the centre side: width, height, depth. */
+  step: [1.5, 0.45, 0.9] as const,
+  /** Floor circle the imps walk round (covers the step too). */
+  footprint: 2.3,
+  /** Broken column stub on one corner: radius and height range. */
+  stubRadius: 0.32,
+  stubMin: 0.5,
+  stubMax: 1.3,
+  /** Turn jitter (radians). */
+  jitter: 0.25,
 } as const;
 
 /** Phase 8: fake contact shadow at the foot of stone (vertex colour). */
@@ -329,6 +426,34 @@ export interface ArenaLayout {
   walls: WallSpec[];
   cover: PillarSpec[];
   braziers: Array<{ x: number; z: number }>;
+  /** Phase 15: low ruined platforms you can jump onto. */
+  ruins: RuinSpec[];
+}
+
+/** Phase 15 round 3: a low ruined platform; its step faces the centre (`yaw`). */
+export interface RuinSpec {
+  x: number;
+  z: number;
+  /** Turn so the step (local -Z) faces the centre, plus a little jitter. */
+  yaw: number;
+  /** Which top corner the broken column stub stands on (0-3), and its height. */
+  stubCorner: number;
+  stubHeight: number;
+  footprint: number;
+}
+
+/** Centre of the column stub in the ruin's local XZ frame. */
+export function ruinStubSpot(r: RuinSpec): [number, number] {
+  const inset = RUIN.size / 2 - 0.5;
+  return [r.stubCorner < 2 ? inset : -inset, r.stubCorner % 2 ? -inset : inset];
+}
+
+/** The walkable cap is slightly below the tallest spikes of the jagged rim. */
+export const BROKEN_TOP_SINK = 0.1;
+export const BROKEN_SHAFT_RADIUS = PILLAR.radius * COVER.scale * PILLAR_PARTS.shaftTop;
+
+export function brokenTopY(p: PillarSpec): number {
+  return PILLAR.plinthHeight + p.height - BROKEN_TOP_SINK;
 }
 
 /** Point at compass `angle` and `radius` on the floor: [x, z]. */
@@ -481,29 +606,85 @@ export function arenaLayout(seed: number = ARENA_SEED): ArenaLayout {
   // Cover pillars on the floor.
   const cover: PillarSpec[] = [];
   const coverFoot = PILLAR.radius * PILLAR.plinthScale * COVER.scale * Math.SQRT1_2;
-  for (const ring of COVER.rings) {
-    for (const deg of ring.angles) {
+  COVER.rings.forEach((ring, ringIndex) => {
+    const climb = ringIndex === COVER.climbRing;
+    ring.angles.forEach((deg, k) => {
       const [x, z] = compassToXZ((deg * Math.PI) / 180, ring.radius);
-      const broken = rand8() < COVER.brokenChance;
+      // (The same draws as before, so the rest of the arena is unchanged.)
+      const rolledBroken = rand8() < COVER.brokenChance;
+      const rolledHeight = rolledBroken
+        ? range(rand8, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
+        : range(rand8, PILLAR.minHeight, PILLAR.maxHeight);
+      const broken = climb || rolledBroken;
       cover.push({
         x,
         z,
-        height: broken
-          ? range(rand8, PILLAR.brokenMinHeight, PILLAR.brokenMaxHeight)
-          : range(rand8, PILLAR.minHeight, PILLAR.maxHeight),
+        height: climb ? COVER.climbHeight + (COVER.climbTall[k] ? COVER.tallExtra : 0) : rolledHeight,
         broken,
         tiltX: 0,
         tiltZ: 0,
         yaw: rand8() * Math.PI * 2,
         footprint: coverFoot,
       });
-    }
-  }
+    });
+  });
 
   const braziers = BRAZIER.angles.map((deg) => {
     const [x, z] = compassToXZ((deg * Math.PI) / 180, BRAZIER.radius);
     return { x, z };
   });
 
-  return { pillars, gateposts, rubble, cliffs, walls, cover, braziers };
+  // Phase 15: its own random stream, so the rest of the arena is unchanged.
+  const randRuin = makeRandom(seed + 1515);
+  const ruins: RuinSpec[] = RUIN.angles.map((deg) => {
+    const [x, z] = compassToXZ((deg * Math.PI) / 180, RUIN.radius);
+    return {
+      x,
+      z,
+      yaw: Math.atan2(x, z) + (randRuin() - 0.5) * 2 * RUIN.jitter,
+      stubCorner: Math.floor(randRuin() * 4),
+      stubHeight: range(randRuin, RUIN.stubMin, RUIN.stubMax),
+      footprint: RUIN.footprint,
+    };
+  });
+
+  return { pillars, gateposts, rubble, cliffs, walls, cover, braziers, ruins };
+}
+
+// Precompute the inverse turns once. Spell effects sample many points in a
+// frame, so the lookup does no scene traversal, allocation or trigonometry.
+const surfaces = (() => {
+  const { ruins, cover } = arenaLayout();
+  const turn = (p: RuinSpec | PillarSpec) => ({ x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw) });
+  return {
+    ruins: ruins.map(r => {
+      const [sx, sz] = ruinStubSpot(r);
+      return { ...turn(r), sx, sz, top: RUIN.height + r.stubHeight };
+    }),
+    shafts: cover.filter(p => p.broken).map(p => ({ ...turn(p), top: brokenTopY(p) })),
+  };
+})();
+
+/** Height under a cast, including the walkable tops in the arena collider. */
+export function groundHeightAt(x: number, z: number): number {
+  const half = RUIN.size / 2;
+  const [width, height, depth] = RUIN.step;
+  for (const r of surfaces.ruins) {
+    const dx = x - r.x, dz = z - r.z;
+    if (Math.abs(dx) > RUIN.size || Math.abs(dz) > RUIN.size) continue;
+    const u = dx * r.c - dz * r.s, v = dx * r.s + dz * r.c;
+    if (Math.abs(u - r.sx) <= RUIN.stubRadius && Math.abs(v - r.sz) <= RUIN.stubRadius) return r.top;
+    if (Math.abs(u) <= half && Math.abs(v) <= half) return RUIN.height;
+    if (Math.abs(u) <= width / 2 && v < -half && v >= -half - depth) return height;
+  }
+  const plinth = PILLAR.radius * PILLAR.plinthScale * COVER.scale / 2;
+  for (const p of surfaces.shafts) {
+    const dx = x - p.x, dz = z - p.z;
+    if (Math.abs(dx) > plinth * Math.SQRT2 || Math.abs(dz) > plinth * Math.SQRT2) continue;
+    const u = Math.abs(dx * p.c - dz * p.s), v = Math.abs(dx * p.s + dz * p.c);
+    // The eight-sided shaft has vertices on both local axes and the diagonals.
+    if (Math.max(u, v) + (Math.SQRT2 - 1) * Math.min(u, v) <= BROKEN_SHAFT_RADIUS) return p.top;
+    if (u <= plinth && v <= plinth) return PILLAR.plinthHeight;
+  }
+  return floorHeightAt(x, z);
 }

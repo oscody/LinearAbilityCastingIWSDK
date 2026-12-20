@@ -6,6 +6,7 @@
  * Each step also leaves a `performance.mark` ("load:<step>") for timing.
  */
 import { createSystem, VisibilityState, type World } from '@iwsdk/core';
+import { BrowserPlaySystem } from '../browser/BrowserPlaySystem.js';
 
 const $ = (id: string) => document.getElementById(id);
 
@@ -38,14 +39,22 @@ export function loadingReady(world: World): void {
   button.disabled = false;
   if (!world.xrEnabled) {
     button.disabled = true;
-    if (hint) hint.textContent = 'This browser has no VR. Open it in the Quest browser.';
+    if (hint) hint.textContent = 'No VR headset here. Play with the mouse and keys, or touch.';
   }
   button.addEventListener('click', () => {
     button.disabled = true;
     Promise.resolve(world.launchXR()).catch(() => {}).finally(() => { button.disabled = !world.xrEnabled; });
   });
-  // Desktop: close the screen and look around with the mouse.
-  $('look-2d')?.addEventListener('click', () => screen.classList.add('hidden'));
+  // Phase 16: play on this screen, with mouse and keys or touch.
+  const play2d = $('look-2d');
+  if (play2d) {
+    play2d.textContent = world.xrEnabled ? 'or play in the browser' : 'Play in the browser';
+    play2d.classList.toggle('main', !world.xrEnabled);
+  }
+  play2d?.addEventListener('click', () => {
+    screen.classList.add('hidden');
+    world.getSystem(BrowserPlaySystem)?.start();
+  });
   // Hidden in VR (nobody sees the page there), back when you leave VR.
   world.visibilityState.subscribe((v) => {
     screen.classList.toggle('hidden', v !== VisibilityState.NonImmersive);

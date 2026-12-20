@@ -38,7 +38,11 @@
     "features": {
       "locomotion": {
         "useWorker": true,
-        "enableJumping": false
+        "enableJumping": true,
+        "browserControls": {
+          "keyboard": true,
+          "gamepad": true
+        }
       },
       "grabbing": true,
       "physics": false,

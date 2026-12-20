@@ -2,22 +2,24 @@
  * Phase 13 S7 (devlog/Phase_13_StartScreens/Plan.md): the spell dial and the
  * spell label, after Project Flowerbed's tool dial and tool chip (ideas only).
  *
- * - **Dial**: press A during play. Five round tiles open in front of the right
+ * - **Dial**: press B during play. Five round tiles open in front of the right
  *   controller (Ice on top, then clockwise Thunder, Meteor, Beam, Snare,
  *   Glacier), each with its level. Pick one by
  *   1. pointing the right ray at it and pulling the trigger,
  *   2. touching it with the right controller and pulling the trigger, or
  *   3. flicking the right stick toward it and letting the stick go, or
- *   4. holding A, pushing the stick toward it and letting go of A.
- *   A tap leaves it open; A again closes it without a change. Letting go of a
- *   held A with the stick in the middle closes it without a change. While it
+ *   4. holding B, pushing the stick toward it and letting go of B.
+ *   A tap leaves it open; B again closes it without a change. Letting go of a
+ *   held B with the stick in the middle closes it without a change. While it
  *   is open the aim is off and the right stick doesn't turn you; the game
  *   keeps running. The dial moves with you, so running doesn't leave it behind.
  * - **Spell chip** (S11): always on while you play, on top of the right
  *   controller like a watch: the spell's name, a level badge and the imps
  *   left. (S7 showed a label for 2 s after a change instead.)
  *
- * A used to jump (IWSDK's default); jumping is off in iwsdk.config.json.
+ * Owner 2026-12-14: the dial moved from A to B, and A jumps again (IWSDK's
+ * default, `enableJumping: true` in iwsdk.config.json). B used to be
+ * "next spell"; the dial replaces it.
  */
 import {
   createSystem, type Entity, InputComponent, Object3D, RayInteractable, TurnSystem, type UIKitMLAsset, Vector3, VisibilityState,
@@ -25,9 +27,8 @@ import {
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { TitleSystem } from './TitleSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
-import { PORTED_ELEMENTS } from '../abilities/AbilityManager.js';
+import { PICKABLE_ELEMENTS } from '../abilities/AbilityManager.js';
 import { ELEMENT_META } from '../config/settings.js';
-import { minLevel } from '../config/levels.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 
@@ -53,13 +54,16 @@ const TOUCH_R = 0.045;
 /** Flick: the stick pushed this far picks a direction; back under REST it is let go. */
 const FLICK = 0.6;
 const REST = 0.25;
-/** A held longer than this (s) is a hold: letting go picks. Shorter is a tap. */
+/** B held longer than this (s) is a hold: letting go picks. Shorter is a tap. */
 const HOLD = 0.3;
 
 /** Spell chip on the right controller: scale, place and tilt, like the left wrist panel (GameHud). */
 const CHIP_SCALE = 0.22;
 const CHIP_POS = new Vector3(0, 0.045, 0.05);
 const CHIP_TILT = -0.95;
+/** Phase 14: after an altar claim the chip shows "L1 > L2", grown, for this long (s). */
+const EARNED_SHOW = 3;
+const EARNED_GROW = 0.7;
 
 const _v = new Vector3();
 const _head = new Vector3();
@@ -82,10 +86,12 @@ export class SpellDialSystem extends createSystem({}) {
   private flicked = -1;
   /** Dial position minus the player's position at open (m): it rides along. */
   private fromPlayer = new Vector3();
-  /** A held since it opened the dial (s); -1 when this press didn't open it. */
-  private aHeld = -1;
+  /** B held since it opened the dial (s); -1 when this press didn't open it. */
+  private bHeld = -1;
   private triggerWas = false;
   private chipShown = false;
+  /** Seconds left showing a level just earned (0 = normal). */
+  private earnedLeft = 0;
   private lastImps = -1;
   private lastElement = '';
   private lastLevel = -1;
@@ -123,7 +129,7 @@ export class SpellDialSystem extends createSystem({}) {
       const tile = dial.getElementById(`tile-${k}`) as El | null;
       this.el[`tile-${k}`] = tile;
       this.el[`level-${k}`] = dial.getElementById(`level-${k}`) as El | null;
-      if (!PORTED_ELEMENTS.includes(k)) { tile?.setProperties({ display: 'none' }); return; }
+      if (!PICKABLE_ELEMENTS.includes(k)) { tile?.setProperties({ display: 'none' }); return; }
       const enter = () => this.setFocus(i);
       tile?.addEventListener('pointerenter', enter);
       this.cleanupFuncs.push(() => tile?.removeEventListener('pointerenter', enter));
@@ -156,25 +162,33 @@ export class SpellDialSystem extends createSystem({}) {
 
     // The dial.
     if (this.open && !playing) this.close();
-    if (playing && right?.getButtonDown(InputComponent.A_Button)) {
-      if (this.open) { this.aHeld = -1; this.close(); } else { this.openDial(); this.aHeld = 0; }
+    if (playing && right?.getButtonDown(InputComponent.B_Button)) {
+      if (this.open) { this.bHeld = -1; this.close(); } else { this.openDial(); this.bHeld = 0; }
     }
     if (this.open && right) {
       this.followPlayer();
       aim.setDisabled(true);
       this.handleFlick(right.getAxesValues(InputComponent.Thumbstick));
       if (this.open) this.handleTouch(right.getButtonPressed(InputComponent.Trigger));
-      if (this.open) this.handleHold(right.getButtonPressed(InputComponent.A_Button), delta);
+      if (this.open) this.handleHold(right.getButtonPressed(InputComponent.B_Button), delta);
     }
-    if (!this.open) this.aHeld = -1;
+    if (!this.open) this.bHeld = -1;
 
     // The spell chip: on while you play; text only when it changes.
     if (playing !== this.chipShown) {
       this.chipShown = playing;
       if (this.kit) this.kit.pop(this.labelHolder, CHIP_SCALE, playing); else this.labelHolder.visible = playing;
     }
+    // Phase 14: a level just earned at the altar: the chip grows and says so.
+    if (this.earnedLeft > 0) {
+      this.earnedLeft = Math.max(0, this.earnedLeft - delta);
+      const t = 1 - this.earnedLeft / EARNED_SHOW;
+      const grow = Math.min(1, t * 8) * Math.min(1, (1 - t) * 5);
+      if (this.chipShown) this.labelHolder.scale.setScalar(CHIP_SCALE * (1 + EARNED_GROW * grow));
+      if (this.earnedLeft === 0) this.lastLevel = -1; // back to the plain label below
+    }
     const element = aim.element, level = aim.level;
-    if (element !== this.lastElement || level !== this.lastLevel) {
+    if (this.earnedLeft === 0 && (element !== this.lastElement || level !== this.lastLevel)) {
       this.lastElement = element; this.lastLevel = level;
       this.setLabel(element, level);
     }
@@ -183,6 +197,12 @@ export class SpellDialSystem extends createSystem({}) {
       this.lastImps = imps;
       this.el['label-imps']?.setProperties({ text: `${imps}` });
     }
+  }
+
+  /** Phase 14: show "L<from> > L<to>" on the chip, grown for a moment. */
+  showEarned(from: number, to: number): void {
+    this.earnedLeft = EARNED_SHOW;
+    this.el['label-level']?.setProperties({ text: `L${from} > L${to}` });
   }
 
   /** Open in front of the right controller, facing your eyes. */
@@ -196,7 +216,7 @@ export class SpellDialSystem extends createSystem({}) {
     if (this.turn && !this.turn.isPaused) this.turn.stop();
     // Levels and the ring on the current spell.
     RING.forEach((k) => {
-      this.el[`level-${k}`]?.setProperties({ text: `L${aim.levels.get(k) ?? minLevel(k)}` });
+      this.el[`level-${k}`]?.setProperties({ text: `L${aim.ceilingOf(k)}` });
     });
     this.el[`level-${aim.element}`]?.setProperties({ text: `L${aim.level}` });
     this.markCurrent(aim.element);
@@ -236,7 +256,7 @@ export class SpellDialSystem extends createSystem({}) {
   private pick(i: number): void {
     if (!this.open || i < 0) return;
     const k = RING[i];
-    if (this.aim && PORTED_ELEMENTS.includes(k) && this.aim.element !== k) this.aim.element = k;
+    if (this.aim && PICKABLE_ELEMENTS.includes(k) && this.aim.element !== k) this.aim.element = k;
     this.close();
   }
 
@@ -247,12 +267,12 @@ export class SpellDialSystem extends createSystem({}) {
     this.dialHolder.updateMatrixWorld();
   }
 
-  /** Hold A, aim with the stick, let go of A: picks the stick's tile. A tap keeps it open. */
-  private handleHold(aDown: boolean, delta: number): void {
-    if (this.aHeld < 0) return;
-    if (aDown) { this.aHeld += delta; return; }
-    const held = this.aHeld;
-    this.aHeld = -1;
+  /** Hold B, aim with the stick, let go of B: picks the stick's tile. A tap keeps it open. */
+  private handleHold(bDown: boolean, delta: number): void {
+    if (this.bHeld < 0) return;
+    if (bDown) { this.bHeld += delta; return; }
+    const held = this.bHeld;
+    this.bHeld = -1;
     if (held < HOLD) return; // a tap: stays open
     if (this.flicked >= 0) { const i = this.flicked; this.flicked = -1; this.pickWithFeel(i); } else this.close();
   }
@@ -266,7 +286,7 @@ export class SpellDialSystem extends createSystem({}) {
       const a = Math.atan2(axes.x, -axes.y);
       const n = RING.length;
       const i = ((Math.round(a / ((2 * Math.PI) / n)) % n) + n) % n;
-      if (PORTED_ELEMENTS.includes(RING[i])) { this.flicked = i; this.setFocus(i); }
+      if (PICKABLE_ELEMENTS.includes(RING[i])) { this.flicked = i; this.setFocus(i); }
     } else if (mag < REST && this.flicked >= 0) {
       const i = this.flicked;
       this.flicked = -1;
@@ -281,7 +301,7 @@ export class SpellDialSystem extends createSystem({}) {
     this.player.gripSpaces.right.getWorldPosition(_tip);
     let near = -1, best = TOUCH_R;
     for (let i = 0; i < RING.length; i++) {
-      if (!PORTED_ELEMENTS.includes(RING[i])) continue;
+      if (!PICKABLE_ELEMENTS.includes(RING[i])) continue;
       _v.copy(this.tileLocal[i]);
       this.dialHolder.localToWorld(_v);
       const d = _v.distanceTo(_tip);

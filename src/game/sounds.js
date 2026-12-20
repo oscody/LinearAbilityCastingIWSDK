@@ -183,6 +183,18 @@ export function whoosh(sr) {
   return normalize(x);
 }
 
+/** The dash: a quick breath of air that rises and cuts off. */
+export function dash(sr) {
+  const len = 0.26, n = Math.floor(sr * len), x = noiseBuf(n, 211);
+  let y = 0;
+  for (let i = 0; i < n; i++) {
+    const u = i / n, hz = 500 + 3800 * u * u;
+    y += (1 - Math.exp((-2 * Math.PI * hz) / sr)) * (x[i] - y);
+    x[i] = y * Math.sin(Math.PI * Math.sqrt(u)) ** 1.5;
+  }
+  return normalize(x);
+}
+
 /** Ice breaking (a bruiser smashes a wall; a bolt hits one, pitched up). */
 export function iceSmash(sr) {
   const len = 0.65, n = Math.floor(sr * len), x = new Float32Array(n), r = noise(79);
@@ -358,6 +370,77 @@ export function uiConfirm(sr) {
   return normalize(lowpass(x, sr, 6000));
 }
 
+/** Phase 14 hold-to-charge: one step climbed. A short glassy chime that rises
+ *  as it rings; played higher for each step (pitch), louder for the last. */
+export function chargeStep(sr) {
+  const n = Math.floor(sr * 0.3), x = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    phase += (2 * Math.PI * (660 + 220 * Math.min(1, t / 0.08))) / sr;
+    x[i] = (Math.sin(phase) + 0.3 * Math.sin(2.01 * phase) + 0.12 * Math.sin(3.97 * phase)) * env(t, 0.004, 0.09);
+  }
+  return normalize(lowpass(x, sr, 7000));
+}
+
+/** Phase 14 hold-to-charge: the charging hum, made to loop seamlessly (every
+ *  partial a whole number of cycles in 1 s). Played on a loop; its pitch and
+ *  volume follow the charge (GameAudio.setHum). */
+export function chargeHum(sr) {
+  const n = sr, x = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / n; // 0..1 over the loop
+    const w = 2 * Math.PI * t;
+    // 220 Hz with a fifth and a soft octave; 221 and 333 beat slowly against
+    // them for a shimmering, glassy hum.
+    x[i] = Math.sin(w * 220) + 0.5 * Math.sin(w * 221) + 0.35 * Math.sin(w * 330)
+      + 0.25 * Math.sin(w * 333) + 0.15 * Math.sin(w * 440);
+  }
+  return normalize(x, 0.8);
+}
+
+/** Phase 14 overcharge gone wrong: the spell bursts in your hand. A cracking
+ *  frost pop with a low thump. */
+export function backfire(sr) {
+  const n = Math.floor(sr * 0.5), x = new Float32Array(n), r = noise(97);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const thump = Math.sin(2 * Math.PI * (90 - 40 * t) * t) * env(t, 0.003, 0.08);
+    const crack = r() * env(t, 0.001, 0.05) + r() * 0.4 * env(t - 0.04, 0.001, 0.07) * (t > 0.04 ? 1 : 0);
+    x[i] = thump + 0.7 * crack;
+  }
+  return normalize(lowpass(x, sr, 5000));
+}
+
+/** Phase 14 puzzle 1: a brazier burning, looped (2 s, seamless): a low roar,
+ *  a soft hiss and random crackles. Four play at once, one per brazier
+ *  (GameAudio.setLoop), each at its own pitch; a frozen fire goes quiet. */
+export function fireLoop(sr) {
+  const n = Math.floor(sr * 2), m = Math.floor(sr * 0.25), total = n + m;
+  const r = noise(211), rc = noise(977);
+  const roar = new Float32Array(total), hiss = new Float32Array(total), crack = new Float32Array(total);
+  for (let i = 0; i < total; i++) { roar[i] = r(); hiss[i] = r(); }
+  lowpass(roar, sr, 160); lowpass(roar, sr, 240);
+  lowpass(hiss, sr, 2500);
+  for (let t = 0.01; ; ) {
+    t += 0.02 + 0.1 * (rc() * 0.5 + 0.5);
+    const start = Math.floor(t * sr);
+    if (start >= total) break;
+    const amp = 0.3 + 0.7 * (rc() * 0.5 + 0.5), decay = (0.002 + 0.008 * (rc() * 0.5 + 0.5)) * sr;
+    for (let k = 0; k < decay * 6 && start + k < total; k++) crack[start + k] += rc() * amp * Math.exp(-k / decay);
+  }
+  const x = new Float32Array(total);
+  for (let i = 0; i < total; i++) x[i] = roar[i] * 9 + hiss[i] * 0.5 + crack[i] * 0.45;
+  // Seamless: the extra quarter second fades into the start, so the end runs on into it.
+  const y = new Float32Array(n);
+  for (let i = 0; i < n; i++) y[i] = x[i];
+  for (let i = 0; i < m; i++) { const f = i / m; y[i] = x[i] * f + x[n + i] * (1 - f); }
+  let peak = 0;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(y[i]));
+  if (peak > 0) for (let i = 0; i < n; i++) y[i] *= 0.8 / peak;
+  return y;
+}
+
 /** Every game sound by name, with its playback volume (balanced by measured
  *  loudness, VR_BEST_PRACTICES 7.6: see the test that prints RMS × volume). */
 export const SOUNDS = Object.freeze({
@@ -372,6 +455,7 @@ export const SOUNDS = Object.freeze({
   heavyStep: { make: heavyStep, volume: 0.41 },
   growl: { make: growl, volume: 0.37 },
   whoosh: { make: whoosh, volume: 0.39 },
+  dash: { make: dash, volume: 0.36 },
   iceSmash: { make: iceSmash, volume: 0.63 },
   stalkerHiss: { make: stalkerHiss, volume: 0.51 },
   // Ice 10×: freezing and shattering (heard often: under the boss's blows).
@@ -386,4 +470,11 @@ export const SOUNDS = Object.freeze({
   // Phase 13: menu buttons (quiet: you hear them right at your hand).
   uiTick: { make: uiTick, volume: 0.2 },
   uiConfirm: { make: uiConfirm, volume: 0.22 },
+  // Phase 14: hold-to-charge steps (at your hand, like the menu sounds).
+  chargeStep: { make: chargeStep, volume: 0.3 },
+  // Looped while charging (GameAudio.setHum sets its level and pitch).
+  chargeHum: { make: chargeHum, volume: 0.14 },
+  backfire: { make: backfire, volume: 0.6 },
+  // Phase 14 puzzle 1: looped, one per burning brazier (GameAudio.setLoop).
+  fireLoop: { make: fireLoop, volume: 0.12 },
 });

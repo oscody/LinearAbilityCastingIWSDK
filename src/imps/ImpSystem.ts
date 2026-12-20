@@ -3,13 +3,15 @@ import {
   SphereGeometry, Vector3,
 } from '@iwsdk/core';
 import { LAYER } from '../core/Layers.js';
-import { arenaLayout, BRAZIER, compassToXZ, GATE_HALF_WIDTH, GATES, groundHeightAt } from '../arena/layout.js';
+import { arenaLayout, BRAZIER, compassToXZ, floorHeightAt, GATE_HALF_WIDTH, GATES } from '../arena/layout.js';
 import { blockMove } from './impBlock.js';
 import { buildObstacles, stepImps } from './impWalk.js';
 import { DEATH_TIME, FLASH_TIME } from './impHits.js';
 import { impField } from './impField.js';
 import { frostField } from './frostField.js';
 import { HealthBars } from './HealthBars.js';
+import { damageNumbers } from './damageNumbers.js';
+import { DamageText } from './DamageText.js';
 import { KindMeshes } from '../enemies/KindMeshes.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { stepBars } from './barRules.js';
@@ -24,6 +26,9 @@ import { IMPS } from './impSettings.js';
 
 /** `?imps=N` keeps N imps on the field (test hook, Phase 10; turns the Phase 11 waves off). */
 export const WANTED = Math.max(0, Math.min(IMPS.max, Number(new URLSearchParams(location.search).get('imps')) || 0));
+
+/** Score for killing a kind (the damage numbers show it on the killing hit). */
+const pointsOf = (kind: number): number => KINDS[kind]?.points ?? 0;
 
 const _m = new Object3D();
 const _c = new Color();
@@ -53,6 +58,9 @@ export class ImpSystem extends createSystem({}) {
   private eyes!: InstancedMesh;
   /** Phase 12: a health bar over every hurt imp. */
   private bars!: HealthBars;
+  /** Phase 18: a number floats up from each hit, showing the health it took. */
+  public readonly damage = damageNumbers;
+  private damageText!: DamageText;
   /** Phase 12: the stalker, bruiser and boss bodies. */
   private kindMeshes!: KindMeshes;
   /** Phase 12 E4: the floor marks where stalkers will land. */
@@ -111,12 +119,14 @@ export class ImpSystem extends createSystem({}) {
     this.cleanupFuncs.push(() => this.bossMarks.dispose());
     this.frozenMarks = new FrozenMarks(this.root, this.pool.max);
     this.cleanupFuncs.push(() => this.frozenMarks.dispose());
-    const warmFrozen = () => { this.frozenMarks.warm = 3; };
+    const warmFrozen = () => { this.frozenMarks.warm = 3; this.damageText.warm = 3; };
     this.renderer.xr.addEventListener('sessionstart', warmFrozen);
     this.cleanupFuncs.push(() => this.renderer.xr.removeEventListener('sessionstart', warmFrozen));
     this.cleanupFuncs.push(() => this.kindMeshes.dispose());
     this.bars = new HealthBars(this.root, IMPS.max);
     this.cleanupFuncs.push(() => this.bars.dispose());
+    this.damageText = new DamageText(this.root);
+    this.cleanupFuncs.push(() => this.damageText.dispose());
   }
 
   /** One imp walks in at a gate (random if not given), somewhere across its
@@ -175,6 +185,9 @@ export class ImpSystem extends createSystem({}) {
   update(delta: number): void {
     if (!this.solid) this.makeSolid();
     const dt = Math.min(delta, 0.1); // a long first VR frame must not fling them
+    // Phase 18: last frame's hits become floating numbers (they finish floating at game over too).
+    this.damage.drain(this.pool, floorHeightAt, pointsOf);
+    this.damage.step(dt);
     if (impField.frozen) { this.draw(); return; } // game over: everyone stands still
     // Test hook: keep `wanted` alive, one walking in every `spawnEvery` seconds.
     // Off while the game's waves decide (Phase 11).
@@ -196,7 +209,7 @@ export class ImpSystem extends createSystem({}) {
     stepLeaps(this.pool, dt, _head.x, _head.z, impField.walls);
     stepBoss(this.pool, impField.bolts, dt, _head.x, _head.z, impField.walls, IMPS.wallRadius);
     this.time += dt;
-    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls);
+    stepImps(this.pool, dt, _head.x, _head.z, this.obstacles, IMPS, impField.walls, impField.hurry);
     stepBars(this.pool, dt);
     this.draw();
     this.state.setValue(ImpState, 'alive', this.pool.count);
@@ -211,6 +224,12 @@ export class ImpSystem extends createSystem({}) {
     this.state.setValue(ImpState, 'nearest', nearest);
   }
 
+  /** Redraw the damage numbers now. For the pause menu's switch: this system is stopped while paused. */
+  refreshNumbers(): void {
+    this.camera.getWorldPosition(_head);
+    this.damageText.update(this.damage, _head);
+  }
+
   /** Copy the live imps into the instance buffers, packed from slot 0. */
   private draw(): void {
     const p = this.pool;
@@ -219,7 +238,7 @@ export class ImpSystem extends createSystem({}) {
     for (let i = 0; i < p.max; i++) {
       if (!p.alive[i]) continue;
       const x = p.x[i], z = p.z[i], h = p.heading[i];
-      const y = groundHeightAt(x, z) + p.lift[i];
+      const y = floorHeightAt(x, z) + p.lift[i];
       const kind = p.kind[i];
       // Death pop: swells a quarter, then shrinks to nothing, glowing.
       let size = 1;
@@ -279,14 +298,15 @@ export class ImpSystem extends createSystem({}) {
     this.bodies.count = n;
     this.eyes.count = n * 2;
     this.kindMeshes.end();
-    this.marks.update(p, groundHeightAt);
+    this.marks.update(p, floorHeightAt);
     let angry = false;
     for (let i = 0; i < p.max; i++) if (p.alive[i] && p.kind[i] === KIND.boss && isAngry(p, i)) { angry = true; break; }
     if (angry !== this.angryShown) { this.angryShown = angry; this.bossMarks.setAngry(angry); }
-    this.bossMarks.update(p, impField.bolts, groundHeightAt, this.time);
-    this.frozenMarks.update(p, groundHeightAt, this.time);
+    this.bossMarks.update(p, impField.bolts, floorHeightAt, this.time);
+    this.frozenMarks.update(p, floorHeightAt, this.time);
     this.camera.getWorldPosition(_head);
-    this.bars.update(p, _head, groundHeightAt);
+    this.bars.update(p, _head, floorHeightAt);
+    this.damageText.update(this.damage, _head);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.eyes.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;

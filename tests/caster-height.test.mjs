@@ -4,12 +4,14 @@ import './ts-loader.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Raycaster, Vector3 } from 'three';
+import { Raycaster, Vector3 } from '@iwsdk/core';
 
-const { PLATFORM, FLOOR_RADIUS, groundHeightAt } = await import('../src/arena/layout.ts');
+const { PLATFORM, FLOOR_RADIUS, arenaLayout, groundHeightAt } = await import('../src/arena/layout.ts');
+const { buildAimSurface } = await import('../src/arena/aimSurface.ts');
 const { buildArenaCollider } = await import('../src/scene-assets/arena-collider.scene-asset.ts');
 const { Ability } = await import('../src/abilities/Ability.js');
 const { ThunderAbility } = await import('../src/abilities/ThunderAbility.js');
+const { AimIndicator } = await import('../src/effects/AimIndicator.js');
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
@@ -40,6 +42,59 @@ test('ground height matches the walk collider (same frustum)', () => {
     // The collider's slope is a 24-sided frustum, so allow the facet error.
     assert.ok(Math.abs(hit.point.y - groundHeightAt(r, 0)) < 0.01, `r=${r}: collider ${hit.point.y}`);
   }
+});
+
+test('cast ground follows the rotated ruin slabs, steps, stubs, plinths and octagonal shafts', () => {
+  const collider = buildArenaCollider();
+  collider.updateMatrixWorld(true);
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  const layout = arenaLayout();
+  for (const p of [...layout.ruins, ...layout.cover.filter(p => p.broken)]) {
+    // Sample across the edges as well as the centre, including the floor beyond.
+    for (let ix = -10; ix <= 10; ix++) {
+      for (let iz = -10; iz <= 10; iz++) {
+        const x = p.x + ix * 0.243, z = p.z + iz * 0.243;
+        ray.ray.origin.set(x, 6, z);
+        const y = ray.intersectObject(collider)[0].point.y;
+        const actual = groundHeightAt(x, z);
+        assert.ok(Math.abs(actual - y) < 0.001, `at (${x}, ${z}) got ${actual} vs collider ${y}`);
+      }
+    }
+  }
+});
+
+test('the aim arrow covers the walkable tops without drawing across vertical drops', () => {
+  const arrow = new AimIndicator(buildAimSurface());
+  const mesh = arrow.object3D, g = mesh.geometry, pos = g.getAttribute('position');
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  ray.layers.mask = mesh.layers.mask;
+  const { ruins, cover } = arenaLayout();
+  try {
+    const r = ruins[0];
+    arrow.update(new Vector3(r.x, groundHeightAt(r.x, r.z), r.z), r.yaw, 7, 1, true);
+    mesh.updateMatrixWorld(true);
+    const u = mesh.material.uniforms;
+    near(u.uOrigin.value.x, r.x, 'origin x');
+    near(u.uOrigin.value.y, r.z, 'origin z');
+    near(u.uForward.value.x, Math.sin(r.yaw), 'forward x');
+    near(u.uForward.value.y, Math.cos(r.yaw), 'forward z');
+    // Only the floor quad follows the aim. The other faces stay over the stone.
+    const moving = g.getAttribute('aMoving');
+    assert.equal(moving.array.reduce((a, b) => a + b), 4);
+    for (const p of [{ x: 0, z: 0 }, ...ruins, ...cover.filter(p => p.broken)]) {
+      ray.ray.origin.set(p.x, 6, p.z);
+      const hit = ray.intersectObject(mesh)[0];
+      assert.ok(hit && Math.abs(hit.point.y - mesh.position.y - groundHeightAt(p.x, p.z)) < 0.001,
+        `arrow height at (${p.x}, ${p.z}) was ${hit?.point.y}`);
+    }
+    for (let i = 0; i < g.index.count; i += 3) {
+      const a = g.index.getX(i), b = g.index.getX(i + 1), c = g.index.getX(i + 2);
+      if (moving.getX(a)) continue;
+      const up = (pos.getZ(b) - pos.getZ(a)) * (pos.getX(c) - pos.getX(a))
+        - (pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a));
+      assert.ok(Math.abs(up) > 1e-8, 'no vertical faces');
+    }
+  } finally { arrow.dispose(); }
 });
 
 test('the aim origin and the debug cast use the ground height, not y = 0', () => {

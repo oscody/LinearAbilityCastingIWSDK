@@ -41,6 +41,9 @@ import { frostField } from '../imps/frostField.js';
 /** Spells built and compiled at start (ice is upgraded on its first cast instead). */
 const WARMED = ['ice', 'thunder', 'beam', 'meteor', 'snare', 'glacier'];
 
+/** The longest step a spell takes in one frame (seconds). */
+const MAX_SPELL_STEP = 0.1;
+
 export class CastSystem extends createSystem({}) {
   public abilities!: AbilityManager;
   /** Exposed for telemetry (PerfSystem). */
@@ -276,7 +279,10 @@ export class CastSystem extends createSystem({}) {
 
   update(delta: number): void {
     // Scaled simulation time, written by FrameUniformSystem at priority -10.
-    const dt = frame.uDelta.value;
+    // Capped like the enemies' step (ImpSystem, 0.1 s): after a hitch or a hidden tab one
+    // frame can carry many seconds, and an ice front would then lay hundreds of frost patches
+    // at once, or a thunder bolt retire before its damage frame (review 2026-12-19).
+    const dt = Math.min(frame.uDelta.value, MAX_SPELL_STEP);
 
     // Same order as the source's `App.frame()`.
     this.abilities.update(dt);

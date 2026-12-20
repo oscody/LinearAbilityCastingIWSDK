@@ -6,7 +6,7 @@ import test from 'node:test';
 const { ImpPool } = await import('../src/imps/ImpPool.js');
 const { GAME } = await import('../src/game/gameSettings.js');
 /** The wave rules as Phase 11 had them: imps only (no Phase 12 kinds). */
-const NO_EXTRAS = { ...GAME, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
+const NO_EXTRAS = { ...GAME, startWave: 1, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0 };
 const { impAttacks, takeHits } = await import('../src/game/gameRules.js');
 
 const DT = 1 / 72;
@@ -141,6 +141,16 @@ test('a wave: break, a burst of 4, the rest one at a time, then a break with hea
   assert.equal(spawned.length, waveSize(1, GAME) + waveSize(2, GAME));
 });
 
+test('startWave: the first wave is that one, and again after a reset', () => {
+  const v = new Waves({ ...NO_EXTRAS, startWave: 5 });
+  for (let n = 0; n < 2; n++) {
+    assert.ok(v.onBreak);
+    assert.equal(v.step(GAME.firstBreak + 0.01, 0, () => true), 'wave');
+    assert.equal(v.wave, 5);
+    v.reset();
+  }
+});
+
 test('a full pool makes the wave wait, not lose imps', () => {
   const v = new Waves(NO_EXTRAS);
   let room = 2, spawned = 0;
@@ -153,16 +163,20 @@ test('a full pool makes the wave wait, not lose imps', () => {
   assert.equal(spawned, waveSize(1, GAME));
 });
 
-test('Phase 12 test setting: wave 1 is led by a stalker, a bruiser and the boss', () => {
-  const v = new Waves(GAME);
-  const kinds = [];
+test('the real game: wave 1 is imps only; `firstWaveExtras` can still lead it for a test', () => {
+  let v = new Waves({ ...GAME, startWave: 1 });
+  let kinds = [];
   v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
-  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'boss']);
-  assert.equal(kinds.length + v.queue.length, 3 + waveSize(1, GAME));
+  assert.ok([...kinds, ...v.queue].every((k) => k === 'imp'));
+  assert.equal(kinds.length + v.queue.length, waveSize(1, GAME));
+  v = new Waves({ ...GAME, startWave: 1, firstWaveExtras: ['stalker', 'bruiser'] });
+  kinds = [];
+  v.step(GAME.firstBreak + 0.01, 0, (kind) => { kinds.push(kind); return true; });
+  assert.deepEqual(kinds.slice(0, 3), ['stalker', 'bruiser', 'imp']);
 });
 
 test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the opening burst', () => {
-  const c = { ...GAME, firstWaveExtras: [], stalkerFrom: 0 };
+  const c = { ...GAME, startWave: 1, firstWaveExtras: [], stalkerFrom: 0 };
   const v = new Waves(c);
   const run = () => {
     const kinds = [];
@@ -178,4 +192,47 @@ test('Phase 12 E3: bruisers from wave 2, spread through the wave, never in the o
   run();
   const w4 = run();
   assert.equal(w4.filter((k) => k === 'bruiser').length, 2, 'wave 4');
+});
+
+test('high ground is no safe spot: enemies reach further up at a player standing on it', async () => {
+  const { reachAt } = await import('../src/game/gameRules.js');
+  assert.equal(reachAt(0, GAME), GAME.impReach);
+  assert.equal(reachAt(0.2, GAME), GAME.impReach, 'a kerb is not high ground');
+  // A ruin platform: imps stop at its 2.3 m footprint, so about 2.5 m from its middle.
+  assert.ok(reachAt(0.9, GAME) >= 2.6);
+});
+
+// Review 2026-12-19: the gates and the back of the wall were safe spots.
+test('a player past the enemies\' line is still hit by the ones crowding it', async () => {
+  const { meleeSpot } = await import('../src/game/gameRules.js');
+  const { IMPS } = await import('../src/imps/impSettings.js');
+  const { stepImps } = await import('../src/imps/impWalk.js');
+  const limit = IMPS.wallRadius + GAME.wallReach;
+  const spot = [0, 0];
+
+  // Inside the line nothing changes.
+  assert.deepEqual(meleeSpot(3, -4, limit, spot), [3, -4]);
+  assert.deepEqual(meleeSpot(0, 0, limit, spot), [0, 0]);
+  // Past it, the spot is pulled straight back toward the centre.
+  meleeSpot(0, -31, limit, spot);
+  assert.ok(Math.abs(spot[0]) < 1e-9 && Math.abs(spot[1] + limit) < 1e-9);
+
+  for (const [hx, hz] of [[0, -28.6], [0, -29.5], [0, -31], [22, -22]]) {
+    const p = new ImpPool(16);
+    p.spawn(hx * 0.8, hz * 0.8, 0, 100);
+    const you = { health: GAME.maxHealth, safe: 0 };
+    let raw = 0, fixed = 0;
+    for (let s = 0; s < 20; s += DT) {
+      stepImps(p, DT, hx, hz, [], IMPS, null);
+      assert.ok(Math.hypot(p.x[0], p.z[0]) <= IMPS.wallRadius + 1e-3, 'the imp stays inside its line');
+      // What the game did before: measure from the real head.
+      const d = Math.hypot(p.x[0] - hx, p.z[0] - hz);
+      if (d <= GAME.impReach) raw++;
+      meleeSpot(hx, hz, limit, spot);
+      const hits = impAttacks(p, DT, spot[0], spot[1], GAME.impReach, GAME.impAttackEvery);
+      if (takeHits(you, hits, DT, GAME, p.hitDamage)) fixed++;
+    }
+    assert.equal(raw, 0, `at ${Math.hypot(hx, hz).toFixed(1)} m the imp could not reach the real head`);
+    assert.ok(fixed >= 5, `at ${Math.hypot(hx, hz).toFixed(1)} m the player took ${fixed} hits in 20 s`);
+  }
 });

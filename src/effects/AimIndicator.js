@@ -1,10 +1,9 @@
 import {
   Mesh,
-  PlaneGeometry,
+  Vector2,
   ShaderMaterial,
   AdditiveBlending,
-  Color,
-  DoubleSide
+  Color
 } from '@iwsdk/core';
 import { noiseGLSL } from '../shaders/lib/noise.glsl.js';
 import { commonGLSL } from '../shaders/lib/common.glsl.js';
@@ -14,17 +13,34 @@ import { settings } from '../config/settings.js';
 import { getColor } from '../utils/color.js';
 
 const AIM_VERTEX = /* glsl */ `
-  varying vec2 vUv;
+  attribute float aMoving;
+  uniform vec2 uOrigin;
+  uniform vec2 uForward;
+  uniform float uQuadLength;
+  uniform float uQuadWidth;
+  uniform float uQuadBack;
+  varying vec2 vAim;
   void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec2 right = vec2(uForward.y, -uForward.x);
+    vec3 at = position;
+    if (aMoving > 0.5) {
+      // Keep the floor quad just large enough for the current arrow.
+      vAim = vec2((uv.x - 0.5) * uQuadWidth, (1.0 - uv.y) * uQuadLength - uQuadBack);
+      at = vec3(uOrigin.x, 0.0, uOrigin.y);
+      at.xz += right * vAim.x + uForward * vAim.y;
+    } else {
+      // Project the same arrow onto the fixed tops of raised surfaces.
+      vec2 offset = at.xz - uOrigin;
+      vAim = vec2(dot(offset, right), dot(offset, uForward));
+    }
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
   }
 `;
 
 /**
  * The whole indicator is one signed-distance field evaluated in metres.
  *
- * `vUv` is remapped so that `p.y` is the distance from the caster along the aim
+ * `p.y` is the distance from the caster along the aim
  * line and `p.x` is the lateral offset, both in world metres. Every control in
  * `settings.aim` is therefore a real measurement rather than a UV fraction,
  * which is what lets the shaft width and the head stay the same physical size
@@ -66,12 +82,14 @@ const AIM_FRAGMENT = /* glsl */ `
   uniform float uReveal;       // 0..1 sweep-out when the cast is armed
   uniform float uInvalid;      // 1 when the target is inside the minimum range
   uniform float uOpacity;
+  uniform float uCharge;       // Phase 14: 0..1 toward the next step, filling tail to tip
+  uniform float uChargeFlash;  // Phase 14: 1 on reaching a step, fading
   uniform vec3  uColorCore;
   uniform vec3  uColorEdge;
   uniform vec3  uColorInvalid;
   uniform float uGlobalGlow;
 
-  varying vec2 vUv;
+  varying vec2 vAim;
 
   ${noiseGLSL}
   ${commonGLSL}
@@ -101,9 +119,8 @@ const AIM_FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    /* ---- uv → metres, measured from the caster ---- */
-    vec2 p = vec2((vUv.x - 0.5) * uQuadWidth,
-                  (1.0 - vUv.y) * uQuadLength - uQuadBack);
+    vec2 p = vAim;
+    if (abs(p.x) > uQuadWidth * 0.5 || p.y < -uQuadBack || p.y > uQuadLength - uQuadBack) discard;
 
     float length_ = max(uLength, uStart + 0.05);
     float headLen = min(uHeadLength, length_ - uStart);
@@ -167,9 +184,18 @@ const AIM_FRAGMENT = /* glsl */ `
     float sweep = smoothstep(front + 0.25, front - 0.15, p.y);
     float sweepEdge = smoothstep(0.35, 0.0, abs(p.y - front)) * step(uReveal, 0.999);
 
+    /* ---- Phase 14 hold-to-charge (both 0 when not charging) ---- */
+    // A bright core fills the shaft from the tail toward the tip as the next
+    // step nears; reaching a step flashes the whole arrow and the rosette.
+    float chargeFront = uStart + uCharge * (length_ - uStart);
+    float chargeCore = body * smoothstep(chargeFront + 0.1, chargeFront - 0.1, p.y)
+                     * step(0.001, uCharge) * (1.0 - depth * 0.6);
+    float chargeTip = smoothstep(0.3, 0.0, abs(p.y - chargeFront)) * body * step(0.001, uCharge) * step(uCharge, 0.999);
+
     /* ---- assemble ---- */
-    float fill = body * wash * uFill;
-    float lines = outline * uEdgeGlow + ring + arc + glyph;
+    float fill = body * wash * uFill * (1.0 + uChargeFlash * 1.5);
+    float lines = outline * uEdgeGlow * (1.0 + uChargeFlash) + ring + arc + glyph * (1.0 + uChargeFlash * 2.0)
+                + chargeCore * 0.35 + chargeTip * 0.8;
 
     float alpha = clamp(fill + lines + sweepEdge * 0.6, 0.0, 1.0) * sweep * uOpacity;
     if (alpha < 0.004) discard;
@@ -184,26 +210,24 @@ const AIM_FRAGMENT = /* glsl */ `
 /**
  * The ground arrow drawn while a cast is armed.
  *
- * One quad, one shader, no textures. The quad is re-sized and re-oriented every
+ * One mesh, one shader, no textures. The projection is updated every
  * frame from the live `settings.aim` block and the current aim, so dragging any
  * slider in the editor reshapes the arrow under the cursor immediately.
  */
 export class AimIndicator {
-  constructor() {
-    // Unit space: x ∈ [-0.5, 0.5], z ∈ [0, 1], facing up. Local +Z is the aim
-    // direction, so orienting the arrow is a single yaw.
-    this.geometry = new PlaneGeometry(1, 1, 1, 1)
-      .rotateX(-Math.PI / 2)
-      .translate(0, 0, 0.5);
+  /** @param {import('@iwsdk/core').BufferGeometry} geometry from buildAimSurface */
+  constructor(geometry) {
+    this.geometry = geometry;
 
     this.material = new ShaderMaterial({
       transparent: true,
       depthWrite: false,
       depthTest: true,
       blending: AdditiveBlending,
-      side: DoubleSide,
       toneMapped: false,
       uniforms: sharedUniforms({
+        uOrigin: { value: new Vector2() },
+        uForward: { value: new Vector2(0, 1) },
         uQuadLength: { value: 10 },
         uQuadWidth: { value: 6 },
         uQuadBack: { value: 1 },
@@ -238,6 +262,8 @@ export class AimIndicator {
         uReveal: { value: 0 },
         uInvalid: { value: 0 },
         uOpacity: { value: 1 },
+        uCharge: { value: 0 },
+        uChargeFlash: { value: 0 },
         uColorCore: { value: new Color(0.92, 0.98, 1) },
         uColorEdge: { value: new Color(0.24, 0.7, 1) },
         uColorInvalid: { value: new Color(1, 0.41, 0.36) }
@@ -324,18 +350,22 @@ export class AimIndicator {
     u.uColorEdge.value.copy(getColor(a.colorEdge));
     u.uColorInvalid.value.copy(getColor(a.colorInvalid));
 
-    // Slide the quad back so the base ring is not clipped by its own near edge.
-    this.mesh.position.set(
-      origin.x - Math.sin(yaw) * back,
-      a.height,
-      origin.z - Math.cos(yaw) * back
-    );
-    this.mesh.rotation.set(0, yaw, 0);
-    this.mesh.scale.set(quadWidth, 1, quadLength);
+    u.uOrigin.value.set(origin.x, origin.z);
+    u.uForward.value.set(Math.sin(yaw), Math.cos(yaw));
+    this.mesh.position.y = a.height;
   }
 
   setVisible(visible) {
     this.mesh.visible = visible;
+  }
+
+  /**
+   * Phase 14 hold-to-charge: how far toward the next step (0..1, 0 = not
+   * charging) and the step flash (1 on reaching a step, fading to 0).
+   */
+  setCharge(charge, flash) {
+    this.material.uniforms.uCharge.value = charge;
+    this.material.uniforms.uChargeFlash.value = flash;
   }
 
   dispose() {

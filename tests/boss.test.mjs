@@ -149,7 +149,7 @@ test('killing it counts, and ends its attack', () => {
 });
 
 test('every 3rd wave the boss walks in first, with half the others', () => {
-  const c = { ...GAME, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0, waveBurst: 1 };
+  const c = { ...GAME, startWave: 1, firstWaveExtras: [], bruiserFrom: 0, stalkerFrom: 0, waveBurst: 1 };
   const v = new Waves(c);
   const firsts = [];
   for (let w = 1; w <= 6; w++) {

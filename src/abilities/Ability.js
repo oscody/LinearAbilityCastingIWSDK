@@ -2,6 +2,7 @@ import { Group, Vector3, Color } from '@iwsdk/core';
 import { settings } from '../config/settings.js';
 import { FrontHits } from '../imps/impField.js';
 import { levelOverrides, maxLevel } from '../config/levels.js';
+import { POWER_KEYS } from '../aim/chargeTiers.js';
 import { saturate, Easing } from '../utils/math.js';
 import { getColor } from '../utils/color.js';
 import { LAYER } from '../core/Layers.js';
@@ -85,6 +86,8 @@ export class Ability {
     this.createParticles();
     /** Phase 10: imps already hit by this cast (see `FrontHits`). */
     this.impHits = new FrontHits();
+    /** Phase 14: damage multiplier (an overcharged cast is stronger). Reset per cast. */
+    this.power = 1;
   }
 
   /**
@@ -101,13 +104,16 @@ export class Ability {
   refreshConfig() {
     const base = settings[this.element];
     const over = levelOverrides(this.element, this.level ?? maxLevel(this.element));
-    if (!over) { this._config = base; return; }
+    const power = this.power ?? 1;
+    if (!over && power === 1) { this._config = base; return; }
     const merged = (this._merged ??= {});
     // A level-only key (thunder's `fork`, `chain`) that the previous level set
     // and this one doesn't would otherwise stay in the reused object.
-    for (const key in merged) if (!(key in base) && !(key in over)) delete merged[key];
+    for (const key in merged) if (!(key in base) && !(over && key in over)) delete merged[key];
     for (const key in base) merged[key] = base[key];
-    for (const key in over) merged[key] = over[key];
+    if (over) for (const key in over) merged[key] = over[key];
+    // Phase 14 overcharge: every damage key scaled (the hits all read these).
+    if (power !== 1) for (const key of POWER_KEYS) if (typeof merged[key] === 'number') merged[key] *= power;
     this._config = merged;
   }
 

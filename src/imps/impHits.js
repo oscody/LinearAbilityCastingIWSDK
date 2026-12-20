@@ -9,7 +9,7 @@
  *   circle centre (cx, cz), `radius`
  *   ring   centre (cx, cz), between `inner` and `outer`
  *
- * An effect is `{ damage, slow?, root?, knock?, freeze?, ice?, shatter? }`:
+ * An effect is `{ damage, slow?, slowAfter?, root?, knock?, freeze?, ice?, shatter?, tint? }`:
  * health off, seconds slowed,
  * seconds rooted, metres pushed (away from the centre; along the line for a
  * line). Dying imps are not hit again. An optional `mask` (Uint8Array over
@@ -19,6 +19,8 @@
 import { IMPS } from './impSettings.js';
 import { KIND, KINDS } from '../enemies/enemyKinds.js';
 import { cancelLeap } from '../enemies/stalkerLeap.js';
+import { deepFrost } from '../puzzles/deepFrost.js';
+import { HIT, noteDamage, TINT } from './damageNumbers.js';
 
 /** Seconds of the white hit flash. */
 export const FLASH_TIME = 0.12;
@@ -45,12 +47,17 @@ function thaw(p, i, def) {
 export function hurtImp(p, i, effect, kx, kz) {
   if (!p.alive[i] || p.dying[i] > 0) return false;
   let damage = effect.damage;
+  let did = 0; // Phase 18: `HIT` bits for the floating number
   const def = KINDS[p.kind[i]];
+  // Phase 14 Deep Frost (both puzzles in one wave): ice hits harder and freezes longer.
+  const cold = effect.ice ? deepFrost.freezeScale() : 1;
+  if (effect.ice) damage *= deepFrost.damageScale();
   // Ice 10× item 1: a shard on a frozen enemy shatters it. Item 4: a hit that
   // isn't ice frees a `breakout` kind (the bruiser) at once.
   if (p.freeze && p.freeze[i] > 0 && !effect.freeze) {
     if (effect.shatter) {
       damage *= SHATTER.shatterDamage;
+      did |= HIT.shatter;
       thaw(p, i, def);
       p.shatters++;
       if (p.shatterN < p.shatterX.length) {
@@ -63,26 +70,29 @@ export function hurtImp(p, i, effect, kx, kz) {
   }
   if (!effect.tick && !effect.root && p.root[i] > 0 && damage > 0) {
     damage *= IMPS.comboDamage;
+    did |= HIT.combo;
     p.combo[i] = IMPS.comboTime;
     p.combos++;
   }
   p.hp[i] -= damage;
   p.flash[i] = FLASH_TIME;
   if (!effect.tick) p.hits++;
-  if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow);
+  if (effect.slow) p.slow[i] = Math.max(p.slow[i], effect.slow * cold);
   if (effect.freeze && p.freeze) {
     // Owner 2026-12-13: ice pillars and crowns freeze, each kind by its weakness.
     // Item 4: not while it is still shaking off the last one (`refreezeGap`):
     // then the ice only slows it.
-    const t = effect.freeze * (def?.iceWeak ?? 1);
+    const t = effect.freeze * (def?.iceWeak ?? 1) * cold;
     if (p.iceImmune && p.iceImmune[i] > 0) {
       p.slow[i] = Math.max(p.slow[i], t);
     } else if (t > p.freeze[i]) {
-      if (!(p.freeze[i] > 0)) p.freezes++;
+      if (!(p.freeze[i] > 0)) { p.freezes++; did |= HIT.froze; }
       p.freeze[i] = t;
       if (p.freezeMax) p.freezeMax[i] = t;
       if (p.iceImmune && def?.refreezeGap) p.iceImmune[i] = t + def.refreezeGap;
       if (def?.chill) p.slow[i] = Math.max(p.slow[i], t + def.chill);
+      // `slowAfter` (the frost rune): slowed for that long once it thaws.
+      if (effect.slowAfter) p.slow[i] = Math.max(p.slow[i], t + effect.slowAfter * cold);
       p.windup[i] = 0; // a frozen swing never lands
       if (p.leap[i]) cancelLeap(p, i); // a stalker frozen mid-leap drops (item 4)
     }
@@ -96,7 +106,9 @@ export function hurtImp(p, i, effect, kx, kz) {
     const k = effect.knock * (KINDS[p.kind[i]]?.knock ?? 1); // big ones barely move
     p.x[i] += kx * k; p.z[i] += kz * k;
   }
-  if (p.hp[i] > 0) return false;
+  const tint = effect.tint ?? (effect.ice ? TINT.ice : TINT.plain);
+  if (p.hp[i] > 0) { noteDamage(p, i, damage, did, tint, !!effect.tick); return false; }
+  noteDamage(p, i, damage, did | HIT.kill, tint, !!effect.tick);
   p.hp[i] = 0;
   p.dying[i] = DEATH_TIME;
   p.kills++;

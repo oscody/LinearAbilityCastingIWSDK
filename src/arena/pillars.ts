@@ -11,6 +11,8 @@
 import { BoxGeometry, CylinderGeometry, Matrix4 } from '@iwsdk/core';
 import {
   BLOCKER_HEIGHT,
+  BROKEN_SHAFT_RADIUS,
+  brokenTopY,
   COVER,
   GATES,
   LINTEL,
@@ -119,6 +121,14 @@ export function addPillars(batch: Batch, layout: ArenaLayout): void {
   }
 }
 
+/** Only the square plinth reaches the corners. Extending the narrower base to
+ *  the corners gives a foothold high enough to skip the ice step. */
+export function brokenPlinthBlocker(p: PillarSpec): Matrix4 {
+  const plinth = PILLAR.radius * PILLAR.plinthScale * COVER.scale;
+  const h = PILLAR.plinthHeight;
+  return composeMatrix([p.x, h / 2, p.z], [0, p.yaw, 0], [plinth, h, plinth]);
+}
+
 /**
  * Invisible blockers for the collider: one upright box per pillar (ring and
  * cover) and post, so the locomotor's capsule can't walk through them. Rubble
@@ -133,9 +143,29 @@ export function pillarBlockers(layout: ArenaLayout): Matrix4[] {
     out.push(composeMatrix([p.x, h / 2, p.z], [0, p.yaw, 0], [plinth, h, plinth]));
   };
   for (const p of layout.pillars) blocker(p, 1);
-  for (const p of layout.cover) blocker(p, COVER.scale);
+  for (const p of layout.cover) {
+    if (p.broken) out.push(brokenPlinthBlocker(p));
+    else blocker(p, COVER.scale);
+  }
   for (const g of layout.gateposts) {
     out.push(composeMatrix([g.x, BLOCKER_HEIGHT / 2, g.z], [0, g.yaw, 0], [g.size[0], BLOCKER_HEIGHT, g.size[2]]));
+  }
+  return out;
+}
+
+/**
+ * Phase 14 puzzle 2: the shaft of each broken cover pillar, for a unit
+ * 8-sided cylinder (`CylinderGeometry(1, 1, 1, PILLAR.segments)`, the visible
+ * shaft's sides): its top is the ground you stand on up there.
+ */
+export function brokenShaftBlockers(layout: ArenaLayout): Matrix4[] {
+  const out: Matrix4[] = [];
+  for (const p of layout.cover) {
+    if (!p.broken) continue;
+    const r = BROKEN_SHAFT_RADIUS;
+    const bottom = PILLAR.plinthHeight;
+    const h = brokenTopY(p) - bottom;
+    out.push(composeMatrix([p.x, bottom + h / 2, p.z], [0, p.yaw, 0], [r, h, r]));
   }
   return out;
 }

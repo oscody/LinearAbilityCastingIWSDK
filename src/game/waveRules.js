@@ -44,9 +44,9 @@ export class Waves {
     this.reset();
   }
 
-  /** Back to before wave 1. */
+  /** Back to before the first wave (`startWave`, normally 1). */
   reset() {
-    this.wave = 0;
+    this.wave = this.c.startWave - 1;
     this.queue.length = 0;
     this.spawnTimer = 0;
     this.breakLeft = this.c.firstBreak;

@@ -7,8 +7,10 @@
  * value changes, so nothing re-lays out or allocates on a quiet frame.
  */
 import {
-  createSystem, type Entity, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { inBrowserGame, playingHere } from '../browser/browserPlay.js';
+import { GAME } from './gameSettings.js';
 import { GameState } from './GameState.js';
 import { GameSystem } from './GameSystem.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
@@ -20,15 +22,21 @@ type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t:
 const HUD_SCALE = 0.28;
 const HUD_POS = new Vector3(0, 0.045, 0.05);
 const HUD_TILT = -0.95;
+/** Phase 16, browser: the wave panel in the lower-left of the view (camera space). */
+const BROWSER_HUD_POS = new Vector3(-0.34, -0.2, -0.7);
+const BROWSER_HUD_SCALE = 0.42;
 /** Game-over panel: 72 cm authored, shown ~50 cm wide, this far in front of your eyes, at eye height. */
 const OVER_SCALE = 0.7;
 const OVER_DIST = 1.3;
+/** Owner 2026-12-14: the death menu follows your gaze like the title menu
+ *  (re-aims once you look this far away, degrees, or move this far, m). */
+const OVER_FOLLOW_ANGLE = 30;
+const OVER_FOLLOW_MOVE = 0.6;
+const OVER_FOLLOW_SPEED = 3;
 const BAR_WIDTH = 22;
 /** The best-wave bar's track on the game-over panel (cm, as in game-over.uikitml). */
 const BEST_BAR = 62;
 
-const _head = new Vector3();
-const _fwd = new Vector3();
 
 export class GameHudSystem extends createSystem({}) {
   private game: Entity | undefined;
@@ -97,7 +105,8 @@ export class GameHudSystem extends createSystem({}) {
     this.game ??= this.world.getSystem(GameSystem)?.state;
     if (!this.game) return;
     const g = this.game;
-    this.hud.visible = this.world.visibilityState.peek() !== VisibilityState.NonImmersive;
+    this.hud.visible = playingHere(this.world);
+    this.placeHud();
     const L = this.last;
 
     // Health moved to the head HUD (Phase 13 S10, HeadHudSystem).
@@ -114,8 +123,8 @@ export class GameHudSystem extends createSystem({}) {
         this.set('wave-text', { text: 'Practice' });
         this.set('left-text', { text: '' });
       } else if (onBreak) {
-        this.set('wave-text', { text: wave === 0 ? 'Get ready' : `Wave ${wave} cleared` });
-        this.set('left-text', { text: `Wave ${wave + 1} in ${brk}` });
+        this.set('wave-text', { text: wave < GAME.startWave ? 'Get ready' : `Wave ${wave} cleared` });
+        this.set('left-text', { text: brk > 0 ? `Wave ${wave + 1} in ${brk}` : '' });
       } else {
         this.set('wave-text', { text: `Wave ${wave}` });
         this.set('left-text', { text: `${left} left` });
@@ -166,26 +175,49 @@ export class GameHudSystem extends createSystem({}) {
       this.set('best-fill', { width: (BEST_BAR * wave) / shown, backgroundColor: '#b98a3a' });
       this.set('best-hint', { text: wave > 0 ? `This run reached wave ${wave} of ${shown}` : 'The imps got you before the first wave' });
     }
-    // Where you're looking, pitch included but kept within ±30°, so it lands
-    // in the middle of your view even if you died looking at the floor.
-    this.camera.getWorldPosition(_head);
-    this.camera.getWorldDirection(_fwd);
-    const pitch = Math.max(-0.52, Math.min(0.52, Math.asin(Math.max(-1, Math.min(1, _fwd.y)))));
-    _fwd.y = 0;
-    if (_fwd.lengthSq() < 1e-6) _fwd.set(0, 0, -1);
-    _fwd.normalize().multiplyScalar(Math.cos(pitch));
-    _fwd.y = Math.sin(pitch);
-    o.position.set(_head.x + _fwd.x * OVER_DIST, _head.y + _fwd.y * OVER_DIST, _head.z + _fwd.z * OVER_DIST);
-    // Face the head: yaw toward it, then tilt by the same pitch.
-    o.rotation.set(0, 0, 0);
-    o.rotation.order = 'YXZ';
-    o.rotation.y = Math.atan2(_head.x - o.position.x, _head.z - o.position.z);
-    o.rotation.x = pitch;
+    // Owner 2026-12-14: "the death menu doesn't follow you". It was placed
+    // once where you looked; now it follows your gaze at eye height, facing
+    // you, lazily (IWSDK Follower, as the title menu does).
+    const e = this.overEntity;
+    if (e) {
+      if (!e.hasComponent(Follower)) {
+        e.addComponent(Follower, {
+          // Phase 16: in the browser the camera is the head.
+          target: inBrowserGame(this.world) ? this.camera : this.player.head, behavior: FollowBehavior.PivotY,
+          maxAngle: OVER_FOLLOW_ANGLE, tolerance: OVER_FOLLOW_MOVE, speed: OVER_FOLLOW_SPEED,
+        });
+        e.getVectorView(Follower, 'offsetPosition').set([0, 0, -OVER_DIST]);
+      }
+      e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
+    }
     if (this.kit) this.kit.pop(o, 1, true); else o.visible = true;
     if (this.overEntity && !this.overEntity.hasComponent(RayInteractable)) this.overEntity.addComponent(RayInteractable);
   }
 
+  /**
+   * Phase 16: the wave panel rides on the left wrist in VR. In the browser
+   * there is no wrist, so it sits in the lower-left of the view instead.
+   */
+  private placeHud(): void {
+    const hud = this.hud;
+    if (!hud) return;
+    const browser = inBrowserGame(this.world);
+    const parent = browser ? this.camera : this.player.gripSpaces.left;
+    if (hud.parent === parent) return;
+    parent.add(hud);
+    if (browser) {
+      hud.position.copy(BROWSER_HUD_POS);
+      hud.rotation.set(0, 0, 0);
+      hud.scale.setScalar(BROWSER_HUD_SCALE);
+    } else {
+      hud.position.copy(HUD_POS);
+      hud.rotation.set(HUD_TILT, 0, 0);
+      hud.scale.setScalar(HUD_SCALE);
+    }
+  }
+
   private hideOver(): void {
+    if (this.overEntity?.hasComponent(Follower)) this.overEntity.removeComponent(Follower);
     if (this.kit) this.kit.pop(this.overHolder, 1, false); else this.overHolder.visible = false;
     if (this.overEntity?.hasComponent(RayInteractable)) this.overEntity.removeComponent(RayInteractable);
   }

@@ -20,8 +20,11 @@
  * buttons tick, chime and buzz (PanelKitSystem).
  */
 import {
-  createSystem, type Entity, FollowBehavior, Follower, Object3D, RayInteractable, type UIKitMLAsset, Vector3, VisibilityState,
+  createSystem, type Entity, FollowBehavior, Follower, LocomotionSystem, Object3D, RayInteractable, SlideSystem,
+  TeleportSystem, TurnSystem, type UIKitMLAsset, Vector3, VisibilityState,
 } from '@iwsdk/core';
+import { browserPlay, clearBrowserInput, inBrowserGame, playingHere } from '../browser/browserPlay.js';
+import { CoachSystem } from './CoachSystem.js';
 import { PanelKitSystem } from './PanelKitSystem.js';
 import { AimSystem } from '../aim/AimSystem.js';
 import { CastSystem } from '../abilities/CastSystem.js';
@@ -29,8 +32,18 @@ import { FrameUniformSystem } from '../core/FrameUniformSystem.js';
 import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
+import { DashSystem } from '../player/DashSystem.js';
+import { dash } from '../player/dashRules.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
+import { damageNumbers } from '../imps/damageNumbers.js';
+import { AltarSystem } from '../puzzles/AltarSystem.js';
+import { IceCoreSystem } from '../puzzles/IceCoreSystem.js';
+import { IceStepSystem } from '../puzzles/IceStepSystem.js';
+import { ArenaExtrasSystem } from '../extras/ArenaExtrasSystem.js';
 import { ShardSystem } from '../shards/ShardSystem.js';
+
+/** localStorage: '0' = the damage numbers are switched off. */
+const NUMBERS_KEY = 'arena.damageNumbers';
 
 type El = { setProperties(p: Record<string, unknown>): void; addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 type Pausable = { stop(): void; play(): void; isPaused: boolean };
@@ -50,6 +63,7 @@ const MENU_SCALE = 0.32;
 const MENU_OFFSET = new Vector3(0, -0.075, 0.03);
 const _v = new Vector3();
 const _head = new Vector3();
+const _still = new Vector3();
 
 export type TitleMode = 'title' | 'playing' | 'paused';
 
@@ -111,7 +125,7 @@ export class TitleSystem extends createSystem({}) {
     this.entity = this.world.createTransformEntity(this.holder);
     this.kit = this.world.getSystem(PanelKitSystem);
     this.kit?.register(panel);
-    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'debug-button', 'debug-text']) {
+    for (const id of ['title-sub', 'title-controls', 'title-buttons', 'pause-buttons', 'title-hint', 'play-button', 'play-text', 'how-button', 'how-text', 'restart-button', 'title-button', 'exit-button', 'exit-text', 'debug-button', 'debug-text', 'hints-button', 'hints-text', 'numbers-button', 'numbers-text', 'desk-controls', 'touch-controls']) {
       this.el[id] = panel.getElementById(id) as El | null;
     }
     const on = (id: string, f: () => void) => {
@@ -123,10 +137,27 @@ export class TitleSystem extends createSystem({}) {
     on('how-button', () => this.toggleHow());
     on('restart-button', () => this.play());
     on('title-button', () => this.showTitle());
-    on('exit-button', () => this.world.exitXR());
+    // Phase 16: in the browser, Exit leaves the game for the start screen.
+    on('exit-button', () => (inBrowserGame(this.world) ? browserPlay.leave?.() : this.world.exitXR()));
     this.perf = this.world.getSystem(PerfSystem);
     on('debug-button', () => { this.perf?.setPanel(!this.perf.showPanel); this.showDebugText(); });
     this.showDebugText();
+    // Phase 17: the coach off, or on again from the first card.
+    on('hints-button', () => { const c = this.world.getSystem(CoachSystem); c?.setOn(!c.on); this.showHintsText(); });
+    this.showHintsText();
+    // Phase 18: the floating damage numbers can be switched off (kept between visits).
+    try { damageNumbers.enabled = localStorage.getItem(NUMBERS_KEY) !== '0'; } catch { /* private mode */ }
+    on('numbers-button', () => {
+      damageNumbers.enabled = !damageNumbers.enabled;
+      if (!damageNumbers.enabled) {
+        damageNumbers.reset();
+        // The imp system is stopped while paused, so clear what it last drew (review 2026-12-18).
+        this.world.getSystem(ImpSystem)?.refreshNumbers();
+      }
+      try { localStorage.setItem(NUMBERS_KEY, damageNumbers.enabled ? '1' : '0'); } catch { /* private mode */ }
+      this.showNumbersText();
+    });
+    this.showNumbersText();
     this.cleanupFuncs.push(() => this.entity?.dispose());
     // S6: the Menu button below the left hand.
     const menu = await this.world.assets.instantiate<UIKitMLAsset>('menu-button');
@@ -141,10 +172,6 @@ export class TitleSystem extends createSystem({}) {
     if (this.kit) this.cleanupFuncs.push(this.kit.button(root, () => this.pause()));
     else root?.addEventListener('click', () => this.pause());
     this.cleanupFuncs.push(() => this.menuEntity?.dispose());
-    const w = this.world;
-    for (const s of [w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem), w.getSystem(ImpSystem), w.getSystem(GameSystem)]) {
-      if (s) this.frozen.push(s as unknown as Pausable);
-    }
     this.setMode(this.mode);
     this.built = true;
     if (this.world.visibilityState.peek() !== VisibilityState.NonImmersive) { this.settle = 45; this.place(); }
@@ -171,10 +198,30 @@ export class TitleSystem extends createSystem({}) {
   /** ☰ during play: freeze the game and open the menu in front of you. */
   pause(): void {
     if (this.mode !== 'playing') return;
-    this.aimSys()?.setDisabled(true);
+    clearBrowserInput();
     const aim = this.aimSys();
+    aim?.setDisabled(true);
     if (aim) aim.paused = true;
-    for (const s of this.frozen) if (!s.isPaused) s.stop();
+    this.gameSys()?.audio.pauseLoops();
+    // Locomotion registers its input systems asynchronously. Look them up on
+    // pause, and only resume systems that were running when we stopped them.
+    const w = this.world;
+    // The locomotor runs in a worker and keeps the last movement it was given
+    // (review 2026-12-19: pausing mid-walk carried you on about 2.5 m, mid-dash
+    // up to 7 m, while the enemies stood frozen). End the dash, then say "stand still".
+    dash.stop();
+    (w.getSystem(LocomotionSystem) as unknown as { locomotor?: { slide(v: Vector3): void } } | undefined)
+      ?.locomotor?.slide(_still.set(0, 0, 0));
+    for (const s of [
+      w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem),
+      w.getSystem(ImpSystem), w.getSystem(GameSystem), w.getSystem(AltarSystem),
+      w.getSystem(IceStepSystem), w.getSystem(IceCoreSystem), w.getSystem(ArenaExtrasSystem), w.getSystem(LocomotionSystem),
+      w.getSystem(SlideSystem), w.getSystem(TurnSystem), w.getSystem(TeleportSystem), w.getSystem(DashSystem),
+    ]) {
+      if (!s || s.isPaused) continue;
+      s.stop();
+      this.frozen.push(s);
+    }
     this.setMode('paused');
     this.place();
   }
@@ -226,6 +273,7 @@ export class TitleSystem extends createSystem({}) {
     const aim = this.aimSys();
     if (aim) aim.paused = false;
     for (const s of this.frozen) if (s.isPaused) s.play();
+    this.frozen.length = 0;
   }
 
   private over(): boolean {
@@ -238,13 +286,27 @@ export class TitleSystem extends createSystem({}) {
     const show = (id: string, on: boolean) => this.el[id]?.setProperties({ display: on ? 'flex' : 'none' });
     this.el['title-sub']?.setProperties({ text: paused ? 'Paused' : 'Hold the ruined courtyard with ice, thunder and fire.' });
     this.el['play-text']?.setProperties({ text: paused ? 'Resume' : 'Play' });
-    this.el['title-hint']?.setProperties({ text: 'Point and pull the trigger' });
+    // Phase 16: the browser's own controls and words.
+    const browser = inBrowserGame(this.world);
+    this.el['title-hint']?.setProperties({ text: !browser ? 'Point and pull the trigger' : browserPlay.touch ? 'Tap a button' : 'Click a button' });
+    this.el['exit-text']?.setProperties({ text: browser ? 'Leave game' : 'Exit to Browser' });
     show('pause-buttons', paused);
-    show('title-controls', mode !== 'playing' && this.howOpen);
+    const how = mode !== 'playing' && this.howOpen;
+    show('title-controls', how && !browser);
+    show('desk-controls', how && browser && !browserPlay.touch);
+    show('touch-controls', how && browser && browserPlay.touch);
   }
 
   private showDebugText(): void {
     this.el['debug-text']?.setProperties({ text: `Debug panel: ${this.perf?.showPanel ? 'On' : 'Off'}` });
+  }
+
+  private showNumbersText(): void {
+    this.el['numbers-text']?.setProperties({ text: `Damage numbers: ${damageNumbers.enabled ? 'On' : 'Off'}` });
+  }
+
+  private showHintsText(): void {
+    this.el['hints-text']?.setProperties({ text: `Hints: ${this.world.getSystem(CoachSystem)?.on ? 'On' : 'Off'}` });
   }
 
   private toggleHow(): void {
@@ -256,7 +318,7 @@ export class TitleSystem extends createSystem({}) {
   /** Title or paused: follows your gaze at eye height, facing you, and pops in. Playing: pops away. */
   private place(): void {
     const e = this.entity;
-    if (!this.panel || !e || this.world.visibilityState.peek() === VisibilityState.NonImmersive) return;
+    if (!this.panel || !e || !playingHere(this.world)) return;
     const h = this.holder;
     if (this.mode === 'playing') {
       if (e.hasComponent(Follower)) e.removeComponent(Follower);
@@ -266,7 +328,8 @@ export class TitleSystem extends createSystem({}) {
     }
     if (!e.hasComponent(Follower)) {
       e.addComponent(Follower, {
-        target: this.player.head, behavior: FollowBehavior.PivotY,
+        // Phase 16: in the browser the camera is the head.
+        target: inBrowserGame(this.world) ? this.camera : this.player.head, behavior: FollowBehavior.PivotY,
         maxAngle: FOLLOW_ANGLE, tolerance: FOLLOW_MOVE, speed: FOLLOW_SPEED,
       });
       e.getVectorView(Follower, 'offsetPosition').set([0, 0, -TITLE_DIST]);
@@ -274,6 +337,15 @@ export class TitleSystem extends createSystem({}) {
     e.setValue(Follower, 'needsPositionSync', true); // jump straight in front, then follow lazily
     if (this.kit) this.kit.pop(h, TITLE_SCALE, true); else { h.visible = true; h.scale.setScalar(TITLE_SCALE); }
     if (!e.hasComponent(RayInteractable)) e.addComponent(RayInteractable);
+  }
+
+  /** Phase 16: browser play started or stopped: words, then show or hide the menu. */
+  browserChanged(): void {
+    if (this.entity?.hasComponent(Follower)) this.entity.removeComponent(Follower);
+    this.setMode(this.mode);
+    // Snap for the first frames: the camera was just turned from the start
+    // screen's drifting view, and a lazy follow glided in from there.
+    if (playingHere(this.world)) { this.settle = 30; this.place(); } else this.hide();
   }
 
   private hide(): void {

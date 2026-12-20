@@ -7,6 +7,7 @@
 
 import { CanvasTexture, createSystem, Mesh, MeshBasicMaterial, PlaneGeometry } from '@iwsdk/core';
 import { CastSystem } from '../abilities/CastSystem.js';
+import { inBrowserGame } from '../browser/browserPlay.js';
 import { DEBUG_PANEL } from '../debug/DebugFlags.js';
 import { frame } from './FrameUniforms.js';
 import { V2_ENABLED, V2_MANUAL, V2_FROST_GRID, V2_FROST_CACHE } from '../v2/VfxVersion.js';
@@ -44,6 +45,7 @@ export class PerfSystem extends createSystem({}) {
   private cast?: CastSystem;
   private badgeCtx?: CanvasRenderingContext2D;
   private badgeTex?: CanvasTexture;
+  private readout?: Mesh;
   private liveElapsed = 0;
   private liveFrames = 0;
   private liveFps = 0;
@@ -89,6 +91,7 @@ export class PerfSystem extends createSystem({}) {
     mesh.renderOrder = 9999;
     const entity = this.world.createTransformEntity(mesh);
     this.player.head.add(mesh);
+    this.readout = mesh;
     this.cleanupFuncs.push(() => {
       entity.dispose();
       this.badgeTex?.dispose();
@@ -146,6 +149,9 @@ export class PerfSystem extends createSystem({}) {
   }
 
   update(delta: number): void {
+    // Phase 16: in the browser the head doesn't follow the view; the camera is the head.
+    const r = this.readout;
+    if (r) { const parent = inBrowserGame(this.world) ? this.camera : this.player.head; if (r.parent !== parent) parent.add(r); }
     if (!(delta > 0) || !Number.isFinite(delta)) return;
     if (this.renderer.xr.isPresenting
       && this.renderer.xr.getSession()?.visibilityState !== 'visible') return;
