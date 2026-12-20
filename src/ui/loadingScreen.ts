@@ -7,6 +7,7 @@
  */
 import { createSystem, VisibilityState, type World } from '@iwsdk/core';
 import { BrowserPlaySystem } from '../browser/BrowserPlaySystem.js';
+import { track, vrSupported } from './analytics.js';
 
 const $ = (id: string) => document.getElementById(id);
 
@@ -37,17 +38,27 @@ export function loadingReady(world: World): void {
   const label = $('enter-label');
   if (label) label.textContent = 'Enter VR';
   button.disabled = false;
-  if (!world.xrEnabled) {
+  const play2d = $('look-2d');
+  // No headset (a phone, or a computer with none): say so and make browser play the main button.
+  // `xrEnabled` is only the game's own setting, so ask the browser too.
+  let headset = world.xrEnabled;
+  const noHeadset = () => {
+    headset = false;
     button.disabled = true;
-    if (hint) hint.textContent = 'No VR headset here. Play with the mouse and keys, or touch.';
-  }
+    if (hint) hint.textContent = 'No VR headset found. Play with the mouse and keys, or touch.';
+    if (play2d) { play2d.textContent = 'Play in the browser'; play2d.classList.add('main'); }
+  };
+  if (!world.xrEnabled) noHeadset();
+  else void vrSupported().then((ok) => { if (!ok) { noHeadset(); track('no_headset'); } });
+  // Each time VR really opens (not only asked for).
+  world.renderer.xr.addEventListener('sessionstart', () => track('vr_session_start'));
   button.addEventListener('click', () => {
+    track('enter_vr_click');
     button.disabled = true;
-    Promise.resolve(world.launchXR()).catch(() => {}).finally(() => { button.disabled = !world.xrEnabled; });
+    Promise.resolve(world.launchXR()).catch(() => {}).finally(() => { button.disabled = !headset; });
   });
   // Phase 16: play on this screen, with mouse and keys or touch.
-  const play2d = $('look-2d');
-  if (play2d) {
+  if (play2d && headset) {
     play2d.textContent = world.xrEnabled ? 'or play in the browser' : 'Play in the browser';
     play2d.classList.toggle('main', !world.xrEnabled);
   }
@@ -58,7 +69,7 @@ export function loadingReady(world: World): void {
   // Hidden in VR (nobody sees the page there), back when you leave VR.
   world.visibilityState.subscribe((v) => {
     screen.classList.toggle('hidden', v !== VisibilityState.NonImmersive);
-    button.disabled = !world.xrEnabled;
+    button.disabled = !headset;
   });
 }
 
