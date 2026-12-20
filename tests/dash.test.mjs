@@ -134,3 +134,43 @@ test('after a rewarded dodge the next reward waits DASH.dodgeRest; the window st
   d.reset();
   assert.equal(d.rest, 0);
 });
+
+// Review 2026-12-19.
+const { dashSlide } = await import('../src/player/dashRules.js');
+const vec = (x = 0, y = 0, z = 0) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; } });
+
+test('a jump during a dash does not leave the dash speed in the shared "still" vector', () => {
+  const d = new Dash();
+  const sent = [];
+  const slide = dashSlide((v) => sent.push([v.x, v.y, v.z]), d, vec());
+  const still = vec(); // what the standing-jump fix hands in before every jump
+  d.start(1, 0);
+  slide(still); // a jump mid-dash: the locomotor gets the dash, not "still"
+  assert.deepEqual(sent[0], [DASH.speed, 0, 0]);
+  assert.deepEqual([still.x, still.y, still.z], [0, 0, 0], 'the caller\'s vector was written to');
+  run(d, DASH.time + 0.05);
+  slide(still); // a later standing jump
+  assert.deepEqual(sent[1], [0, 0, 0]);
+});
+
+test('outside a dash the wrapper passes the stick through untouched', () => {
+  const d = new Dash();
+  const sent = [];
+  const slide = dashSlide((v) => sent.push(v), d, vec());
+  const stick = vec(1, 0, -2);
+  slide(stick);
+  assert.equal(sent[0], stick);
+});
+
+test('stop (the game paused) ends the dash and its dodge window, and does not give stamina back', () => {
+  const d = new Dash();
+  d.start(0, 1);
+  const stamina = d.stamina;
+  d.stop();
+  assert.ok(!d.active && !d.dodging);
+  assert.equal(d.stamina, stamina);
+  assert.equal(d.step(DT), false, 'a stopped dash does not "end" again');
+  const sent = [];
+  dashSlide((v) => sent.push([v.x, v.y, v.z]), d, vec())(vec());
+  assert.deepEqual(sent[0], [0, 0, 0], 'a "stand still" after stop reaches the locomotor as zero');
+});

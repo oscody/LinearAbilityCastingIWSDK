@@ -169,6 +169,10 @@ export class AimSystem extends createSystem({}) {
   public notReady = 0;
   private notReadyBuzzed = false;
   private readyBuzzPending = false;
+  /** When the spell that asked for the "ready again" buzz is ready (on `now`'s clock). Its own
+   *  time, not the pressed step's: after an ice wall the press is a shard, ready at once, and the
+   *  buzz used to fire the frame after the cast instead of when the wall was back (review 2026-12-19). */
+  private readyBuzzAt = 0;
   /** The aim the arrow last showed while armed: what a release fires. */
   private shownOrigin!: Vector3;
   private shownDirection!: Vector3;
@@ -483,7 +487,7 @@ export class AimSystem extends createSystem({}) {
     this.cooldownLeft = Math.max(0, (this.readyAt.get(pressKey) ?? 0) - this.now);
     this.cooldownTotal = this.cooldownTotals.get(pressKey) ?? 0;
     const ready = this.cooldownLeft <= 0;
-    if (this.readyBuzzPending && ready) {
+    if (this.readyBuzzPending && this.now >= this.readyBuzzAt) {
       this.readyBuzzPending = false;
       // "Ready again": the strongest buzz, twice, so it is felt even mid-
       // motion (the owner missed the first, 0.4 x 40 ms, version).
@@ -825,6 +829,7 @@ export class AimSystem extends createSystem({}) {
     this.readyAt.set(this.cooldownKey, this.now + cooldown);
     this.cooldownTotals.set(this.cooldownKey, cooldown);
     this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+    this.readyBuzzAt = this.now + cooldown;
     this.buzz(1, 220);
     this.onBackfire?.(CHARGE.backfireDamage);
     this.cancel();
@@ -941,6 +946,7 @@ export class AimSystem extends createSystem({}) {
     this.cooldownTotal = cooldown;
     this.cooldownLeft = cooldown;
     this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+    this.readyBuzzAt = this.now + cooldown;
     return true;
   }
 
@@ -980,6 +986,7 @@ export class AimSystem extends createSystem({}) {
       this.cooldownTotal = cooldown;
       this.cooldownLeft = cooldown;
       this.readyBuzzPending = cooldown >= READY_BUZZ_MIN_S;
+      this.readyBuzzAt = this.now + cooldown;
       this.buzz(0.6, 60); // "fired"
     } else {
       this.rejects++;

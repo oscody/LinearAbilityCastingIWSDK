@@ -18,7 +18,8 @@ import { impField } from '../imps/impField.js';
 import { ImpSystem, WANTED } from '../imps/ImpSystem.js';
 import { GAME } from './gameSettings.js';
 import { floorHeightAt, groundHeightAt } from '../arena/layout.js';
-import { impAttacks, takeHits, attackComing, reachAt } from './gameRules.js';
+import { impAttacks, takeHits, attackComing, reachAt, meleeSpot } from './gameRules.js';
+import { IMPS } from '../imps/impSettings.js';
 import { KIND, KINDS, kindOf } from '../enemies/enemyKinds.js';
 import { isAngry } from '../enemies/bossAttacks.js';
 import { EnemyEars } from '../enemies/enemySounds.js';
@@ -41,6 +42,8 @@ const BEST_WAVE_KEY = 'arena.bestWave';
 const load = (key: string): number => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } };
 
 const _head = new Vector3();
+/** Where the head counts as being for melee (`meleeSpot`). */
+const _melee = new Float32Array(2);
 const _look = new Vector3();
 
 export class GameSystem extends createSystem({}) {
@@ -206,7 +209,8 @@ export class GameSystem extends createSystem({}) {
     }
 
     this.camera.getWorldPosition(_head);
-    let hits = impAttacks(p, dt, _head.x, _head.z, this.reach(), GAME.impAttackEvery, GAME.dodge);
+    meleeSpot(_head.x, _head.z, IMPS.wallRadius + GAME.wallReach, _melee);
+    let hits = impAttacks(p, dt, _melee[0], _melee[1], this.reach(), GAME.impAttackEvery, GAME.dodge);
     // Phase 12 E4/E5: a stalker landing on you, or a boss attack, counts as a hit too.
     if (p.landHits !== this.landHits0) {
       hits += p.landHits - this.landHits0;
@@ -382,7 +386,8 @@ export class GameSystem extends createSystem({}) {
     const p = impField.pool;
     if (!p) return;
     this.camera.getWorldPosition(_head);
-    if (attackComing(p, _head.x, _head.z, this.reach(), DASH.dodge, GAME.dodge, LEAP) && dash.dodged()) this.showDodge();
+    meleeSpot(_head.x, _head.z, IMPS.wallRadius + GAME.wallReach, _melee);
+    if (attackComing(p, _melee[0], _melee[1], this.reach(), DASH.dodge, GAME.dodge, LEAP) && dash.dodged()) this.showDodge();
   }
 
   /** Melee reach against you where `_head` is: longer when you stand on high ground. */

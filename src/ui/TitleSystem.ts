@@ -33,6 +33,7 @@ import { PerfSystem } from '../core/PerfSystem.js';
 import { GameState } from '../game/GameState.js';
 import { GameSystem } from '../game/GameSystem.js';
 import { DashSystem } from '../player/DashSystem.js';
+import { dash } from '../player/dashRules.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
 import { damageNumbers } from '../imps/damageNumbers.js';
 import { AltarSystem } from '../puzzles/AltarSystem.js';
@@ -62,6 +63,7 @@ const MENU_SCALE = 0.32;
 const MENU_OFFSET = new Vector3(0, -0.075, 0.03);
 const _v = new Vector3();
 const _head = new Vector3();
+const _still = new Vector3();
 
 export type TitleMode = 'title' | 'playing' | 'paused';
 
@@ -204,6 +206,12 @@ export class TitleSystem extends createSystem({}) {
     // Locomotion registers its input systems asynchronously. Look them up on
     // pause, and only resume systems that were running when we stopped them.
     const w = this.world;
+    // The locomotor runs in a worker and keeps the last movement it was given
+    // (review 2026-12-19: pausing mid-walk carried you on about 2.5 m, mid-dash
+    // up to 7 m, while the enemies stood frozen). End the dash, then say "stand still".
+    dash.stop();
+    (w.getSystem(LocomotionSystem) as unknown as { locomotor?: { slide(v: Vector3): void } } | undefined)
+      ?.locomotor?.slide(_still.set(0, 0, 0));
     for (const s of [
       w.getSystem(FrameUniformSystem), w.getSystem(CastSystem), w.getSystem(ShardSystem),
       w.getSystem(ImpSystem), w.getSystem(GameSystem), w.getSystem(AltarSystem),

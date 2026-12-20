@@ -16,6 +16,11 @@ export const GAME = Object.freeze({
    *  bruisers stopped 2.5 to 3 m away at its edge and never landed a hit in 20 s). */
   highGround: 0.4,
   highGroundReach: 1.7,
+  /** Enemies stop at their line inside the courtyard wall (`IMPS.wallRadius`), but you can walk out
+   *  through a gate to the cliffs. For melee, your head counts as at most this far past that line,
+   *  so the ones crowding the line still hit: the gates and the back of the wall are not safe spots
+   *  (review 2026-12-19: at 29.5 m, 0 hits in 60 s of waves 1 and 2). */
+  wallReach: 0.5,
   /** Phase 12 E3: a bruiser's (or the boss's) wound-up swing still lands if
    *  you're within its reach + this when it comes down; further = dodged. */
   dodge: 0.3,

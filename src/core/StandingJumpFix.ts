@@ -30,7 +30,7 @@ export class StandingJumpFix extends createSystem({}) {
     this.done = true;
     const jump = loco.jump.bind(loco);
     loco.jump = () => {
-      loco.slide(STILL);
+      loco.slide(STILL.set(0, 0, 0)); // set each time: nothing downstream may leave a speed in it
       jump();
     };
     this.cleanupFuncs.push(() => { loco.jump = jump; });

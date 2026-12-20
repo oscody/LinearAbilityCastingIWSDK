@@ -15,6 +15,19 @@ export function reachAt(above, c) {
 }
 
 /**
+ * Where your head counts as being for melee: itself, or pulled straight back
+ * toward the centre to `limit` m if it is further out (see `GAME.wallReach`).
+ * @param {number} hx @param {number} hz @param {number} limit
+ * @param {Float32Array | number[]} out [x, z], written
+ */
+export function meleeSpot(hx, hz, limit, out) {
+  const r = Math.hypot(hx, hz);
+  const k = r > limit ? limit / r : 1;
+  out[0] = hx * k; out[1] = hz * k;
+  return out;
+}
+
+/**
  * Count down every imp's attack timer, and let each one standing within
  * `reach` of the head with its timer run out hit (its timer restarts).
  * Dying imps don't hit. Rooted and slowed imps still do: they're beside you.

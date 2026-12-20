@@ -128,6 +128,12 @@ export class Dash {
     return false;
   }
 
+  /** Stop a dash now (the game paused): no more push, no dodge window. Stamina stays spent. */
+  stop() {
+    this.left = 0;
+    this.dodgeLeft = 0;
+  }
+
   /** A new game: full stamina, not dashing. */
   reset() {
     this.stamina = 1;
@@ -137,6 +143,23 @@ export class Dash {
     this.edge = 0;
     this.rest = 0;
   }
+}
+
+/**
+ * Wrap a locomotor's `slide` so that, while `d` is dashing, it gets the dash's
+ * speed in place of whatever was asked. The caller's vector is never written
+ * to: the standing-jump fix hands in one shared "still" vector, and a jump
+ * during a dash used to leave the dash's speed in it for good (review
+ * 2026-12-19), so every later standing jump threw you that way.
+ * @template {{ set(x: number, y: number, z: number): V }} V
+ * @param {(v: V) => void} slide the real one
+ * @param {Dash} d
+ * @param {V} scratch a vector this wrapper owns
+ * @param {number} [speed]
+ * @returns {(v: V) => void}
+ */
+export function dashSlide(slide, d, scratch, speed = DASH.speed) {
+  return (v) => slide(d.active ? scratch.set(d.dx * speed, 0, d.dz * speed) : v);
 }
 
 /** The one the game runs. */

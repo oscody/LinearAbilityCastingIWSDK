@@ -201,3 +201,38 @@ test('high ground is no safe spot: enemies reach further up at a player standing
   // A ruin platform: imps stop at its 2.3 m footprint, so about 2.5 m from its middle.
   assert.ok(reachAt(0.9, GAME) >= 2.6);
 });
+
+// Review 2026-12-19: the gates and the back of the wall were safe spots.
+test('a player past the enemies\' line is still hit by the ones crowding it', async () => {
+  const { meleeSpot } = await import('../src/game/gameRules.js');
+  const { IMPS } = await import('../src/imps/impSettings.js');
+  const { stepImps } = await import('../src/imps/impWalk.js');
+  const limit = IMPS.wallRadius + GAME.wallReach;
+  const spot = [0, 0];
+
+  // Inside the line nothing changes.
+  assert.deepEqual(meleeSpot(3, -4, limit, spot), [3, -4]);
+  assert.deepEqual(meleeSpot(0, 0, limit, spot), [0, 0]);
+  // Past it, the spot is pulled straight back toward the centre.
+  meleeSpot(0, -31, limit, spot);
+  assert.ok(Math.abs(spot[0]) < 1e-9 && Math.abs(spot[1] + limit) < 1e-9);
+
+  for (const [hx, hz] of [[0, -28.6], [0, -29.5], [0, -31], [22, -22]]) {
+    const p = new ImpPool(16);
+    p.spawn(hx * 0.8, hz * 0.8, 0, 100);
+    const you = { health: GAME.maxHealth, safe: 0 };
+    let raw = 0, fixed = 0;
+    for (let s = 0; s < 20; s += DT) {
+      stepImps(p, DT, hx, hz, [], IMPS, null);
+      assert.ok(Math.hypot(p.x[0], p.z[0]) <= IMPS.wallRadius + 1e-3, 'the imp stays inside its line');
+      // What the game did before: measure from the real head.
+      const d = Math.hypot(p.x[0] - hx, p.z[0] - hz);
+      if (d <= GAME.impReach) raw++;
+      meleeSpot(hx, hz, limit, spot);
+      const hits = impAttacks(p, DT, spot[0], spot[1], GAME.impReach, GAME.impAttackEvery);
+      if (takeHits(you, hits, DT, GAME, p.hitDamage)) fixed++;
+    }
+    assert.equal(raw, 0, `at ${Math.hypot(hx, hz).toFixed(1)} m the imp could not reach the real head`);
+    assert.ok(fixed >= 5, `at ${Math.hypot(hx, hz).toFixed(1)} m the player took ${fixed} hits in 20 s`);
+  }
+});

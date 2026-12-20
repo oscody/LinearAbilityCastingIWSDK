@@ -18,7 +18,7 @@ import { impField } from '../imps/impField.js';
 import { ImpSystem } from '../imps/ImpSystem.js';
 import { HeadHudSystem } from '../ui/HeadHudSystem.js';
 import { TitleSystem } from '../ui/TitleSystem.js';
-import { DASH, dash } from './dashRules.js';
+import { DASH, dash, dashSlide } from './dashRules.js';
 
 type Locomotor = { slide(v: Vector3): void };
 type InputProvider = { getMoveAxis(out: Vector2): Vector2; getMovementReferenceQuaternion(out: Quaternion): Quaternion };
@@ -37,6 +37,7 @@ export class DashSystem extends createSystem({}) {
   private quat = new Quaternion();
   private dir = new Vector3();
   private push = new Vector3();
+  private wrapPush = new Vector3();
   private bar: HTMLDivElement | undefined;
   private fill: HTMLDivElement | undefined;
   private barShown = false;
@@ -48,6 +49,8 @@ export class DashSystem extends createSystem({}) {
     this.hud ??= this.world.getSystem(HeadHudSystem);
     if (!this.wrapped) this.wrap();
     const games = this.game?.games ?? 0;
+    // Read before a new game's reset, so a dash cut short by a restart still hands the stick back.
+    const was = dash.active;
     if (games !== this.games) { this.games = games; dash.reset(); }
 
     const playing = this.title?.mode === 'playing' && !impField.frozen;
@@ -56,7 +59,6 @@ export class DashSystem extends createSystem({}) {
     browserPlay.dashTapped = false;
     if (pressed && playing && this.wrapped) this.tryDash();
 
-    const was = dash.active;
     // The real frame time (Quest 2026-12-18: capped at 0.05 s, one 134 ms frame made a 4.3 m dash 5.6 m).
     const ended = dash.step(Math.min(delta, 0.25));
     if (dash.active && this.loco) {
@@ -95,10 +97,8 @@ export class DashSystem extends createSystem({}) {
     if (!imps?.solid || !ls?.locomotor || !ls.inputProvider) return;
     const loco = ls.locomotor;
     const slide = loco.slide.bind(loco);
-    loco.slide = (v: Vector3) => {
-      if (dash.active) v.set(dash.dx * DASH.speed, 0, dash.dz * DASH.speed);
-      slide(v);
-    };
+    // Never writes into the vector it is handed (see `dashSlide`).
+    loco.slide = dashSlide(slide, dash, this.wrapPush);
     this.cleanupFuncs.push(() => { loco.slide = slide; });
     this.loco = loco;
     this.provider = ls.inputProvider;
