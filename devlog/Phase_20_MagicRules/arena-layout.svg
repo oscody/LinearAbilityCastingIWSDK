@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 800" width="1020" height="800" font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect width="1020" height="800" fill="#10141c"/>
+<circle cx="400" cy="400" r="324.5" fill="#1a2030" stroke="#59627a" stroke-width="5"/>
+<circle cx="400" cy="400" r="264" fill="#222a3b" stroke="#39425a" stroke-width="1"/>
+<circle cx="400" cy="400" r="66" fill="none" stroke="#2b3550" stroke-dasharray="3 6"/>
+<circle cx="400" cy="400" r="148.5" fill="none" stroke="#2b3550" stroke-dasharray="3 6"/>
+<circle cx="400" cy="400" r="209" fill="none" stroke="#2b3550" stroke-dasharray="3 6"/>
+<line x1="400.0" y1="268.0" x2="400.0" y2="64.5" stroke="#3a2f2a" stroke-width="66" stroke-linecap="butt" opacity="0.55"/>
+<circle cx="400.0" cy="75.5" r="16" fill="#10141c" stroke="#c9a35a" stroke-width="2"/><text x="400.0" y="79.5" fill="#e8c98a" text-anchor="middle" font-weight="bold">N</text>
+<line x1="532.0" y1="400.0" x2="735.5" y2="400.0" stroke="#3a2f2a" stroke-width="66" stroke-linecap="butt" opacity="0.55"/>
+<circle cx="724.5" cy="400.0" r="16" fill="#10141c" stroke="#c9a35a" stroke-width="2"/><text x="724.5" y="404.0" fill="#e8c98a" text-anchor="middle" font-weight="bold">E</text>
+<line x1="400.0" y1="532.0" x2="400.0" y2="735.5" stroke="#3a2f2a" stroke-width="66" stroke-linecap="butt" opacity="0.55"/>
+<circle cx="400.0" cy="724.5" r="16" fill="#10141c" stroke="#c9a35a" stroke-width="2"/><text x="400.0" y="728.5" fill="#e8c98a" text-anchor="middle" font-weight="bold">S</text>
+<line x1="268.0" y1="400.0" x2="64.5" y2="400.0" stroke="#3a2f2a" stroke-width="66" stroke-linecap="butt" opacity="0.55"/>
+<circle cx="75.5" cy="400.0" r="16" fill="#10141c" stroke="#c9a35a" stroke-width="2"/><text x="75.5" y="404.0" fill="#e8c98a" text-anchor="middle" font-weight="bold">W</text>
+<line x1="576.0" y1="400.0" x2="224.0" y2="400.0" stroke="#ffd84a" stroke-width="2" stroke-dasharray="10 6" opacity="0.8"/>
+<polygon points="613.4,311.6 488.4,613.4 186.6,488.4 311.6,186.6" fill="none" stroke="#ff8a3a" stroke-width="1" stroke-dasharray="2 5" opacity="0.7"/>
+<circle cx="400.0" cy="224.0" r="39.6" fill="#7fd0ff" opacity="0.10"/>
+<circle cx="400.0" cy="224.0" r="24.200000000000003" fill="none" stroke="#7fd0ff" stroke-width="2"/>
+<text x="400.0" y="228.0" fill="#7fd0ff" text-anchor="middle" font-size="11">frost rune</text>
+<circle cx="576.0" cy="400.0" r="39.6" fill="#ffd84a" opacity="0.10"/>
+<circle cx="576.0" cy="400.0" r="24.200000000000003" fill="none" stroke="#ffd84a" stroke-width="2"/>
+<text x="576.0" y="404.0" fill="#ffd84a" text-anchor="middle" font-size="11">storm rune</text>
+<circle cx="400.0" cy="576.0" r="39.6" fill="#7fd0ff" opacity="0.10"/>
+<circle cx="400.0" cy="576.0" r="24.200000000000003" fill="none" stroke="#7fd0ff" stroke-width="2"/>
+<text x="400.0" y="580.0" fill="#7fd0ff" text-anchor="middle" font-size="11">frost rune</text>
+<circle cx="224.0" cy="400.0" r="39.6" fill="#ffd84a" opacity="0.10"/>
+<circle cx="224.0" cy="400.0" r="24.200000000000003" fill="none" stroke="#ffd84a" stroke-width="2"/>
+<text x="224.0" y="404.0" fill="#ffd84a" text-anchor="middle" font-size="11">storm rune</text>
+<circle cx="471.6" cy="227.2" r="55" fill="#b07cff" opacity="0.10" stroke="#b07cff" stroke-dasharray="2 4"/>
+<circle cx="471.6" cy="227.2" r="20.9" fill="#b07cff" opacity="0.35"/>
+<circle cx="471.6" cy="227.2" r="7" fill="#8d93a6"/>
+<circle cx="572.8" cy="471.6" r="55" fill="#b07cff" opacity="0.10" stroke="#b07cff" stroke-dasharray="2 4"/>
+<circle cx="572.8" cy="471.6" r="20.9" fill="#b07cff" opacity="0.35"/>
+<circle cx="572.8" cy="471.6" r="7" fill="#8d93a6"/>
+<circle cx="328.4" cy="572.8" r="55" fill="#b07cff" opacity="0.10" stroke="#b07cff" stroke-dasharray="2 4"/>
+<circle cx="328.4" cy="572.8" r="20.9" fill="#b07cff" opacity="0.35"/>
+<circle cx="328.4" cy="572.8" r="7" fill="#8d93a6"/>
+<circle cx="227.2" cy="328.4" r="55" fill="#b07cff" opacity="0.10" stroke="#b07cff" stroke-dasharray="2 4"/>
+<circle cx="227.2" cy="328.4" r="20.9" fill="#b07cff" opacity="0.35"/>
+<circle cx="227.2" cy="328.4" r="7" fill="#8d93a6"/>
+<circle cx="477.8" cy="322.2" r="9" fill="#8d93a6" stroke="#555c70" stroke-width="1"/>
+<text x="477.8" y="308.2" fill="#c8cede" text-anchor="middle" font-size="10">short</text>
+<circle cx="477.8" cy="477.8" r="9" fill="#8d93a6" stroke="#ffffff" stroke-width="2.5"/>
+<text x="477.8" y="463.8" fill="#c8cede" text-anchor="middle" font-size="10">tall</text>
+<circle cx="322.2" cy="477.8" r="9" fill="#8d93a6" stroke="#555c70" stroke-width="1"/>
+<text x="322.2" y="463.8" fill="#c8cede" text-anchor="middle" font-size="10">short</text>
+<circle cx="322.2" cy="322.2" r="9" fill="#8d93a6" stroke="#ffffff" stroke-width="2.5"/>
+<text x="322.2" y="308.2" fill="#c8cede" text-anchor="middle" font-size="10">tall</text>
+<circle cx="613.4" cy="311.6" r="55" fill="#ff8a3a" opacity="0.05"/>
+<circle cx="613.4" cy="311.6" r="8" fill="#ff8a3a" stroke="#ffd0a0" stroke-width="1.5"/>
+<circle cx="488.4" cy="613.4" r="55" fill="#ff8a3a" opacity="0.05"/>
+<circle cx="488.4" cy="613.4" r="8" fill="#ff8a3a" stroke="#ffd0a0" stroke-width="1.5"/>
+<circle cx="186.6" cy="488.4" r="55" fill="#ff8a3a" opacity="0.05"/>
+<circle cx="186.6" cy="488.4" r="8" fill="#ff8a3a" stroke="#ffd0a0" stroke-width="1.5"/>
+<circle cx="311.6" cy="186.6" r="55" fill="#ff8a3a" opacity="0.05"/>
+<circle cx="311.6" cy="186.6" r="8" fill="#ff8a3a" stroke="#ffd0a0" stroke-width="1.5"/>
+<rect x="532.4" y="322.9" width="40" height="28" rx="3" fill="#59627a" stroke="#aab2c8" transform="rotate(67.5 552.4 336.9)"/>
+<rect x="227.6" y="449.1" width="40" height="28" rx="3" fill="#59627a" stroke="#aab2c8" transform="rotate(247.5 247.6 463.1)"/>
+<circle cx="400" cy="400" r="16.5" fill="#3b4666" stroke="#e8c98a" stroke-width="2"/>
+<circle cx="400" cy="400" r="77" fill="none" stroke="#7fd0ff" stroke-dasharray="1 5" opacity="0.6"/>
+<text x="400" y="404" fill="#e8c98a" text-anchor="middle" font-size="10">altar</text>
+<text x="400.0" y="446.2" fill="#7f89a6" text-anchor="middle" font-size="10" font-style="italic">A centre: claim</text>
+<text x="344.7" y="518.6" fill="#7f89a6" text-anchor="middle" font-size="10" font-style="italic">B inner ring: climb</text>
+<text x="480.6" y="551.5" fill="#7f89a6" text-anchor="middle" font-size="10" font-style="italic">C mid ring: traps</text>
+<text x="347.6" y="646.4" fill="#7f89a6" text-anchor="middle" font-size="10" font-style="italic">D rim: fires</text>
+<line x1="40" y1="766" x2="150" y2="766" stroke="#c8cede" stroke-width="2"/><text x="40" y="784" fill="#c8cede">10 m</text>
+<text x="40" y="34" fill="#ffffff" font-size="17" font-weight="bold">The arena, to scale (north up, you start at the altar facing north)</text>
+<text x="790" y="68" fill="#ffffff" font-weight="bold" font-size="13">In the game today</text>
+<circle cx="800" cy="90" r="7" fill="#3b4666" stroke="#e8c98a" stroke-width="2"/><text x="820" y="94" fill="#c8cede">altar and start</text>
+<circle cx="800" cy="114" r="6" fill="#8d93a6" stroke="#fff" stroke-width="2"/><text x="820" y="118" fill="#c8cede">climb pillar (ice core)</text>
+<circle cx="800" cy="138" r="7" fill="#b07cff" opacity="0.6"/><text x="820" y="142" fill="#c8cede">crystal at a pillar</text>
+<circle cx="800" cy="162" r="7" fill="none" stroke="#b07cff" stroke-dasharray="2 4"/><text x="820" y="166" fill="#c8cede">its blast, 5 m</text>
+<circle cx="800" cy="186" r="7" fill="none" stroke="#7fd0ff" stroke-width="2"/><text x="820" y="190" fill="#c8cede">frost rune (N, S)</text>
+<circle cx="800" cy="210" r="7" fill="none" stroke="#ffd84a" stroke-width="2"/><text x="820" y="214" fill="#c8cede">storm rune (E, W)</text>
+<circle cx="800" cy="234" r="6" fill="#ff8a3a" stroke="#ffd0a0"/><text x="820" y="238" fill="#c8cede">brazier (fire)</text>
+<rect x="792" y="258" width="16" height="0" /><rect x="791" y="0" width="0" height="0"/><rect x="792" y="-999" width="0" height="0"/><text x="820" y="262" fill="#c8cede"></text>
+<rect x="792" y="252" width="16" height="12" rx="2" fill="#59627a" stroke="#aab2c8"/><text x="820" y="262" fill="#c8cede">ruin platform, 0.9 m</text>
+<rect x="790" y="276" width="20" height="12" fill="#3a2f2a" opacity="0.8"/><text x="820" y="286" fill="#c8cede">gate lane (enemies)</text>
+<circle cx="800" cy="306" r="7" fill="none" stroke="#7fd0ff" stroke-dasharray="1 5"/><text x="820" y="310" fill="#c8cede">claim blast, 7 m</text>
+<text x="790" y="346" fill="#ffffff" font-weight="bold" font-size="13">Proposed</text>
+<line x1="790" y1="368" x2="812" y2="368" stroke="#ffd84a" stroke-width="2" stroke-dasharray="6 4"/><text x="820" y="372" fill="#c8cede">storm link (thunder puzzle)</text>
+<line x1="790" y1="392" x2="812" y2="392" stroke="#ff8a3a" stroke-dasharray="2 5"/><text x="820" y="396" fill="#c8cede">fire square (ice puzzle)</text>
+<line x1="790" y1="416" x2="812" y2="416" stroke="#56618a" stroke-dasharray="3 6"/><text x="820" y="420" fill="#c8cede">zones A to D</text>
+</svg>

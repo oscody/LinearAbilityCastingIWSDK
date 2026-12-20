@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frozen enemies as steps</title>
+<meta name="claude:search" content="Animated side-view sketches of six game ideas for a spell arena: frozen enemies as steps, a frozen fire bowl as a step, walking up an ice wall, a sky crystal that falls and blasts, a hanging slab you drop on enemies, and lightning strike marks on high stones. Pick an idea, then watch or click through its captioned steps. Dark night-arena look with blue ice and gold.">
+<style>
+  :root {
+    /* One night-arena world, single theme. Layout: title, idea tabs, the scene, the step list under it. */
+    --night: #10141c;
+    --stone: #222a3b;
+    --ink: #e6eaf4;
+    --dim: #8f9bb8;
+    --ice: #7fd0ff;
+    --gold: #e8c98a;
+    --display: "Cinzel", Georgia, serif;
+    --body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--ink); font-family: var(--body); }
+  main { max-width: 980px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 16px; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: 1.7rem; margin: 0; color: var(--gold); text-wrap: balance; }
+  p { margin: 0; line-height: 1.5; max-width: 65ch; }
+  .lede { color: var(--dim); }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid #2f3a55; background: #141a28; }
+  .now { font-size: 1.15rem; min-height: 3.2em; }
+  .now b { color: var(--ice); font-family: var(--display); margin-right: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; color: var(--ink); background: var(--stone); border: 1px solid #3a4666; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--ice); }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button[aria-current="true"] { background: #2b4a63; border-color: var(--ice); }
+  #tabs button[aria-current="true"] { background: #4a3f24; border-color: var(--gold); color: var(--gold); }
+  ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; color: var(--dim); max-width: 65ch; line-height: 1.45; }
+  ol li.on { color: var(--ink); }
+  .note { color: var(--dim); font-size: 0.92rem; border-top: 1px solid #2f3a55; padding-top: 12px; }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Cinzel:wght@700&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+  <h1 id="title">Frozen enemies are your steps</h1>
+  <p class="lede">Six ideas for the arena, each as a side view. You are the white figure. Pick an idea, then watch it or click through its steps.</p>
+  <div class="bar" id="tabs" role="group" aria-label="Ideas"></div>
+  <canvas id="scene" width="960" height="430" aria-label="Animated side view of the chosen idea."></canvas>
+  <p class="now" id="now"></p>
+  <div class="bar">
+    <button id="play" type="button">Pause</button>
+    <span id="dots" class="bar"></span>
+  </div>
+  <ol id="list"></ol>
+  <p class="note" id="note"></p>
+</main>
+<script>
+const cv = document.getElementById('scene'), g = cv.getContext('2d');
+const S = 64, GX = 30, GY = 380;            // 64 px a metre; the floor line
+const X = (m) => GX + m * S, Y = (m) => GY - m * S;
+const clamp = (k) => Math.max(0, Math.min(1, k));
+const lerp = (a, b, k) => a + (b - a) * clamp(k);
+const span = (t, a, b) => (t - a) / (b - a);
+const ICE = '#7fd0ff', GOLD = '#e8c98a', STORM = '#ffd84a';
+
+// ---- shared drawing ----------------------------------------------------------
+function label(text, x, y, color = '#8f9bb8', size = 13, align = 'center') {
+  g.font = `${size}px "Atkinson Hyperlegible", Arial, sans-serif`; g.fillStyle = color; g.textAlign = align; g.fillText(text, x, y);
+}
+function backdrop(gate = true) {
+  g.clearRect(0, 0, cv.width, cv.height);
+  const sky = g.createLinearGradient(0, 0, 0, GY); sky.addColorStop(0, '#0e1422'); sky.addColorStop(1, '#1d2740');
+  g.fillStyle = sky; g.fillRect(0, 0, cv.width, GY);
+  g.fillStyle = '#19213a'; g.fillRect(0, Y(2.6), cv.width, 2.6 * S);
+  if (gate) {
+    g.fillStyle = '#0b0f18'; g.fillRect(X(13.4), Y(3.2), 68, 3.2 * S);
+    g.strokeStyle = '#c9a35a'; g.lineWidth = 3; g.strokeRect(X(13.4), Y(3.2), 68, 3.2 * S);
+    label('gate', X(13.93), Y(3.2) - 8, '#c9a35a');
+  }
+  g.fillStyle = '#2a3350'; g.fillRect(0, GY, cv.width, cv.height - GY);
+  g.strokeStyle = '#aab2c8'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, GY); g.lineTo(cv.width, GY); g.stroke();
+}
+/** An enemy: a block `w` wide and `h` tall, centred on x, standing at height `base`. */
+function enemy(x, w, h, frozen, facing = 1, base = 0) {
+  g.fillStyle = frozen ? '#3d7fa3' : '#6b1a12';
+  g.strokeStyle = frozen ? '#bfeaff' : '#a8382a';
+  g.lineWidth = 2;
+  const px = X(x - w / 2), py = Y(base + h);
+  g.beginPath(); g.roundRect(px, py, w * S, h * S, 8); g.fill(); g.stroke();
+  if (frozen) {
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(px + 6, py + h * S * 0.3); g.lineTo(px + w * S - 6, py + h * S * 0.55);
+    g.moveTo(px + w * S * 0.4, py + 4); g.lineTo(px + w * S * 0.2, py + h * S - 6); g.stroke();
+  }
+  g.fillStyle = frozen ? '#dff5ff' : '#ffd23a';
+  const ey = py + h * S * 0.22, gap = Math.min(10, w * S * 0.22);
+  g.beginPath(); g.arc(X(x) - gap - facing * 3, ey, 3.5, 0, 7); g.arc(X(x) + gap - facing * 3, ey, 3.5, 0, 7); g.fill();
+}
+/** A floating stone from x0 to x1 with its top at `h` (dy: pixels of drop or bob). */
+function stone(x0, x1, h, dy = 0, alpha = 1) {
+  g.globalAlpha = alpha;
+  g.fillStyle = '#59627a'; g.strokeStyle = '#aab2c8'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(X(x0), Y(h) + dy, (x1 - x0) * S, 22, 5); g.fill(); g.stroke();
+  g.fillStyle = '#454d63'; g.beginPath(); g.moveTo(X(x0 + 0.3), Y(h) + 22 + dy); g.lineTo(X(x1 - 0.3), Y(h) + 22 + dy); g.lineTo(X((x0 + x1) / 2), Y(h) + 56 + dy); g.fill();
+  g.globalAlpha = 1;
+}
+function prize(x, h, t, dy = 0) {
+  const py = Y(h) - 26 + dy;
+  g.fillStyle = 'rgba(232,201,138,0.25)'; g.beginPath(); g.arc(X(x), py, 20 + 3 * Math.sin(t * 5), 0, 7); g.fill();
+  g.fillStyle = GOLD; g.beginPath(); g.moveTo(X(x), py - 15); g.lineTo(X(x) + 9, py); g.lineTo(X(x), py + 15); g.lineTo(X(x) - 9, py); g.fill();
+}
+/** You. `aim` tilts the casting arm (radians up). */
+function you(px, py, glow = false, aim = 0.3, tag = '') {
+  const fx = X(px), fy = Y(py);
+  if (glow) { g.fillStyle = 'rgba(232,201,138,0.22)'; g.beginPath(); g.arc(fx, fy - 60, 46, 0, 7); g.fill(); }
+  const hx = fx + 26 * Math.cos(aim), hy = fy - 86 - 26 * Math.sin(aim);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(fx, fy - 50); g.lineTo(fx, fy - 96);
+  g.moveTo(fx, fy - 50); g.lineTo(fx - 9, fy); g.moveTo(fx, fy - 50); g.lineTo(fx + 9, fy);
+  g.moveTo(fx, fy - 86); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(fx, fy - 106, 10, 0, 7); g.fill();
+  g.fillStyle = glow ? GOLD : ICE; g.beginPath(); g.arc(hx, hy, 5, 0, 7); g.fill();
+  if (tag) label(tag, fx, fy - 128, glow ? GOLD : '#ffffff', 14);
+}
+/** An ice shard in flight from (x0,y0) to (x1,y1), between times a and b. */
+function shard(t, a, b, x0, y0, x1, y1) {
+  if (t < a || t >= b) return;
+  const k = span(t, a, b), sx = lerp(x0, x1, k), sy = lerp(y0, y1, k), len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  g.strokeStyle = '#bfeaff'; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(X(sx - (x1 - x0) / len * 0.5), Y(sy - (y1 - y0) / len * 0.5)); g.lineTo(X(sx), Y(sy)); g.stroke();
+}
+/** Where you are at time t. `segs`: [from, to, x0, y0, x1, y1, lift] in time order; between two you wait at the last end. */
+function along(t, segs) {
+  let x = segs[0][2], y = segs[0][3];
+  for (const [a, b, x0, y0, x1, y1, lift = 0] of segs) {
+    if (t < a) break;
+    const k = clamp(span(t, a, b));
+    x = lerp(x0, x1, k); y = lerp(y0, y1, k) + lift * 4 * k * (1 - k);
+  }
+  return [x, y];
+}
+function burst(x, y, k, r, color) { // k: 0..1
+  g.strokeStyle = color; g.globalAlpha = 1 - k; g.lineWidth = 6 * (1 - k) + 1;
+  g.beginPath(); g.arc(X(x), Y(y), r * S * (0.2 + 0.8 * k), 0, 7); g.stroke(); g.globalAlpha = 1;
+}
+
+// ---- the six ideas -----------------------------------------------------------
+const SCENES = [
+  {
+    name: 'Frozen enemies', title: 'Frozen enemies are your steps', loop: 13.5,
+    note: 'Heights are the real ones: an imp is 1.0 m tall, a bruiser 2.2 m, and your jump is about 1.3 m. Standing on an enemy is not built yet.',
+    steps: [
+      [0.0, 'Enemies walk in.', 'An imp and a big bruiser come through the gate. There is a rune tile on the floor in their way.'],
+      [1.0, 'You wake the rune.', 'One ice shard at the tile and it lights up. This already works in the game today.'],
+      [3.0, 'They freeze.', 'They step on the rune and it freezes them solid. Now they are two blocks of ice.'],
+      [4.4, 'You jump on them.', 'The imp is a low step. The bruiser is a tall step. Floor, imp, bruiser.'],
+      [6.5, 'You reach the ledge.', 'From the bruiser you can reach a floating stone you could never reach from the floor. The prize is up there.'],
+      [9.5, 'The ice melts.', 'They thaw and start walking again. You jump down and keep fighting.'],
+    ],
+    draw(t) {
+      backdrop();
+      const frozen = t >= 3 && t < 9.5, awake = t >= 1.4 && t < 3;
+      g.fillStyle = awake ? ICE : frozen ? '#35506a' : '#3a4666'; g.fillRect(X(6), GY - 3, 3.2 * S, 8);
+      if (awake) { g.fillStyle = 'rgba(127,208,255,0.16)'; g.fillRect(X(6), Y(2.4), 3.2 * S, 2.4 * S); }
+      label('rune tile', X(7.6), GY + 26, awake ? ICE : '#8f9bb8');
+      if (t >= 3 && t < 3.5) { g.fillStyle = `rgba(190,235,255,${0.55 * (1 - span(t, 3, 3.5))})`; g.fillRect(X(5.4), Y(3), 4.4 * S, 3 * S); }
+      const bob = Math.sin(t * 1.6) * 3, taken = t >= 8.3;
+      stone(9.6, 11.6, 3.4, bob); label('floating stone, 3.4 m up', X(10.6), Y(3.4) - 62, '#c8cede');
+      if (!taken) prize(11, 3.4, t, bob);
+      const walk = (to) => t < 3 ? lerp(13.6, to, span(t, 0, 3)) : t < 9.5 ? to : lerp(to, to + 2.6, span(t, 9.5, 13.5));
+      enemy(walk(8.2), 1.3, 2.2, frozen, t < 9.5 ? 1 : -1); enemy(walk(6.6), 0.5, 1.0, frozen, t < 9.5 ? 1 : -1);
+      if (frozen) { label('imp, 1.0 m', X(6.6), GY + 44, ICE); label('bruiser, 2.2 m', X(8.2), GY + 44, ICE); }
+      shard(t, 1.0, 1.4, 2.0, 1.3, 7.4, 0.1);
+      const [px, py] = along(t, [[3.3, 4.4, 1.5, 0, 5.5, 0], [4.4, 5.1, 5.5, 0, 6.6, 1.0, 0.5], [5.5, 6.2, 6.6, 1.0, 8.2, 2.2, 0.5], [6.5, 7.3, 8.2, 2.2, 10, 3.4, 0.5], [7.3, 8.3, 10, 3.4, 10.65, 3.4], [9.9, 10.8, 10.65, 3.4, 12.4, 0, 0.3]]);
+      const glow = taken && t < 9.9;
+      you(px, py, glow, 0.3, glow ? 'you have the prize' : '');
+      if (t < 3.3) label('you', X(px), GY + 26, '#fff');
+    },
+  },
+  {
+    name: 'Frozen fire', title: 'A frozen fire is a step', loop: 10.5,
+    note: 'Freezing a fire already works in the game, and the bowl really is 1.5 m high. Standing on it is the new part.',
+    steps: [
+      [0.0, 'A fire burns in its bowl.', 'It is too hot and too high to be any use to you.'],
+      [1.0, 'You freeze it.', 'One ice shard and the flames turn to ice. This already works in the game today.'],
+      [2.0, 'You jump on it.', 'The frozen bowl is a solid step, 1.5 m up.'],
+      [4.3, 'You reach the ledge.', 'From the bowl you can jump to the stone above and take the prize.'],
+      [7.5, 'The fire comes back.', 'The ice melts, the fire relights, and the step is gone until you freeze it again.'],
+    ],
+    draw(t) {
+      backdrop(false);
+      const frozen = t >= 1.4 && t < 7.5, taken = t >= 5.8, bob = Math.sin(t * 1.6) * 3;
+      stone(7.6, 9.8, 2.7, bob); label('stone, 2.7 m up', X(8.7), Y(2.7) - 62, '#c8cede');
+      if (!taken) prize(9.2, 2.7, t, bob);
+      // the brazier: a post and a bowl with its rim at 1.5 m
+      g.fillStyle = '#4a4f60'; g.fillRect(X(5.9), Y(1.2), 0.2 * S, 1.2 * S);
+      g.fillStyle = frozen ? '#3d7fa3' : '#5a4636'; g.strokeStyle = frozen ? '#bfeaff' : '#c9a35a'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(X(5.45), Y(1.5)); g.lineTo(X(6.55), Y(1.5)); g.lineTo(X(6.25), Y(1.15)); g.lineTo(X(5.75), Y(1.15)); g.closePath(); g.fill(); g.stroke();
+      if (frozen) { // ice spikes where the flames were
+        g.fillStyle = '#bfeaff';
+        for (const [dx, h] of [[-0.3, 0.25], [0, 0.4], [0.28, 0.22]]) { g.beginPath(); g.moveTo(X(6 + dx - 0.12), Y(1.5)); g.lineTo(X(6 + dx), Y(1.5 + h)); g.lineTo(X(6 + dx + 0.12), Y(1.5)); g.fill(); }
+        label('frozen bowl, 1.5 m', X(6), GY + 26, ICE);
+      } else {
+        for (let i = 0; i < 3; i++) { // flames
+          const fl = 0.75 + 0.2 * Math.sin(t * 9 + i * 2), dx = (i - 1) * 0.26;
+          g.fillStyle = i === 1 ? '#ffb347' : '#ff7a2a';
+          g.beginPath(); g.moveTo(X(6 + dx - 0.2), Y(1.5)); g.quadraticCurveTo(X(6 + dx), Y(1.5 + fl * 1.5), X(6 + dx + 0.2), Y(1.5)); g.fill();
+        }
+        label('fire', X(6), GY + 26, '#ff9a4a');
+      }
+      shard(t, 1.0, 1.4, 2.0, 1.4, 5.9, 1.7);
+      const [px, py] = along(t, [[2.0, 3.2, 1.5, 0, 4.9, 0], [3.2, 3.9, 4.9, 0, 6, 1.5, 0.45], [4.3, 5.0, 6, 1.5, 8, 2.7, 0.5], [5.0, 5.8, 8, 2.7, 8.85, 2.7], [7.8, 8.6, 8.85, 2.7, 10.8, 0, 0.3]]);
+      const glow = taken && t < 7.8;
+      you(px, py, glow, 0.3, glow ? 'you have the prize' : '');
+    },
+  },
+  {
+    name: 'Ice wall walkway', title: 'Walk up your own ice wall', loop: 11.5,
+    note: 'The ice wall is in the game today, and it really does rise from low near you to tall far away. Today it only stands for about 3 s, so it would need to last longer for this.',
+    steps: [
+      [0.0, 'A stone floats out of reach.', 'It is 3.4 m up. Too high to jump to.'],
+      [1.0, 'You cast an ice wall.', 'Pillars of ice rise in a line, low near you and tall at the far end.'],
+      [2.6, 'You walk up it.', 'The tops of the pillars are a ramp. Hop on at the low end and walk up.'],
+      [5.5, 'You jump to the stone.', 'From the tall end it is one jump to the stone and the prize.'],
+      [8.0, 'The wall sinks.', 'The ice goes back into the floor. While it stood, it also blocked enemies from walking through.'],
+    ],
+    draw(t) {
+      backdrop(false);
+      const taken = t >= 7.0, bob = Math.sin(t * 1.6) * 3;
+      stone(9.8, 12, 3.4, bob); label('stone, 3.4 m up', X(10.9), Y(3.4) - 62, '#c8cede');
+      if (!taken) prize(11.4, 3.4, t, bob);
+      const wallH = (x) => lerp(0.5, 2.7, (x - 3.5) / 5.5);
+      const sink = t >= 8 ? 1 - clamp(span(t, 8, 9)) : 1;
+      if (t >= 1.0 && t < 9) {
+        const front = lerp(3.5, 9.8, span(t, 1.0, 2.2));
+        for (let x = 3.5; x <= 9.01; x += 0.5) {
+          if (x > front) break;
+          const grow = clamp((front - x) / 0.8), h = wallH(x) * grow * sink;
+          g.fillStyle = '#3d7fa3'; g.strokeStyle = '#bfeaff'; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(X(x - 0.28), GY); g.lineTo(X(x - 0.2), Y(h)); g.lineTo(X(x + 0.2), Y(h)); g.lineTo(X(x + 0.28), GY); g.closePath(); g.fill(); g.stroke();
+        }
+        if (t > 2.3 && t < 8) label('ice wall: 0.5 m here ... 2.7 m here', X(6.25), GY + 26, ICE);
+      }
+      const segs = [[2.6, 3.1, 1.5, 0, 3.6, 0.52, 0.3]];
+      for (let i = 0; i < 10; i++) { const a = 3.1 + i * 0.22, x0 = 3.6 + i * 0.52, x1 = x0 + 0.52; segs.push([a, a + 0.22, x0, wallH(x0), x1, wallH(x1)]); }
+      segs.push([5.5, 6.2, 8.8, wallH(8.8), 10.3, 3.4, 0.4], [6.2, 7.0, 10.3, 3.4, 11.05, 3.4], [9.2, 10, 11.05, 3.4, 12.9, 0, 0.3]);
+      const [px, py] = along(t, segs), glow = taken && t < 9.2;
+      you(px, py, glow, t >= 1.0 && t < 2.2 ? -0.5 : 0.3, glow ? 'you have the prize' : '');
+    },
+  },
+  {
+    name: 'Sky crystal', title: 'Drop a sky crystal on them', loop: 9.5,
+    note: 'Crystals that blast when you hit them with ice are in the game today, on the ground. One hanging in the air that falls first is new.',
+    steps: [
+      [0.0, 'A crystal hangs over the lane.', 'It floats high above the path the enemies take.'],
+      [0.8, 'Enemies walk under it.', 'Three imps come through the gate, straight down the lane.'],
+      [2.6, 'You shoot it.', 'One ice shard, aimed up. Shards fly where your hand points, so they can hit things in the air.'],
+      [3.0, 'It falls and blasts.', 'It drops on the group and bursts. Everything near it is hit.'],
+      [6.0, 'It grows back.', 'After a while a new crystal forms, ready for the next group.'],
+    ],
+    draw(t) {
+      backdrop();
+      const cx = 8.6, fall = t >= 3.0 && t < 3.4, gone = t >= 3.4 && t < 6, regrow = t >= 6 ? clamp(span(t, 6, 8)) : 1;
+      const cy = fall ? lerp(3.8, 0.5, span(t, 3.0, 3.4)) : 3.8 + Math.sin(t * 1.8) * 0.06;
+      if (!gone) {
+        const lit = t >= 3.0 && t < 3.4, r = 0.42 * (t >= 6 ? regrow : 1);
+        g.fillStyle = lit ? 'rgba(255,255,255,0.35)' : 'rgba(176,124,255,0.22)'; g.beginPath(); g.arc(X(cx), Y(cy), (r + 0.35) * S, 0, 7); g.fill();
+        g.fillStyle = lit ? '#ffffff' : '#b07cff'; g.strokeStyle = '#e3d3ff'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(X(cx), Y(cy + r * 1.5)); g.lineTo(X(cx + r), Y(cy)); g.lineTo(X(cx), Y(cy - r * 1.5)); g.lineTo(X(cx - r), Y(cy)); g.closePath(); g.fill(); g.stroke();
+        if (t < 3) label('sky crystal, 3.8 m up', X(cx), Y(3.8) - 44, '#c9b0ff');
+      }
+      if (t >= 3.4 && t < 4.2) { const k = span(t, 3.4, 4.2); burst(cx, 0.4, k, 2.6, '#b07cff'); burst(cx, 0.4, Math.min(1, k * 1.5), 1.6, '#ffffff'); }
+      const alive = t < 3.4;
+      for (let i = 0; i < 3; i++) {
+        const to = 7.6 + i * 0.95, x = t < 3.4 ? lerp(13.6 + i * 0.9, to, span(t, 0.8, 3.1)) : to + (i - 1) * span(t, 3.4, 4.2) * 1.6;
+        if (alive) enemy(x, 0.5, 1.0, false, 1);
+        else if (t < 4.2) { g.globalAlpha = 1 - clamp(span(t, 3.4, 4.2)); enemy(x, 0.5, 1.0, false, 1, 0.6 * Math.sin(Math.PI * clamp(span(t, 3.4, 4.2)))); g.globalAlpha = 1; label('100', X(x), Y(1.6 + span(t, 3.4, 4.2)), '#e3d3ff', 16); }
+      }
+      shard(t, 2.6, 3.0, 2.3, 1.7, cx - 0.2, 3.7);
+      you(1.8, 0, false, t >= 2.2 && t < 3.6 ? 0.55 : 0.3);
+      label('you', X(1.8), GY + 26, '#fff');
+    },
+  },
+  {
+    name: 'Hanging slab', title: 'Drop a hanging slab', loop: 11,
+    note: 'In the full design a meteor breaks the chain, since meteor is the spell that breaks things. Nothing here is built yet.',
+    steps: [
+      [0.0, 'A slab hangs on a chain.', 'A piece of the old arena, hanging over the lane.'],
+      [0.8, 'A bruiser walks under it.', 'Bruisers have a lot of health. Shooting it down would take a long time.'],
+      [2.8, 'You break the chain.', 'One shot at the chain.'],
+      [3.1, 'The slab drops.', 'It lands on the bruiser. One hit, big damage.'],
+      [4.6, 'Now it is a step.', 'The slab stays on the floor. Use it to reach the low ledge beside it.'],
+    ],
+    draw(t) {
+      backdrop();
+      const sx0 = 7.4, sx1 = 9.6, dropped = t >= 3.4, bottom = t < 3.1 ? 3.3 : dropped ? 0 : lerp(3.3, 0, span(t, 3.1, 3.4) ** 2);
+      const taken = t >= 7.2, bob = Math.sin(t * 1.6) * 3;
+      stone(10.4, 12.4, 1.6, bob); label('ledge, 1.6 m up', X(11.4), Y(1.6) - 62, '#c8cede');
+      if (!taken) prize(11.9, 1.6, t, bob);
+      // bruiser walks in, is crushed
+      if (t < 3.35) enemy(lerp(13.8, 8.5, span(t, 0.8, 2.9)), 1.3, 2.2, false, 1);
+      else if (t < 4.4) { label('CRUSHED', X(8.5), Y(1.4 + span(t, 3.35, 4.4)), '#ffb0a0', 18); burst(8.5, 0.2, clamp(span(t, 3.35, 4.1)), 2.2, '#c8cede'); }
+      // chain and slab
+      if (t < 2.95) { g.strokeStyle = '#8d93a6'; g.lineWidth = 3; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(X(8.5), 0); g.lineTo(X(8.5), Y(3.3 + 0.45)); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = '#59627a'; g.strokeStyle = '#aab2c8'; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(X(sx0), Y(bottom + 0.45), (sx1 - sx0) * S, 0.45 * S, 4); g.fill(); g.stroke();
+      label(dropped ? 'slab, now a step' : 'hanging slab', X(8.5), dropped ? GY + 26 : Y(3.3) + 22, '#c8cede');
+      shard(t, 2.8, 2.95, 2.3, 1.7, 8.4, 4.4);
+      const [px, py] = along(t, [[4.6, 5.6, 1.8, 0, 6.6, 0], [5.6, 6.1, 6.6, 0, 8.6, 0.45, 0.25], [6.3, 6.9, 8.6, 0.45, 10.9, 1.6, 0.4], [6.9, 7.2, 10.9, 1.6, 11.55, 1.6], [8.6, 9.3, 11.55, 1.6, 12.9, 0, 0.25]]);
+      const glow = taken && t < 8.6;
+      you(px, py, glow, t >= 2.4 && t < 3.3 ? 0.7 : 0.3, glow ? 'you have the prize' : '');
+      if (t < 4.6) label('you', X(1.8), GY + 26, '#fff');
+    },
+  },
+  {
+    name: 'Lightning marks', title: 'The storm strikes high stones', loop: 9,
+    note: 'This is what stops high stones being a safe place to hide. The boss already warns you with marks on the floor in the same way.',
+    steps: [
+      [0.0, 'You are up on a stone.', 'Enemies below cannot reach you. If nothing happened, you could stay here all day.'],
+      [1.0, 'The storm marks your stone.', 'A yellow ring fills in under your feet. You have two seconds.'],
+      [2.3, 'You jump off.', 'Hop to the next stone, or dash.'],
+      [3.0, 'Lightning hits.', 'The marked stone is struck and breaks apart.'],
+      [6.0, 'It comes back.', 'The pieces drift back together. No stone is safe for long.'],
+    ],
+    draw(t) {
+      backdrop();
+      const broken = t >= 3.0 && t < 6, back = t >= 6 ? clamp(span(t, 6, 7.5)) : 1, bob = Math.sin(t * 1.6) * 3;
+      stone(8.4, 10.8, 2.4, bob);
+      if (!broken) stone(4.6, 7, 2.0, t >= 6 ? (1 - back) * 60 : bob * 0.6, t >= 6 ? back : 1);
+      else { // falling pieces
+        const k = span(t, 3.0, 4.2);
+        g.fillStyle = '#59627a'; g.globalAlpha = 1 - clamp(k);
+        for (const [dx, vx] of [[-0.8, -0.6], [-0.1, 0.1], [0.7, 0.7]]) g.fillRect(X(5.8 + dx + vx * k), Y(2.0) + k * k * 220, 34, 18);
+        g.globalAlpha = 1;
+      }
+      if (t >= 1.0 && t < 3.0) { // the mark fills
+        const k = span(t, 1.0, 3.0);
+        g.fillStyle = 'rgba(255,216,74,0.25)'; g.fillRect(X(4.6), Y(2.0) + bob * 0.6 - 4, 2.4 * S, 6);
+        g.fillStyle = STORM; g.fillRect(X(4.6), Y(2.0) + bob * 0.6 - 4, 2.4 * S * k, 6);
+        label('marked', X(5.8), Y(2.0) + 76, STORM, 14);
+      }
+      if (t >= 3.0 && t < 3.35) { // the bolt
+        g.strokeStyle = '#fff6c8'; g.lineWidth = 5; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(X(6.3), 0); g.lineTo(X(5.5), Y(4.6)); g.lineTo(X(6.2), Y(3.6)); g.lineTo(X(5.6), Y(2.9)); g.lineTo(X(5.9), Y(2.0)); g.stroke();
+        g.fillStyle = `rgba(255,240,170,${0.35 * (1 - span(t, 3.0, 3.35))})`; g.fillRect(0, 0, cv.width, GY);
+      }
+      for (let i = 0; i < 2; i++) enemy(4.9 + i * 1.5 + 0.2 * Math.sin(t * 2 + i), 0.5, 1.0, false, -1);
+      label('they cannot reach you', X(5.7), GY + 26, '#8f9bb8');
+      const [px, py] = along(t, [[2.3, 3.0, 5.8, 2.0, 9.3, 2.4, 0.5]]);
+      you(px, py, false, 0.3, t >= 3.4 && t < 5.5 ? 'safe, just' : '');
+    },
+  },
+];
+
+// ---- controls ----------------------------------------------------------------
+const now = document.getElementById('now'), dots = document.getElementById('dots'), list = document.getElementById('list');
+const playBtn = document.getElementById('play'), tabs = document.getElementById('tabs'), title = document.getElementById('title'), note = document.getElementById('note');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let scene = SCENES[0], t = 0, playing = !still, last = performance.now(), shown = -1;
+
+SCENES.forEach((s, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s.name;
+  b.addEventListener('click', () => pick(i));
+  tabs.appendChild(b);
+});
+function pick(i) {
+  scene = SCENES[i]; t = still ? scene.steps[Math.min(3, scene.steps.length - 1)][0] + 0.3 : 0; shown = -1;
+  [...tabs.children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+  title.textContent = scene.title; note.textContent = 'A sketch of an idea, not the game. ' + scene.note;
+  dots.replaceChildren(); list.replaceChildren();
+  scene.steps.forEach(([at, head, text], k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = k + 1; b.setAttribute('aria-label', `Step ${k + 1}: ${head}`);
+    b.addEventListener('click', () => { t = at + 0.35; playing = false; sync(); });
+    dots.appendChild(b);
+    const li = document.createElement('li'); li.textContent = `${head} ${text}`; list.appendChild(li);
+  });
+  sync();
+}
+function sync() {
+  playBtn.textContent = playing ? 'Pause' : 'Play';
+  let k = 0; scene.steps.forEach(([at], i) => { if (t >= at) k = i; });
+  if (k !== shown) {
+    shown = k;
+    const b = document.createElement('b'); b.textContent = `${k + 1}. ${scene.steps[k][1]}`;
+    now.replaceChildren(b, scene.steps[k][2]);
+    [...dots.children].forEach((d, i) => d.setAttribute('aria-current', i === k));
+    [...list.children].forEach((d, i) => d.classList.toggle('on', i === k));
+  }
+  scene.draw(t);
+}
+playBtn.addEventListener('click', () => { playing = !playing; last = performance.now(); sync(); });
+function frame(ms) {
+  const dt = Math.min(0.05, (ms - last) / 1000); last = ms;
+  if (playing) { t = (t + dt) % scene.loop; sync(); }
+  requestAnimationFrame(frame);
+}
+pick(0); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
