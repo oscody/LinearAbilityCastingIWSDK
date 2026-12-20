@@ -31,6 +31,8 @@ import { CoachSystem } from './ui/CoachSystem.js';
 import { DashSystem } from './player/DashSystem.js';
 import { HeadHudSystem } from './ui/HeadHudSystem.js';
 import { LoadingDriftSystem, loadingFailed, loadingReady, loadingStep } from './ui/loadingScreen.js';
+import { DEBUG_LOG } from './debug/DebugFlags.js';
+import { PlayLogSystem } from './debug/PlayLogSystem.js';
 
 // Phase 13 S1: every game file has arrived and run by now.
 loadingStep(50, 'Raising the courtyard…', 'code');
@@ -80,6 +82,8 @@ World.create(
   world.registerSystem(DashSystem); // the dash: left stick click, Shift, or the Dash button
   world.registerSystem(CoachSystem); // Phase 17: first-game lessons and hints
   world.registerSystem(LoadingDriftSystem);
+  // Phase 21: the play log, only with ?debug=log (reads the game, changes nothing).
+  if (DEBUG_LOG) world.registerSystem(PlayLogSystem, { priority: 99 });
   loadingStep(90, 'Lighting the braziers…', 'systems');
   // Ready once a few frames have drawn (the first ones build the art) and the
   // VR menu is built: its fonts come from the web, and entering VR before

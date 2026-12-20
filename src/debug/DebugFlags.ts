@@ -37,3 +37,9 @@ export const DEBUG_NO_CHARGE = debug.includes('nocharge');
  * the test setup from before earning.
  */
 export const DEBUG_UNLOCKED = debug.includes('unlocked');
+/**
+ * Phase 21 (devlog/Phase_21_Validation): `?debug=log` writes one row a frame
+ * (where you and your hands are, the triggers, casts, hits, frame time) to
+ * the dev server's `devlog/playlogs/` folder. Off by default.
+ */
+export const DEBUG_LOG = debug.includes('log');

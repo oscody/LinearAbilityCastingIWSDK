@@ -48,3 +48,6 @@ pids/
 # Must come after the `*.log` rule above -- a negation only overrides rules
 # that precede it.
 !devlog/**/*.log
+
+# Phase 21: raw play logs (a person's movements) stay on this machine.
+devlog/playlogs/
